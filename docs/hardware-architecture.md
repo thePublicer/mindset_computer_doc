@@ -11,31 +11,35 @@ The Mindset M1001 Personal Computer is built around an **Intel 80186** microproc
 ```mermaid
 flowchart TB
     subgraph MainUnit["Main System Unit (M1001)"]
-        CPU["Intel 80186 CPU @ 6.000 MHz<br/>Integrated PCB: PIC, 3x Timers (1.5 MHz),<br/>2x DMA, Chip Selects"]
-        RAM["On-Board RAM<br/>32 KB (0x00000-0x07FFF)"]
-        ROM["BIOS ROM<br/>32 KB (0xF8000-0xFFFFF)"]
-        VRAM["Dual-Port Video RAM<br/>32 KB (0xB8000-0xBFFFF)"]
-        GCP["Custom VLSI GCP<br/>Hardware Blitter (0x8300)<br/>Bus Master"]
-        VDP["Custom VLSI VDP<br/>Video Display Processor (0x8320-0x8323)<br/>14.318 MHz, 16x9-bit Palette"]
-        IOTRAP["IBM PC I/O Trap<br/>0x0000-0x7FFF -> FIFO (0x8040)<br/>DMA1 + INT0"]
-        SYSMCU["System MCU (i8042 @ 7.159 MHz)<br/>0x8280-0x8283<br/>32B NVRAM/RTC, LEDs, ModID, INT3"]
-        SNDMCU["On-Board Sound MCU (i8042 @ 12 MHz)<br/>0x82A0-0x82A3 + 8-bit Multiplying DAC"]
-        CARTS["Front Cartridge Slots<br/>Cart 1: 0x80000-0x9FFFF (128 KB)<br/>Cart 2: 0xC0000-0xDFFFF (128 KB)"]
+        CPU["Intel 80186 CPU (6.000 MHz)<br>Integrated PCB: PIC, 3x Timers (1.5 MHz),<br>2x DMA, Chip Selects"]
+        RAM["On-Board RAM<br>32 KB (0x00000-0x07FFF)"]
+        ROM["BIOS ROM<br>32 KB (0xF8000-0xFFFFF)"]
+        VRAM["Dual-Port Video RAM<br>32 KB (0xB8000-0xBFFFF)"]
+        GCP["Custom VLSI GCP<br>Hardware Blitter (0x8300)<br>Bus Master (Priority: DMA, GCP, CPU)"]
+        VDP["Custom VLSI VDP<br>Video Display Processor (0x8320-0x8323)<br>14.318 MHz, 16x9-bit Palette"]
+        IOTRAP["IBM PC I/O Trap<br>0x0000-0x7FFF to FIFO (0x8040)<br>DMA1 + INT0"]
+        SYSMCU["System MCU (i8042, 7.159 MHz)<br>0x8280-0x8283<br>32B NVRAM/RTC, LEDs, ModID, INT3"]
+        SNDMCU["On-Board Sound MCU (i8042, 12 MHz)<br>0x82A0-0x82A3 + 8-bit Multiplying DAC"]
+        CARTS["Front Cartridge Slots<br>Cart 1: 0x80000-0x9FFFF (128 KB)<br>Cart 2: 0xC0000-0xDFFFF (128 KB)"]
     end
 
     subgraph KbdUnit["Detached Keyboard"]
-        KBDMCU["Keyboard MCU (i8749 @ 6.000 MHz)<br/>11x9 Key Matrix, Mouse, Joystick"]
+        KBDMCU["Keyboard MCU (i8749, 6.000 MHz)<br>11x9 Key Matrix, Mouse, Joystick"]
     end
 
     subgraph ExpUnit["Stacked Expansion Unit"]
-        EXPRAM["Expansion RAM<br/>+224 KB (0x08000-0x3FFFF)"]
-        FDC["Intel i8272A (uPD765A) FDC @ 8 MHz<br/>0x8050-0x8062 -> Dual 5.25&quot; Floppies"]
+        EXPRAM["Expansion RAM<br>+224 KB (0x08000-0x3FFFF)"]
+        FDC["Intel i8272A (uPD765A) FDC (8 MHz)<br>0x8050-0x8062: Dual 5.25-inch Floppies"]
     end
 
-    subgraph RearSlots["Rear Plug-in I/O Module Bus (64 B / Slot)"]
-        SLOT0["Slot 0 (0x8080-0x80BF)<br/>e.g. Stereo Sound Module (ID 0x13)"]
-        SLOT1["Slot 1 (0x80C0-0x80FF)<br/>e.g. RS-232 INS8250 (ID 0x73)"]
-        SLOT2["Slot 2 (0x8100-0x813F)<br/>e.g. SASI Hard Disk Xebec (ID 0xEF)"]
+    subgraph RearSlots["Rear Plug-in I/O Module Bus (64 B per Slot)"]
+        MODBUS["Module Bus (0x8080-0x81FF)"]
+        SLOT0["Slot 0 (0x8080-0x80BF)<br>Stereo Sound Module (ID 0x13)"]
+        SLOT1["Slot 1 (0x80C0-0x80FF)<br>RS-232 INS8250 (ID 0x73)"]
+        SLOT2["Slot 2 (0x8100-0x813F)<br>SASI Hard Disk Xebec (ID 0xEF)"]
+        MODBUS --- SLOT0
+        MODBUS --- SLOT1
+        MODBUS --- SLOT2
     end
 
     CPU <--> RAM
@@ -43,20 +47,20 @@ flowchart TB
     CPU <--> VRAM
     CPU <--> CARTS
     CPU <--> EXPRAM
-    GCP <-->|"Bus Master (DMA > GCP > CPU)"| RAM
-    GCP <--> VRAM
-    VDP -->|"Dedicated Scanout Port"| VRAM
-    VDP -->|"INT1 (VBlank) / INT2 (Scanline)"| CPU
     CPU <--> IOTRAP
-    IOTRAP -->|"DRQ1 / INT0"| CPU
     CPU <--> SYSMCU
-    SYSMCU -->|"INT3"| CPU
-    SYSMCU -.->|"P2[6] ~Module ID Mode"| RearSlots
-    KBDMCU -->|"Serial TX -> T0"| SYSMCU
     CPU <--> SNDMCU
     CPU <--> FDC
+    CPU <--> MODBUS
+    GCP <--> RAM
+    GCP <--> VRAM
+    VDP -->|"Dedicated Scanout Port"| VRAM
+    VDP -->|"INT1 VBlank / INT2 Scanline"| CPU
+    IOTRAP -->|"DRQ1 / INT0"| CPU
+    SYSMCU -->|"INT3"| CPU
+    SYSMCU -.->|"P2.6 Module ID Mode"| MODBUS
+    KBDMCU -->|"Serial TX to T0"| SYSMCU
     FDC -->|"DRQ1 / INT0 / SysMCU T1"| CPU
-    CPU <--> RearSlots
 ```
 
 ---
