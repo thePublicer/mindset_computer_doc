@@ -1,2 +1,70 @@
-# mindset_computer_doc
-documentation for 1984 mindset computer
+# 1984 Mindset Personal Computer Documentation
+
+Technical reference, hardware architecture, ROM BIOS API, software development guide, and preservation catalog for the **1984 Mindset Personal Computer** (Mindset Corporation, Sunnyvale, California).
+
+---
+
+## Overview
+
+Released on **May 2, 1984**, the **Mindset Personal Computer** (Model **M1001**) was an Intel **80186**-based MS-DOS computer engineered by former Atari engineers and styled by industrial designer **Robert Brunner** (GVO, Menlo Park — later Apple's Director of Industrial Design; the Mindset enclosure is part of the permanent collection of the Museum of Modern Art in New York).
+
+Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU with **two custom VLSI graphics coprocessors** — a **Video Display Processor (VDP)** and a **Graphics Co-Processor (GCP)** hardware blitter — plus a dedicated **Custom Sound Processor (CSP)**, modular rear I/O expansion cartridges, and dual front-mounted ROM/NVRAM cartridge bays. Capable of 320×200 in 16 simultaneous colors from a 512-color palette (or 640×400 interlaced) with hardware-accelerated BitBLT, transparency, ROPs, collision/clip detection, and external video genlock, the Mindset delivered workstation-class graphics over a year before the Commodore Amiga 1000 while remaining largely IBM PC / MS-DOS compatible through a hardware I/O trap and ROM BIOS emulation layer.
+
+---
+
+## Documentation Index
+
+| Document | Contents |
+| :--- | :--- |
+| [**Hardware Architecture**](docs/hardware-architecture.md) | System block diagram, clocks, Intel 80186 CPU & Integrated PCB, complete memory map, I/O port map, IRQ/DMA routing, and IBM PC hardware I/O trap |
+| [**Graphics Subsystem (VDP & GCP)**](docs/graphics-vdp-gcp.md) | Video Display Processor (`0x8320–0x8323`), Graphics Co-Processor blitter (`0x8300–0x8301`), native & IBM display modes, VRAM layout, 9-bit TV / RGBI Monitor palette, genlock, VBlank/scanline interrupts, and 14-word blit packet format |
+| [**Sound Subsystem (CSP & Stereo)**](docs/sound-processor.md) | On-board Custom Sound Processor (`i8042` @ 12 MHz), optional Stereo Sound Module (Slot 0, ID `0x13`), 4 synthesis modes, 26-register map, multiplying DAC & analog LPF, and `INT EEh` sound API |
+| [**Peripherals, MCUs & Storage**](docs/peripherals-and-storage.md) | System `i8042` MCU (32-byte battery-backed NVRAM/RTC, LEDs, Module ID), Keyboard `i8749` MCU (11×9 matrix, mouse, joystick), `i8272A` Floppy Controller, SASI Hard Disk (Xebec S1410A), INS8250 RS-232, front ROM/RAM cartridges, and rear expansion modules |
+| [**ROM BIOS Reference**](docs/bios-reference.md) | Interrupt Vector Table, IBM PC compatibility & incompatibilities, complete `INT EFh` (`0x00–0x26`) Graphics API, complete `INT EEh` (`0x00–0x38`) System/RTC/Cart/Sound/RS-232/Misc API, System Configuration screen, and POST errors |
+| [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
+| [**Resources, ROMs & Preservation**](docs/resources-and-preservation.md) | MAME & `Mindset_MiSTer` FPGA/Verilator ROM set (`boot.rom` assembly & CRC32s), complete Bitsavers `/pdf/mindset/` archive catalog, and community repositories |
+
+---
+
+## Quick Hardware Specifications (M1001)
+
+| Subsystem | Specification |
+| :--- | :--- |
+| **CPU** | Intel **80186** @ **6.000 MHz** (12 MHz crystal ÷ 2) with integrated PIC, 3× 16-bit Timers (1.5 MHz), 2-channel DMA, and Chip-Select unit |
+| **System RAM** | 32 KB on-board (`0x00000–0x07FFF`); expandable to **256 KB** (`0x00000–0x3FFFF`) via the stacked Expansion Unit (+224 KB), or up to **384 KB** with optional memory expansion |
+| **Video RAM (VRAM)** | **32 KB** dual-ported frame buffer (`0xB8000–0xBFFFF`), organized as two 16 KB banks for double buffering or one 32 KB frame buffer (128 KB on Mindset II) |
+| **System ROM (BIOS)** | **32 KB** (`0xF8000–0xFFFFF`), interleaved lo/hi EPROMs (`1.7_lo.u60` + `1.7_hi.u59`) |
+| **Graphics Processors** | Custom VLSI **VDP** (Video Display Processor, `14.318181 MHz` dot clock) + Custom VLSI **GCP** (Graphics Co-Processor bus-master BitBLT engine) |
+| **Graphics Modes** | Native: `320×200` (2, 4, or 16 colors), `640×200` (2 or 4 colors), `320×400` (4 colors, interlaced), `640×400` (2 colors, interlaced); IBM CGA-compatible 40/80-col text and `320×200×4` / `640×200×2` APA |
+| **Color Palette** | 16 simultaneous colors chosen from a **512-color** (3-3-3 RGB) TV/analog palette or 16-color RGBI TTL monitor palette, with per-entry genlock key bit |
+| **Video Outputs** | TTL RGB monitor (analog RGB on M1001-S/VS and Mindset II), NTSC Composite video, RF TV modulator, External Sync / Genlock port |
+| **Sound** | On-board **Custom Sound Processor** (Intel `i8042` @ 12.000 MHz + 8-bit multiplying DAC): 4-voice Music, 3-voice SFX/Noise, 6-voice Max Voice, or direct See-Through DAC; expandable via optional **Stereo Sound Module** (up to 12 voices stereo) |
+| **Auxiliary MCUs** | System Controller: Intel `i8042` @ `7.159091 MHz` (32-byte battery-backed NVRAM/RTC, front LEDs, module ID, keyboard RX); Keyboard Controller: Intel `i8749` @ `6.000 MHz` (84-key keyboard, mouse, joystick) |
+| **Cartridge Slots** | Dual front-mounted locking slots (Left Cart 1: `0x80000–0x9FFFF`, Right Cart 2: `0xC0000–0xDFFFF`, up to 128 KB each) supporting ROM, battery-backed CMOS RAM, or hybrid ROM+NVRAM (e.g., Hard Disk BIOS v1.02) |
+| **Expansion Unit & Storage** | Stacked module adding +224 KB RAM, Intel `i8272A` (µPD765A) FDC with 1 or 2 × 5.25" 360 KB floppy drives, plus 3 additional rear I/O slots (6 total: 3 on main unit + 3 on expansion unit) |
+| **Rear I/O Modules** | Hot-detectable plug-in modules via Module ID bus: Stereo Sound (`0x13`), Printer (`0x70`), RS-232-C (`0x73`), 1200-baud Modem (`0x3F`), 300-baud Modem (`0x5F`), SASI Hard Disk Adapter (`0xEF`) |
+| **Operating System** | **MS-DOS 2.0** (Mindset OEM), Mindset GW-BASIC (disk or ROM cartridge), compatible with ~80% of contemporary IBM PC software |
+
+---
+
+## Model Variants
+
+| Model | Era | Key Differences |
+| :--- | :---: | :--- |
+| **M1001** (Mindset I) | 1984 | Original base system: 32–256 KB RAM (opt. 384 KB), 32 KB VRAM, 32 KB BIOS ROM, TTL RGB + composite + RF video (no genlock board installed despite rear Ext Sync connector) |
+| **M1001-S** (*Professional Graphics System*) | 1984–85 | M1001 with **analog RGB** output replacing TTL RGB, enabling the full 512-color palette on analog RGB separate-sync monitors |
+| **M1001-V** (*Video Production System / VPS*) | 1984–85 | M1001 with internal **Video Production Module** daughterboard (`M1011`) adding NTSC **genlock** and video overlay/keying onto external composite video (VCR/camera) |
+| **M1001-VS** (*Professional Video Graphics System / PVGS*) | 1985 | Combines the M1001-V genlock/overlay daughterboard with the M1001-S analog RGB output |
+| **Mindset II** (`M1500` / `M1000-II`) | 1986 | Expanded architecture: **512 KB system RAM** (via mandatory memory cartridge), **128 KB VRAM**, **40 KB ROM**, analog RGB, primary `640×400` 4-color double-buffered graphics, enhanced genlock video production |
+| **M3000** | 1987 | Grey rack-mounted broadcast/professional video workstation with internal SCSI hard drive and Mindset II-class video capabilities |
+
+---
+
+## Primary Sources & Attribution
+
+This documentation synthesizes information from primary historical documentation and modern reverse-engineering / preservation projects:
+
+- **Mindset Corporation**, *Mindset Software Developers Guide* (1984) & Bitsavers `/pdf/mindset/` archive
+- [**thePublicer/Mindset_MiSTer**](https://github.com/thePublicer/Mindset_MiSTer) — Cycle-accurate SystemVerilog FPGA core & Verilator simulator (referencing MAME's `src/mame/misc/mindset.cpp` driver and Mindset SASI/RS-232 schematics)
+- [**thePublicer/mindset-c**](https://github.com/thePublicer/mindset-c) (fork of `tschak909/mindset-c`) — OpenWatcom C bindings for Mindset ROM BIOS (`libmindset_gfx`, `libmindset_rs232`) and reference PDF/ROM/schematic materials
+- [**tschak909/mindset-examples**](https://github.com/tschak909/mindset-examples) — Practical C example programs for the Mindset Graphics Computer

@@ -1,0 +1,193 @@
+# Peripherals, MCUs & Storage
+
+[← Back to README](../README.md)
+
+In addition to the main Intel 80186 CPU and custom VDP/GCP graphics chips, the Mindset offloads housekeeping, input, sound, storage, and modular I/O to dedicated microcontrollers and peripheral controllers.
+
+---
+
+## System Controller MCU (`i8042` @ 7.159 MHz)
+
+The System MCU is an **Intel `i8042` (UPI-41A)** running firmware `253002-001.u17` (2 KB, CRC32 `69da82c9`) at `7.159091 MHz` (`14.318181 MHz ÷ 2`), mapped at I/O **`0x8280–0x8283`** (`+0` Data, `+2` Status/Command).
+
+### Hardware Pin Assignments
+
+| `i8042` Pin | Polarity | Signal / Function |
+| :---: | :---: | :--- |
+| `T0` | Input | Serial RX from Keyboard `i8749` MCU (`kbd_tx`) |
+| `T1` | Active-Low Input | `~FDC_INT` (Floppy controller interrupt sense) |
+| `P2[0]` | Active-Low Output | Front-panel **Yellow LED** |
+| `P2[1]` | Active-Low Output | Front-panel **Green LED** |
+| `P2[2]` | Active-Low Output | Front-panel **Red LED** |
+| `P2[6]` | Active-Low Output | `~module_id_mode` — when low (`module_id_mode = 1`), reading any rear module slot returns its 8-bit **Module ID** instead of device registers |
+| `P2[7]` | Active-Low Output | `~INT3` — asserts 80186 `INT3` (vector `0x0F`, priority 2) for keyboard/mouse/RTC/system events |
+
+### Battery-Backed System NVRAM & Real-Time Clock (32 Bytes)
+
+The System `i8042` maintains **32 bytes of trickle-charged / battery-backed configuration and RTC state** in internal `RAM[0x20–0x3F]` (retained as long as the unit stays plugged in on original hardware, or persisted in a 32-byte `.nvram` file in emulation/FPGA):
+
+| MCU RAM Addr | NVRAM Offset | Cmd | Contents / Default |
+| :---: | :---: | :---: | :--- |
+| `0x22` | `0x02` | `0x82` | **Seconds** (binary `0–59`) |
+| `0x23` | `0x03` | `0x83` | **Minutes** (binary `0–59`) |
+| `0x24` | `0x04` | `0x84` | **Hours** (binary `0–23`, 24-hour mode) |
+| `0x25` | `0x05` | `0x85` | **Day of Week** (`1–7`, 1 = Sunday) |
+| `0x26` | `0x06` | `0x86` | **Day of Month** (`1–31`) |
+| `0x27` | `0x07` | `0x87` | **Month** (`1–12`) |
+| `0x28` | `0x08` | `0x88` | **Year** (`0–99`, e.g. `84` = 1984) |
+| `0x3D` | `0x1D` | `0x9D` | **System Configuration Byte** (default `0x34`: bit 5 = `1` valid / clears red `Power Fail` halt; TV/Monitor select; Beeper on/off; Program Load Priority `1. Cart 1 / 2. Cart 2 / 3. Disk`) |
+| `0x3E` | `0x1E` | `0x9E` | **Default Screen Position** (default `0x6D`: centered; high nibble = Y, low nibble = X) |
+
+> **Power-Up / Wake-Up Architecture:** The System MCU also supports timed **system wake-up** (powering the machine on automatically at the RTC alarm time, or when a rear module pulls pin 7 low) and software-controlled **power off** (`INT EEh / AH=21h`).
+
+---
+
+## Keyboard, Mouse & Joystick MCU (`i8749` @ 6.000 MHz)
+
+The detached 84-key Mindset keyboard contains an **Intel `i8749` (MCS-48)** running firmware `kbd_v3.0.bin` (2 KB, CRC32 `1c6aa433`) at **`6.000 MHz`**. Both the **Mindset Mouse** and **Joystick** plug directly into connectors on the keyboard itself; the `i8749` scans all three devices and sends bit-banged serial packets on `P2[6]` to the System MCU's `T0` pin.
+
+### 11 × 9 Active-Low Key Matrix (`K00–K10`)
+
+Bit `8` of rows `K05` (`Caps Lock`) and `K09` (`Scroll Lock`) is sensed on `T1`:
+
+| Row | Bit 0 | Bit 1 | Bit 2 | Bit 3 | Bit 4 | Bit 5 | Bit 6 | Bit 7 | Bit 8 (`T1`) |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **K00** | `2` | `3` | `4` | `5` | `6` | `7` | `8` | `9` | — |
+| **K01** | `F9` | `F10` | `Start` | `Pause` | `Sys Config` | `Reset` | `ESC` | `1` | — |
+| **K02** | `F1` | `F2` | `F3` | `F4` | `F5` | `F6` | `F7` | `F8` | — |
+| **K03** | `0` | `-` | `=` | `` ` `` | `\` | `Insert` | `PgUp` | `Break` | — |
+| **K04** | `Tab` | `Q` | `W` | `E` | `R` | `T` | `Y` | `U` | — |
+| **K05** | `I` | `O` | `P` | `[` | `]` | `Backspace` | `Delete` | `PgDn` | `Caps Lock` |
+| **K06** | — | `Control` | `A` | `S` | `D` | `F` | `G` | `H` | — |
+| **K07** | `J` | `K` | `L` | `;` | `'` | `Return` | `Home` | `Up` | — |
+| **K08** | `End` | `Alt` | `LShift` | `Z` | `X` | `C` | `V` | `B` | — |
+| **K09** | `N` | `M` | `,` | `.` | `/` | `RShift` | `PrtScn` | `Left` | `Scroll Lock` |
+| **K10** | `Down` | `Right` | `Space` | — | — | — | — | — | — |
+
+### Notable Mindset Keyboard Differences (vs. IBM PC)
+
+- **`START`** and **`PAUSE`** produce Mindset-specific extended scan codes **`133`** (`0x85`) and **`134`** (`0x86`).
+- **`ALT + SYS CONFIG`** invokes the ROM **Mindset System Configuration** screen (does not emit a scan code).
+- **`ALT + RESET`** performs a warm system reboot (replaces `Ctrl+Alt+Del`).
+- **`CTRL + PAUSE`** pauses output (replaces `Ctrl+NumLock`; there is no `NumLock` key or numeric keypad).
+- **`SHIFT`** only shifts *up* (unlike IBM PC, holding `Shift` while `Caps Lock` is active does not shift letters back to lowercase).
+
+### Mouse & Joystick Interfaces
+
+- **Mouse**: Quadrature/encoder X and Y deltas are read nibble-by-nibble (`!src[15]`, `src[12]` selects axis `0=Y / 1=X`, `src[11]` selects nibble, buttons in bits `[5:4]`).
+- **Joystick**: Active-low 6-bit port (`!src[13]`): Up, Down, Left, Right, Button 1, Button 2.
+- **BIOS Access**: `INT EEh / AH = 1Fh` (`JOYSTICK/MOUSE I/O`) returns switches for Port A (`AL`) & Port B (`AH`) plus relative deltas (`BX/CX` for Port A, `DX/SI` for Port B) since the previous call.
+
+---
+
+## Floppy Disk Controller (`i8272A` / µPD765A)
+
+Housed inside the stacked **Expansion Unit** (alongside +224 KB of expansion RAM), the floppy subsystem uses an **Intel `i8272A`** (NEC `µPD765A`) clocked at `8.000 MHz` supporting up to two 5.25" double-density drives (`A:` and `B:`).
+
+### I/O Register Map (`0x8050–0x8062`)
+
+| I/O Address | Access | Register | Bit Definitions / Behavior |
+| :--- | :---: | :--- | :--- |
+| `0x8050` | 8-bit W | **FDC Control** | Bit `2`: 1-shot FDC reset; Bit `1`: spindle motor enable; Bit `0`: drive select (`0` = Drive A, `1` = Drive B) |
+| `0x8054` | 8-bit R/W | **FDC DMA Data** | Sector data transfer port driven by 80186 DMA Channel 1 (`DRQ1`); decrements Terminal Count and pulses `TC` at 0 |
+| `0x8058–0x8059` | 16-bit W | **FDC DMA Terminal Count** | 16-bit transfer count (`N - 1` bytes before asserting `TC` to `i8272A`) |
+| `0x805C–0x805D` | R | **FDC IRQ Clear** | Clears latched `fdc_int` (returns `0x0000`) |
+| `0x8060` | 8-bit R | **Main Status Register (`MSR`)** | Standard `i8272A` MSR (`RQM`, `DIO`, `NDM`, `CB`, `D0B–D3B`) |
+| `0x8062` | 8-bit R/W | **Command / Data / Result FIFO** | Standard `i8272A` command/result byte port |
+
+### Interrupts & Copy-Protected Disk Formats
+
+- `fdc_int` is latched on the rising edge of `i8272A INTRQ` and routed to **both** 80186 **`INT0`** and System MCU **`~T1`**.
+- Standard Mindset MS-DOS 5.25" disks are 160/180 KB (SSDD, 40×1×8/9) or 320/360 KB (DSDD, 40×2×8/9).
+- Notable original Mindset software copy-protection tracks documented in `Mindset_MiSTer`:
+  - **Mindset GW-BASIC**: 360 KB disk (`369,664` bytes) with extra **Track 40** carrying non-standard sector ID `R = 0x90`.
+  - **Vyper**: Single-sided disk with **10-sector Track 0** including Sector ID `12`.
+  - **Odesta Chess 7.0**: Single-sided disk with **Track 0 high-bit sector IDs** (`0x82`, `0x83`).
+
+---
+
+## Rear Plug-In I/O Module Bus
+
+The Mindset supports up to **6 rear plug-in expansion modules** (3 on the Main System Unit, 3 on the Expansion Unit). Each slot receives a **64-byte (`0x40`) I/O window** starting at `0x8080`:
+
+$$\text{Slot } N \text{ Base Address} = \texttt{0x8080} + (N \times \texttt{0x40})$$
+
+When the System MCU drives `P2[6] = 0` (`module_id_mode = 1`), reading any address in a slot returns that module's **Module ID byte** (bit `7 = 0` indicates an active wake-up/IRQ request on pin 7 for modules that support wake-up; bits `[6:0]` identify the hardware).
+
+### Known Rear Module IDs
+
+| Module ID | Module | Default Slot / I/O Window | Notes |
+| :---: | :--- | :--- | :--- |
+| `0xFF` / `0x00` | *(Empty slot)* | — | No module installed |
+| **`0x13`** | **Stereo Sound Module** | Slot 0 (`0x8080–0x80BF`) | Second `i8042` @ 12 MHz + multiplying DAC |
+| **`0x70`** | **Printer Interface Module** | Any slot | Centronics parallel printer interface (`INT 17h` / `INT EEh AH=23h`) |
+| **`0x73`** (`0xF3` w/ IRQ) | **RS-232-C Serial Module** | Slot 1 (`0x80C0–0x80FF`) | INS8250 UART @ 1.500 MHz, wired to `INT0` |
+| **`0x3F`** | **1200-Baud Modem Module** | Any slot | Internal Bell 212A 1200-baud modem (detected via `INT EEh AH=30h`) |
+| **`0x5F`** | **300-Baud Modem Module** | Any slot | Internal Bell 103 300-baud modem (detected via `INT EEh AH=30h`) |
+| **`0xEF`** (`0x6F` masked) | **SASI Hard Disk Adapter** | Slot 2 (`0x8100–0x813F`) | Mindset SASI host adapter for Xebec S1410A controller |
+
+*(Apps query installed modules and the base address of Slot 0 via `INT EEh / AH = 20h`, `GET MODULE ID TABLE`.)*
+
+---
+
+## RS-232-C Serial Module (Slot 1, ID `0x73` / `0xF3`)
+
+- **Chip**: **INS8250**-compatible UART clocked at **`1.500 MHz`** (`6.000 MHz ÷ 4`).
+- **I/O Window**: `0x80C0–0x80FF` (Slot 1).
+  - In `module_id_mode = 1`: returns `0x73 | (uart_irq ? 0x80 : 0x00)`.
+  - In normal mode (`module_id_mode = 0`): INS8250 registers `0..7` appear at **even byte offsets `+0, +2, +4, +6, +8, +10, +12, +14`** (`reg_addr = addr[3:1]`, mirrored across the 64-byte slot).
+- **Interrupt**: `uart_irq` is wired-OR into 80186 **`INT0`**.
+- **BIOS Support**: Standard `INT 14h` (`00h–03h`) plus interrupt-driven buffered I/O via `INT EEh` (`28h–31h`) supporting user-supplied ring buffers (2 bytes/char input buffer storing data + status; 1 byte/char output buffer).
+
+---
+
+## SASI Hard Disk Module (Slot 2, ID `0xEF`)
+
+The Mindset hard disk subsystem pairs a **Mindset SASI Host Adapter** in rear Slot 2 (`0x8100–0x813F`), a **Xebec S1410A** SASI-to-ST506/MFM controller, and a **Hard Disk BIOS v1.02** hybrid ROM+NVRAM cartridge in Front Cart Slot 1.
+
+### SASI Adapter Register Map (`0x8100–0x813F`, `reg_sel = addr[5:4]`)
+
+| Offset | Access | Register | Description |
+| :---: | :---: | :--- | :--- |
+| `+0x00` | W | **Clear / Abort** | Aborts transfer and returns SASI bus to Idle |
+| `+0x10` | W | **SASI `*RESET`** | Pulses SASI bus reset and clears sense/status |
+| `+0x10` | R | **SASI Bus Status** | Active-low SASI signals: `[7]=*REQ`, `[6]=1`, `[5]=*I/O`, `[4]=*C/D`, `[3]=*MSG`, `[2]=*BSY` |
+| `+0x20` | W | **SASI Select** | Target selection bitmask (`1 << target_id`; Target 0 = `0x01`) |
+| `+0x20` | R | **Drive Geometry DIPs** | Encoded in `(~val & 0x70)`, bit 6 = `1`: `0x7F` = Type 0 (10 MB ST-412), `0x5F` = Type 2 (20 MB HH-725), `0x4F` = Type 3 (57 MB) |
+| `+0x30` | R/W | **SASI Data Port** | PIO for 6-byte CDB, Status, Message, Sense, and Init Drive Characteristics; **80186 DMA Channel 1** for 512/516-byte sectors |
+
+### Supported Hard Disk Geometries (Hard Disk BIOS v1.02)
+
+| Drive Type | DIP (`+0x20`) | Geometry (`C × H × S × 512 B`) | Exact Size | Notes |
+| :---: | :---: | :--- | ---: | :--- |
+| **Type 0** | `0x7F` | `306 × 4 × 17 × 512` (ST-412) | `10,653,696 B` (10 MB) | Compatible with standard `FORMAT.COM` |
+| **Type 2** | `0x5F` | `612 × 4 × 17 × 512` (Microscience HH-725) | `21,307,392 B` (20 MB) | Requires Mindset **`HFORMAT.COM`** (standard 1984 `FORMAT.COM` has a signed 16-bit `CWD; DIV 17` overflow past 16 MB / LBA 32,768) |
+| **Type 3** | `0x4F` | `841 × 8 × 17 × 512` | `58,560,512 B` (57 MB) | Large drive (DOS 2.x/3.x partition limits apply) |
+
+> **Module ID Detection Note:** Hard Disk BIOS v1.02 checks `(id & 0x7F) == 0x6F`, while Mindset's low-level utilities (`725_FMT.COM` and `1410SAME.EXE`) compare strictly against `0xEF`.
+
+---
+
+## Front ROM / RAM Cartridge Slots
+
+The Main System Unit has **two front-mounted locking cartridge bays** (with a mechanical lock knob on the left side of the case):
+
+- **Cartridge Slot 1 (Left)**: `0x80000–0x9FFFF` (128 KB window)
+- **Cartridge Slot 2 (Right)**: `0xC0000–0xDFFFF` (128 KB window)
+
+### Cartridge Types
+
+1. **ROM Cartridges**: Bootable applications or extensions (e.g., GW-BASIC ROM cartridge). Boot priority among `Cart 1`, `Cart 2`, and `Disk` is configurable in **Mindset System Configuration**.
+2. **Battery-Backed CMOS RAM Cartridges**: Retain data when unplugged via an internal battery. Can be used as raw RAM or formatted with the ROM BIOS file system (`INT EEh / AH = 14h–1Ah`) using 128-, 256-, or 512-byte blocks:
+   - Header: bytes `0–7` format spec, byte `8` = `num_blocks - 1` (`n`), byte `9` = block size code (`7` = 128 B, `8` = 256 B, `9` = 512 B), bytes `10..(n+9)` = 1-byte-per-block FAT, byte `n+10` = file count (`m`), followed by 20-byte MS-DOS-style directory entries.
+3. **Hybrid ROM + NVRAM Cartridges**: E.g., the **Mindset Hard Disk BIOS v1.02** cartridge maps its 16 KB interleaved ROM (`U3` lo + `U1` hi) in `0x80000–0x8FFFF` and 4 KB of battery-backed NVRAM at `0x90000–0x90FFF`.
+
+> **Wait-State Requirement:** Always invoke `INT EEh / AH = 14h` (`ROM/RAM CART STATUS`) before accessing a newly inserted cartridge so the BIOS configures the 80186 chip-select wait states (0 or 1 wait state) for that cartridge's memory speed.
+
+---
+
+## See Also
+
+- [Hardware Architecture](hardware-architecture.md)
+- [ROM BIOS Reference](bios-reference.md)
+- [Resources, ROMs & Preservation](resources-and-preservation.md)
