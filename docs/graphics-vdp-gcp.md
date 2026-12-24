@@ -200,5 +200,6 @@ On top of the raw GCP blitter, the 32 KB BIOS ROM provides hardware-accelerated 
 
 ## See Also
 
+- [Packed-Pixel ("Chunky") Graphics](graphics-packed-pixel.md) — Detailed bit/byte layouts, endianness, and why Mindset chose packed pixels over bitplanes
 - [ROM BIOS Reference](bios-reference.md) — Full register-by-register `INT EFh` reference
 - [Programming Guide](programming-guide.md) — Working C examples for palettes, blits, and VBI handlers
