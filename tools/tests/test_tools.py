@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import blitinfo, bootrom, makedisk, makeimage, makesound, palette  # noqa: E401,E402
+import blitinfo, bootrom, makedisk, makeimage, makesound, midi, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -21,7 +21,7 @@ class Sound(unittest.TestCase):
         self.assertAlmostEqual(makesound.pitch("A4"), 440)
         self.assertAlmostEqual(makesound.pitch("C4"), 261.63, places=2)
         self.assertAlmostEqual(makesound.pitch("Bb3"), makesound.pitch("A#3"))
-        self.assertEqual(makesound.count_for(100, 1), 655)
+        self.assertEqual(makesound.count_for(100, 1), 664)
         with self.assertRaises(ToolError):
             makesound.count_for(5001, 1)
         for bad in ("H4", "C", "", "nan", "-5"):
@@ -43,13 +43,91 @@ class Sound(unittest.TestCase):
         self.assertEqual(s.frames, 240)
         frame, mask, table = s.events[0]
         self.assertEqual((frame, mask), (0, 0xFFFF))
-        self.assertEqual(struct.unpack_from("<H", table, 2)[0], round(440 * 6.5536))
+        self.assertEqual(struct.unpack_from("<H", table, 2)[0], round(440 * 65536 * 81 / 800000))
         self.assertEqual(s.events[-1][2][10:14], bytes(4))     # ends silent
 
     def test_song_errors(self):
         for bad in ("", "1: H4", "5: C4", "mode 2\n1: C4", "speed 3", "1: C4/x", "1: C4/nan"):
             with self.assertRaises(ToolError, msg=bad):
                 makesound.parse_song(bad)
+
+
+    def test_mode_3_swells_instead_of_popping(self):
+        s = makesound.parse_song("mode 3\n6: A4")
+        levels = [t[10] for _, _, t in s.events]
+        self.assertEqual((levels[0], max(levels), levels[-1]), (0, 200, 0))
+        self.assertLess(max(abs(a - b) for a, b in zip(levels, levels[1:])), 20)
+
+    def test_com_events_rebuild_the_tables(self):
+        s = makesound.parse_song("decay 1 2\n1: A4 B4 C5\n2: C4/3")
+        table = bytearray(26)
+        for (frame, mask, want), blob in zip(s.events, makesound.pack_events(s)):
+            self.assertEqual(struct.unpack_from("<HH", blob), (frame, mask))
+            for i in range(5, 5 + 2 * blob[4], 2):
+                table[blob[i]] = blob[i + 1]
+            self.assertEqual(bytes(table), want)
+
+    def test_text_mode_timing(self):
+        """The BIOS never calls INT EFh/0Fh handlers in text mode; use INT 0Dh."""
+        code = makesound.sound_com(makesound.tone(440, 1, 200), "t")
+        self.assertIn(b"\xB8\x0D\x25\xCD\x21", code)
+        self.assertNotIn(b"\xB4\x0F\xCD\xEF", code)
+
+
+def smf(*tracks, division=96, fmt=1):
+    out = b"MThd" + struct.pack(">IHHH", 6, fmt, len(tracks), division)
+    for t in tracks:
+        t += b"\x00\xFF\x2F\x00"
+        out += b"MTrk" + struct.pack(">I", len(t)) + t
+    return out
+
+
+class Midi(unittest.TestCase):
+    def notes(self, *tracks, **kw):
+        return [(round(a, 3), round(b, 3), p) for a, b, p, _ in midi.read_notes(smf(*tracks, **kw))[0]]
+
+    def test_running_status_and_tempo_from_another_track(self):
+        # 60 bpm for one beat, then 120. Second note is ended by velocity 0.
+        tempo = b"\x00\xFF\x51\x03\x0F\x42\x40" + b"\x60\xFF\x51\x03\x07\xA1\x20"
+        tune = b"\x00\x90\x45\x40" + b"\x60\x45\x00" + b"\x00\x47\x40" + b"\x60\x47\x00"
+        self.assertEqual(self.notes(tempo, tune), [(0, 1, 69), (1, 1.5, 71)])
+
+    def test_pedal_smpte_and_drums(self):
+        pedal = b"\x00\xB0\x40\x7F" + b"\x00\x90\x45\x40" + b"\x30\x80\x45\x00" + b"\x30\xB0\x40\x00"
+        self.assertEqual(self.notes(pedal), [(0, 0.5, 69)])
+        note = b"\x00\x90\x45\x40" + b"\x64\x80\x45\x00"
+        self.assertEqual(self.notes(note, division=0xE728), [(0, 0.1, 69)])     # 25 fps x 40
+        drum = smf(b"\x00\x99\x24\x40" + b"\x60\x89\x24\x00")
+        self.assertEqual(midi.read_notes(drum), ([], 1))
+        self.assertEqual(len(midi.read_notes(drum, {10})[0]), 1)
+
+    def test_voices_never_overlap_and_outer_notes_win(self):
+        chord = [(0, 60, p, 1) for p in (40, 50, 55, 60, 64, 80)]
+        fitted, dropped, _ = midi.fit_voices(chord, (1, 2, 3, 4))
+        self.assertEqual(dropped, 2)
+        self.assertLessEqual({40, 80}, {n[3] for n in fitted})
+        import random
+        rng = random.Random(1)
+        notes = [(s, s + rng.randrange(2, 90), rng.randrange(30, 90), 1)
+                 for s in (rng.randrange(2000) for _ in range(800))]
+        fitted, dropped, _ = midi.fit_voices(notes, (1, 2, 3, 4))
+        for voice in range(1, 5):
+            mine = sorted(n[1:3] for n in fitted if n[0] == voice)
+            self.assertTrue(all(a[1] <= b[0] and a[0] < b[0] for a, b in zip(mine, mine[1:])))
+
+    def test_damaged_files(self):
+        good = smf(b"\x00\x90\x45\x40" + b"\x60\x80\x45\x00")
+        for bad in (b"", b"RIFF", good[:10], good[:-6], smf(b"\x00\x45\x40"), smf(b"\xFF" * 9)):
+            with self.assertRaises(ToolError):
+                midi.read_notes(bad)
+        with self.assertRaises(ToolError):
+            makesound.midi_song(smf(b""))
+
+    def test_song(self):
+        sound, report = makesound.midi_song(smf(b"\x00\x90\x45\x40" + b"\x60\x80\x45\x00"))
+        self.assertEqual(report, "1 notes on 4 voices")
+        self.assertAlmostEqual(crossings_hz(makesound.render(sound)[:20000]), 440, delta=2)
+        self.assertEqual(sound.events[-1][2][10:14], bytes(4))
 
 
 class Graphics(unittest.TestCase):

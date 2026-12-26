@@ -65,6 +65,26 @@ Each voice uses a 16-bit frequency count (`0x0000–0x7FFF`). Values above `0x7F
 
 ---
 
+### Measured Firmware Behavior
+
+These come from running the real firmware (`253006-001.u16`) in the [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust) emulator. They refine the *Developers Guide* figures above and have not been checked on original hardware.
+
+- **Mode 1 plays about 22 cents flat** with the guide's divisor. Its loop takes 81 cycles, not 80, so the divisor is `6.6355`. Modes 2 and 3 match the guide.
+- **Updates come every 32 loops**: 3.2 ms in mode 1 but **3.9 ms in mode 2**, so frequency ramps and envelopes run slower there.
+- **Decay subtracts the register value plus one** per update (measured in mode 2).
+- **Voices are not equally loud**, because they hold the shared DAC for different times. Approximate share of each loop, in cycles:
+
+| Mode | Loop | V1 | V2 | V3 | V4 | V5 | V6 |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1** | 81 | 16 | 27 | 15 | 23 | — | — |
+| **2** | 98 | 24 | 17 | 55 | — | — | — |
+| **3** | 80 | 8 | 14 | 12 | 12 | 12 | 22 |
+
+- **Register writes click**, so update only the registers that change. In mode 3, raise and lower the volume gradually: idle voices rest at one end of the DAC's range.
+- **See-Through playback needs a graphics mode.** In character modes the BIOS redraws the screen every frame, which interrupts the samples. `SOUND DATA` then keeps up to about 11,000 samples per second.
+
+---
+
 ## CSP 26-Byte Register Table
 
 Each CSP has **26 internal 8-bit registers** updated via `INT EEh / AH = 25h` (`SET SOUND REGISTERS`). A 16-bit bitmask in `BX` (on-board CSP) and/or `CX` (stereo CSP) selects which registers are copied from the table at `ES:SI` (26 bytes for one CSP, or 52 contiguous bytes when updating both).
@@ -92,11 +112,13 @@ Each CSP has **26 internal 8-bit registers** updated via `INT EEh / AH = 25h` (`
 | `18` | `12` | Voice 3 Attack rate / Voice 3 AM frequency *(Mode 1/2)* |
 | `19` | `12` | Voice 3 Decay rate *(Mode 1/2)* |
 | `20` | `13` | Voice 4 Attack rate / Voice 4 AM frequency *(Mode 1)* — or **Voice 1 Sine Address Mask** *(Mode 2)* |
-| `21` | `14` | Voice 4 Decay rate *(Mode 1)* — or **Voice 2 Sine Address Mask** *(Mode 2)* |
+| `21` | `13` † | Voice 4 Decay rate *(Mode 1)* — or **Voice 2 Sine Address Mask** *(Mode 2)* |
 | `22` | `14` | Voice 1 FM ramp low byte / Voice 1 FM frequency |
 | `23` | `14` | Voice 1 FM ramp high byte |
 | `24` | `15` | Voice 2 FM ramp low byte / Voice 2 FM frequency |
 | `25` | `15` | Voice 2 FM ramp high byte |
+
+> † The *Developers Guide* prints bit `14` for byte `21`, but BIOS v1.7 copies it with bit `13` (checked on the real BIOS in [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust)).
 
 > **Note:** When updating the Stereo Module alone (`AL = 2`), `ES:SI` still points to the start of the 52-byte buffer (the BIOS indexes `+26` bytes into `ES:SI` for the stereo CSP's registers).
 

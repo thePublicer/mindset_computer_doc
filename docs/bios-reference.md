@@ -85,7 +85,7 @@ Select function in register `AH`:
 | `0Ch` | 12 | **BLT Polypoint** | `AL` = BLT ID, `CX` = count `N`, `DL` = color, `SI`/`DI` = origin, `ES:BX` → 4-byte `{x, y}` points |
 | `0Dh` | 13 | **BLT Polyline** | `AL` = BLT ID, `CX` = count `N`, `DL` = color, `DH` = mode (chained/paired), `SI`/`DI` = origin, `ES:BX` → 4-byte `{x, y}` coordinates |
 | `0Eh` | 14 | **Get Buffer Info** | Out: `BX` = FB1 segment, `DX` = FB2 segment, `CX` = size in bytes of each buffer (single-buffer modes use `2 × CX` at `BX:0`) |
-| `0Fh` | 15 | **Set Display Int Address** | `ES:BX` = `FAR` ISR pointer (`0:0` to disable). Must return with `RETF` |
+| `0Fh` | 15 | **Set Display Int Address** | `ES:BX` = `FAR` ISR pointer (`0:0` to disable). Must return with `RETF`. **Only called in graphics modes**, never in character modes |
 | `10h` | 16 | **Get Display Int Address** | Out: `ES:BX` = current display ISR pointer |
 | `11h` | 17 | **Switch Active Buffer** | Flips displayed/hidden frame buffers on next late VBlank (double-buffered modes only) |
 | `12h` | 18 | **Set Collision Pattern** | `BL` = pixel pattern, `BH` = don't-care bitmask (`0` = ignore bit) |

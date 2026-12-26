@@ -48,6 +48,7 @@ open("boot.rom", "wb").write(out)
 | Project | Link | Description |
 | :--- | :--- | :--- |
 | **Mindset_MiSTer** | [github.com/thePublicer/Mindset_MiSTer](https://github.com/thePublicer/Mindset_MiSTer) | MiSTer FPGA core & real-time Verilator SDL2 simulator of the 1984 Mindset M1001 (`s80x86` 80186 + PCB, VDP, GCP blitter, `i8042`/`i8749` MCUs, Stereo Sound, `i8272A` FDC, SASI Hard Disk, INS8250 RS-232, IBM PC I/O trap, Cart 1/2 ROM+NVRAM, 43 automated `cocotb`/`pytest` tests) |
+| **Mindset_Rust** | [github.com/thePublicer/Mindset_Rust](https://github.com/thePublicer/Mindset_Rust) | Accuracy-focused M1001 / Mindset II emulator ported from Mindset_MiSTer. Runs the real BIOS and MCU firmware, with headless runs, scripted typing, screenshots and WAV capture |
 | **mindset-c** | [github.com/thePublicer/mindset-c](https://github.com/thePublicer/mindset-c) | OpenWatcom C bindings (`libmindset_gfx`, `libmindset_rs232`), bundled copy of *Mindset Software Developers Guide*, SASI schematics, ROMs, disk images, and audio reference samples (fork of `tschak909/mindset-c`) |
 | **mindset-examples** | [github.com/tschak909/mindset-examples](https://github.com/tschak909/mindset-examples) | 12 OpenWatcom C example programs covering colorbars, blitter copy/fill, VBlank ISRs, custom fonts, polygons, polylines, mouse cursor, and Pac-Man cutscene animation |
 | **MAME (`mindset`)** | `src/mame/misc/mindset.cpp` | Reference software emulator driver for the Mindset Personal Computer (by Olivier Galibert & contributors) |

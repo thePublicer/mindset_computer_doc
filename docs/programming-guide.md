@@ -142,6 +142,8 @@ void __far vblank_handler(void) {
 /* mindset_gfx_set_display_int_address(0); */
 ```
 
+> **Graphics modes only:** The BIOS never calls this handler in character modes, so a DOS program waiting on it from the text screen hangs. For a 60 Hz tick in any mode, hook the late VBLANK vector (`INT 0Dh`) with DOS `AH=35h`/`25h`, count, and jump to the old handler ([`tools/mindset.py`](../tools/mindset.py) does this).
+
 > **Timing Tip:** By default, the Display Interrupt fires on scanline `199` (early VBlank), giving ~1 ms before Late VBlank (`INT1`), which is when the BIOS commits `SET PALETTE` and `SWITCH ACTIVE BUFFER` updates flicker-free.
 
 ### 5. Polling Mouse & Joystick (`INT EEh / AH=1Fh`)

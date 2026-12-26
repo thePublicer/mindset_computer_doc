@@ -6,7 +6,7 @@ Command-line tools for making sound, pictures and disks for the 1984 Mindset. Th
 
 | Tool | What it does |
 | :--- | :--- |
-| [`makesound.py`](makesound.py) | Notes, sound effects, multi-voice songs and digitized sound for the Custom Sound Processor |
+| [`makesound.py`](makesound.py) | Notes, sound effects, songs, MIDI files and digitized sound for the Custom Sound Processor |
 | [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
 | [`makedisk.py`](makedisk.py) | Create, list and extract 360 KB MS-DOS floppy images |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
@@ -28,7 +28,7 @@ cd tools
 ./makedisk.py create demo.img ode.com card.com
 ```
 
-On the Mindset, boot MS-DOS, insert the disk and type `ODE` or `CARD`. The image holds data only and does not boot.
+File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the disk and type `ODE` or `CARD`. The image holds data only and does not boot.
 
 ## Sound
 
@@ -40,7 +40,17 @@ On the Mindset, boot MS-DOS, insert the disk and type `ODE` or `CARD`. The image
 ./makesound.py pcm voice.wav --rate 8000 -o voice.com
 ```
 
-Digitized sound uses See-Through mode. A `.COM` holds about 8 seconds at 8000 Hz.
+Digitized sound uses See-Through mode. A `.COM` holds about 8 seconds at 8000 Hz; the fastest rate is 11000. The screen goes blank while it plays.
+
+### MIDI files
+
+```bash
+./makesound.py song tune.mid --play
+./makesound.py song tune.mid -o tune.com
+./makesound.py song tune.mid --mode 3 --channels 1,2,4 --transpose 12 -o tune.com
+```
+
+The Mindset has four sine voices (`--mode 1`) or six harsher ones without individual volume (`--mode 3`). When a song needs more, the highest and lowest notes are kept, and the tool reports how many others were left out or cut short. Picking the important `--channels` often sounds better. Drums (channel 10), instruments and pitch bends are ignored.
 
 ### Song files
 
@@ -67,10 +77,24 @@ A note is `NAME/BEATS`; the length defaults to 1 beat and `R` is a rest. Bars (`
 
 `--mode` is the `INT EFh` screen mode, 0-6. Input must be PNG; on a Mac, `sips -s format png in.jpg --out in.png` converts other formats. Sprites keep color 0 for transparent pixels, as a transparent `BLT COPY` expects.
 
+## Trying programs in an emulator
+
+[Mindset_Rust](https://github.com/thePublicer/Mindset_Rust) runs these programs on the real BIOS and sound firmware. You need your own ROMs and MS-DOS disk:
+
+```bash
+mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img
+```
+
+To record a program without a window, let it type the commands once DOS has started:
+
+```bash
+mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --frames 3500 --type '1850:b:\node\n' --wav ode.wav
+```
+
 ## What has and has not been tested
 
-- The generated `.COM` programs were run on an emulated x86 CPU with stand-in BIOS handlers. Their BIOS calls, data, timing and exit were checked. They have **not** been run on a real Mindset, MAME or the MiSTer core.
-- The `.wav` preview follows [the sound documentation](../docs/sound-processor.md), not the sound chip's firmware. Pitch should match; the exact tone of noise, AM/FM and mode 3 may differ.
+- The songs, effects, digitized sound and test cards were run under MS-DOS 2.11 in Mindset_Rust with the M1001 BIOS; one song and one digitized sound were also run with the Mindset II BIOS. None have been run on a **real Mindset**.
+- The `.wav` preview models the firmware's pitch, envelopes and voice levels as measured in that emulator. It leaves out the small clicks the chip makes when registers change, and noise is only similar.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

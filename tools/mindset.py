@@ -237,19 +237,24 @@ class Com:
         return self.b(0xB4, 0x09, 0xBA).w("msg").b(0xCD, 0x21)    # DOS print string
 
     def hook_frames(self):
-        self.b(0x0E, 0x07, 0xBB).w("isr")                          # es:bx = isr
-        return self.b(0xB4, 0x0F, 0xCD, 0xEF)                      # Set Display Int Address
+        """Count frames from the late VBLANK interrupt (0Dh). The BIOS's own Display
+        Interrupt callback (INT EFh/0Fh) is never called in text modes."""
+        self.b(0xB8, 0x0D, 0x35, 0xCD, 0x21)                       # DOS get vector
+        self.b(0x89, 0x1E).w("old").b(0x8C, 0x06).w("oldseg")
+        return self.b(0xBA).w("isr").b(0xB8, 0x0D, 0x25, 0xCD, 0x21)
 
     def unhook_frames(self):
-        return self.b(0x31, 0xDB, 0x8E, 0xC3, 0xB4, 0x0F, 0xCD, 0xEF)  # es:bx = 0:0
+        self.b(0x1E, 0xC5, 0x16).w("old")                          # push ds / lds dx,[old]
+        return self.b(0xB8, 0x0D, 0x25, 0xCD, 0x21, 0x1F)
 
     def exit(self):
         return self.b(0xB8, 0x00, 0x4C, 0xCD, 0x21)
 
     def frame_isr(self):
-        """BIOS FAR CALLs this each frame, so it ends in RETF, not IRET."""
-        self.label("isr").b(0x9C, 0x2E, 0xFF, 0x06).w("frames").b(0x9D, 0xCB)
-        return self.label("frames").w(0)
+        """Count the frame, then let the BIOS handle the interrupt."""
+        self.label("isr").b(0x2E, 0xFF, 0x06).w("frames")
+        self.b(0x2E, 0xFF, 0x2E).w("old")
+        return self.label("old").w(0).label("oldseg").w(0).label("frames").w(0)
 
     def message(self, text):
         safe = "".join(c if " " <= c <= "~" and c != "$" else "?" for c in text)
