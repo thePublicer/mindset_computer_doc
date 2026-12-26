@@ -46,7 +46,7 @@ unsigned short palette[16] = {
     0x2018, /* 2: Dark Green    */
     0x30D8, /* 3: Dark Cyan     */
     0x4003, /* 4: Dark Red      */
-    0x5063, /* 5: Dark Magenta  */
+    0x50C3, /* 5: Dark Magenta  */
     0x601B, /* 6: Dark Yellow   */
     0x70DB, /* 7: Light Grey    */
     0x8049, /* 8: Dark Grey     */

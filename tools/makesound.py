@@ -1,0 +1,491 @@
+#!/usr/bin/env python3
+"""Make sound for the Mindset's Custom Sound Processor (CSP).
+
+  makesound.py tone A4 -o a4.wav            one note
+  makesound.py sfx laser --play             a built-in effect (sfx --list)
+  makesound.py song tune.txt -o tune.com    a multi-voice song
+  makesound.py pcm voice.wav -o voice.com   digitized sound (See-Through mode)
+
+The -o extension picks the output: .wav is a preview, .com runs on the Mindset,
+.h is a C table of register updates. --play previews on this computer.
+"""
+import argparse
+import math
+import os
+import random
+import shutil
+import struct
+import subprocess
+import tempfile
+import wave
+
+from mindset import FRAME_HZ, Com, ToolError, c_array, c_name, run
+
+RATE = 44100
+STEP = 0.0032                              # CSP envelope / ramp period, seconds
+DIVISOR = {1: 6.5536, 2: 8.0282, 3: 6.5536}
+VOICES = {1: 4, 2: 3, 3: 6}
+BIOS_MODE = {1: 1, 2: 2, 3: 4}             # BL for INT EEh / AH=24h
+FREQ_AT = [2, 4, 6, 8, 14, 16]             # table byte of each voice's frequency
+FREQ_BIT = [2, 3, 4, 5, 10, 11]            # its bit in the update mask
+SINE = [round(127 * math.sin(2 * math.pi * i / 256)) for i in range(256)]
+RAMP = [i - 128 for i in range(256)]
+SEMITONE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+class Sound:
+    """A CSP mode plus timed register writes: [(frame, update mask, 26 bytes)]."""
+
+    def __init__(self, mode, events, frames):
+        self.mode, self.events, self.frames = mode, events, frames
+
+
+def count_for(hz, mode):
+    """Frequency in Hz -> the CSP's 16-bit frequency count."""
+    count = round(hz * DIVISOR[mode])
+    if not 0 <= count <= 0x7FFF:
+        raise ToolError(f"{hz:.0f} Hz is out of range; mode {mode} reaches "
+                        f"{0x7FFF / DIVISOR[mode]:.0f} Hz")
+    return count
+
+
+def pitch(text):
+    """'A4', 'C#5', 'Bb3' or a number of Hz -> Hz."""
+    try:
+        hz = float(text)
+        if not math.isfinite(hz):
+            raise ToolError(f"bad pitch {text!r}")
+        return hz
+    except ValueError:
+        pass
+    try:
+        semi = SEMITONE[text[0].upper()]
+        rest = text[1:]
+        if rest[0] in "#b":
+            semi += 1 if rest[0] == "#" else -1
+            rest = rest[1:]
+        return 440 * 2 ** ((semi - 9) / 12 + int(rest) - 4)
+    except (KeyError, IndexError, ValueError):
+        raise ToolError(f"bad note {text!r}; write C4, F#5, Bb3 or a frequency in Hz") from None
+
+
+# ---------------------------------------------------------------- effects
+
+def regs(mode, voice=1, hz=0, vol=0, attack=0, decay=0, am=0, fm=0, ramp=0,
+         noise=0, sine_mask=0xFF):
+    """Build a 26-byte table with one voice set. Noise and sine_mask need mode 2."""
+    r, v = bytearray(26), voice - 1
+    struct.pack_into("<H", r, FREQ_AT[v], count_for(hz, mode))
+    r[10 + v] = vol
+    if attack or decay:
+        r[0] |= 1 << (2 * v)
+        r[14 + 2 * v], r[15 + 2 * v] = attack, decay
+    if am:
+        r[1] |= 1 << v
+        r[14 + 2 * v] = am
+    if fm:
+        r[1] |= 0x10 << v
+        r[22 + 2 * v] = fm
+    if ramp:
+        r[1] |= 0x40 << v
+        struct.pack_into("<h", r, 22 + 2 * v, ramp)
+    if mode == 2:
+        r[20] = r[21] = 0xFF
+        r[8 + v], r[20 + v] = noise, sine_mask
+    return bytes(r)
+
+
+def effect(frames, *steps):
+    return Sound(2, [(f, 0xFFFF, regs(2, **kw)) for f, kw in steps], frames)
+
+
+SFX = {
+    "laser": ("falling zap", lambda: effect(
+        22, (0, dict(hz=2400, vol=230, decay=4, attack=30, ramp=-260)))),
+    "explosion": ("noise burst with a long tail", lambda: effect(
+        100, (0, dict(hz=90, vol=200, attack=60, decay=1, noise=0x0F)))),
+    "coin": ("two-note pickup", lambda: effect(
+        40, (0, dict(hz=988, vol=200)), (5, dict(hz=1319, vol=220, attack=36, decay=2)))),
+    "powerup": ("rising arpeggio", lambda: effect(
+        42, *[(i * 6, dict(hz=h, vol=200, sine_mask=0x7F))
+              for i, h in enumerate((262, 330, 392, 523, 659, 784))])),
+    "siren": ("wailing up and down", lambda: effect(
+        150, *[(i * 25, dict(hz=600 if i % 2 == 0 else 1000, vol=190,
+                             ramp=25 if i % 2 == 0 else -25)) for i in range(6)])),
+    "engine": ("low rumble", lambda: effect(
+        120, (0, dict(hz=55, vol=220, fm=12, sine_mask=0x3F, noise=0x01)))),
+    "hit": ("short thud", lambda: effect(
+        16, (0, dict(hz=140, vol=240, attack=15, decay=6, ramp=-15, noise=0x03)))),
+    "warble": ("tremolo alert", lambda: effect(90, (0, dict(hz=880, am=6)))),
+}
+
+
+def tone(hz, seconds, vol):
+    frames = max(1, round(seconds * FRAME_HZ))
+    return Sound(1, [(0, 0xFFFF, regs(1, hz=hz, vol=vol))], frames)
+
+
+# ---------------------------------------------------------------- songs
+
+def parse_song(text):
+    """See README.md for the format. Returns a Sound."""
+    tempo, mode, volume = 120.0, 1, 200
+    decay, tracks = {}, {}
+    for num, line in enumerate(text.splitlines(), 1):
+        line = line.split(";")[0].strip()
+        if not line:
+            continue
+        try:
+            if ":" in line.split()[0]:
+                head, body = line.split(":", 1)
+                tracks.setdefault(int(head), []).extend(
+                    (tok, num) for tok in body.split() if tok != "|")
+                continue
+            key, *args = line.split()
+            if key == "tempo":
+                tempo = float(args[0])
+            elif key == "mode":
+                mode = int(args[0])
+            elif key == "volume":
+                volume = int(args[0])
+            elif key == "decay":
+                decay[int(args[0])] = float(args[1])
+            else:
+                raise ToolError(f"line {num}: unknown setting {key!r}")
+        except (ValueError, IndexError):
+            raise ToolError(f"line {num}: cannot read {line!r}") from None
+    if mode not in (1, 3):
+        raise ToolError("songs use mode 1 (4 voices) or mode 3 (6 voices)")
+    if not 0 < tempo < 1000 or not 0 <= volume <= 255:
+        raise ToolError("tempo must be 1-999 and volume 0-255")
+    if not tracks:
+        raise ToolError("the song has no notes")
+
+    writes = {}                            # frame -> {("f"|"v", voice): value}
+    end = 0
+    for voice, tokens in sorted(tracks.items()):
+        if not 1 <= voice <= VOICES[mode]:
+            raise ToolError(f"mode {mode} has voices 1-{VOICES[mode]}, not {voice}")
+        beat, fade = 0.0, decay.get(voice, 0)
+        for tok, num in tokens:
+            name, _, length = tok.partition("/")
+            try:
+                beats = float(length) if length else 1.0
+            except ValueError:
+                beats = 0
+            if not 0 < beats < 10000:
+                raise ToolError(f"line {num}: bad length in {tok!r}")
+            start = round(beat * 60 / tempo * FRAME_HZ)
+            beat += beats
+            stop = max(start + 2, round(beat * 60 / tempo * FRAME_HZ))
+            end = max(end, stop)
+            if name.upper() == "R":
+                continue
+            try:
+                count = count_for(pitch(name), mode)
+            except ToolError as e:
+                raise ToolError(f"line {num}: {e}") from None
+            writes.setdefault(start, {})[("f", voice)] = count
+            off = stop - 1                 # one silent frame separates repeated notes
+            if mode == 1:
+                # The fade is written as volume steps. Restarting a hardware
+                # envelope would mean rewriting the enable bits all voices share.
+                last = None
+                for f in range(start, off, 3):
+                    vol = max(0, round(volume - fade * (f - start)))
+                    if vol != last:
+                        writes.setdefault(f, {})[("v", voice)] = last = vol
+                writes.setdefault(off, {})[("v", voice)] = 0
+            else:
+                writes.setdefault(off, {}).setdefault(("f", voice), 0)
+
+    table, events = bytearray(26), []
+    if mode == 3:
+        table[10] = volume                 # one volume shared by all voices
+    for frame in sorted(writes):
+        mask = 0
+        for (kind, voice), value in writes[frame].items():
+            v = voice - 1
+            if kind == "f":
+                struct.pack_into("<H", table, FREQ_AT[v], value)
+                mask |= 1 << FREQ_BIT[v]
+            else:
+                table[10 + v] = value
+                mask |= 1 << (6 + v)
+        events.append((frame, mask if events else 0xFFFF, bytes(table)))
+    if end > 0xFFFE:
+        raise ToolError("song is too long (limit is about 18 minutes)")
+    return Sound(mode, events, end)
+
+
+# ---------------------------------------------------------------- preview synth
+
+def render(sound):
+    """Approximate the CSP in software. Returns 16-bit samples at RATE."""
+    mode, nv = sound.mode, VOICES[sound.mode]
+    rng = random.Random(1984)              # repeatable noise
+    r = bytearray(26)
+    freq, vol, stage = [0] * nv, [0] * nv, [0] * nv   # stage: 0 hold, 1 attack, 2 decay
+    phase, amph, fmph = [0.0] * nv, [0.0] * nv, [0.0] * nv
+    noise = 0
+    next_step = next_noise = 0.0
+    todo, out = list(sound.events), []
+    table = RAMP if mode == 3 else SINE
+    for n in range(int(sound.frames / FRAME_HZ * RATE)):
+        t = n / RATE
+        while todo and todo[0][0] / FRAME_HZ <= t:
+            _, mask, new = todo.pop(0)
+            r[:] = new
+            for v in range(nv):
+                if mask >> FREQ_BIT[v] & 1:
+                    freq[v] = struct.unpack_from("<H", r, FREQ_AT[v])[0]
+                if mode != 3:
+                    if mask >> (6 + v) & 1:
+                        vol[v] = r[10 + v]
+                    if mask & 1:
+                        stage[v] = r[0] >> (2 * v) & 1
+        if t >= next_step:
+            next_step += STEP
+            for v in range(nv):
+                if mode != 3 and stage[v]:
+                    new = vol[v] + (r[14 + 2 * v] if stage[v] == 1 else -r[15 + 2 * v])
+                    if 0 <= new <= 255:
+                        vol[v] = new
+                    else:
+                        stage[v] = 2 if stage[v] == 1 else 0
+                if mode != 3 and v < 2 and r[1] >> (6 + v) & 1:
+                    freq[v] = (freq[v] + struct.unpack_from("<h", r, 22 + 2 * v)[0]) & 0xFFFF
+        if t >= next_noise:
+            next_noise += 0.0001
+            noise = rng.randrange(256)
+        total = 0
+        for v in range(nv):
+            count, loud, index_mask = freq[v], r[10] if mode == 3 else vol[v], 0xFF
+            if mode != 3:
+                if r[1] >> v & 1:          # AM peaks at half volume
+                    amph[v] += r[14 + 2 * v] / 0.8192 / RATE
+                    loud = 63.5 * (1 + math.sin(2 * math.pi * amph[v]))
+                if v < 2:
+                    if r[1] >> (4 + v) & 1:
+                        fmph[v] += r[22 + 2 * v] / 0.8192 / RATE
+                        count = count & 0xFF00 | int(127.5 * (1 + math.sin(2 * math.pi * fmph[v])))
+                    if mode == 2:
+                        count ^= (noise & r[8 + v]) << 8
+                        index_mask = r[20 + v]
+            if count > 0x7FFF:             # counts above 7FFFh fold back down
+                count = 0x10000 - count
+            if not count:                  # frequency 0 is a silent voice
+                continue
+            phase[v] = (phase[v] + count / DIVISOR[mode] / RATE) % 1.0
+            total += table[int(phase[v] * 256) & index_mask] * loud
+        out.append(int(total / nv))        # the DAC is time-shared between voices
+    return out
+
+
+def write_wav(path, samples, rate=RATE):
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+
+
+# ---------------------------------------------------------------- Mindset programs
+
+def silence(c):
+    """Clear every on-board CSP register."""
+    c.b(0x0E, 0x07, 0xBE).w("zeros").b(0xBB, 0xFF, 0xFF, 0x31, 0xC9)
+    return c.b(0xB8, 0x01, 0x25, 0xCD, 0xEE)
+
+
+def sound_com(sound, title):
+    c = Com()
+    c.print_msg().hook_frames()
+    c.b(0xB8, 0x01, 0x24, 0xB3, BIOS_MODE[sound.mode], 0xCD, 0xEE)  # Set Sound Mode
+    silence(c)
+    c.b(0xC7, 0x06).w("frames").w(0)
+    c.b(0xBE).w("events")                         # mov si,events
+    c.label("next").b(0x8B, 0x3C)                 # mov di,[si]     ; frame it is due
+    c.label("wait").b(0xB4, 0x01, 0xCD, 0x16)     # key pressed?
+    c.b(0x75).rel("key")
+    c.b(0x39, 0x3E).w("frames").b(0x72).rel("wait")
+    c.b(0x8B, 0x5C, 0x02, 0x85, 0xDB)             # mov bx,[si+2] / test bx,bx
+    c.b(0x74).rel("done")                         # an empty mask ends the list
+    c.b(0x56, 0x83, 0xC6, 0x04)                   # push si / add si,4
+    c.b(0x0E, 0x07, 0x31, 0xC9)                   # es = cs / xor cx,cx
+    c.b(0xB8, 0x01, 0x25, 0xCD, 0xEE)             # Set Sound Registers
+    c.b(0x5E, 0x83, 0xC6, 30, 0xEB).rel("next")   # pop si / add si,30 / jmp
+    c.label("key").b(0xB4, 0x00, 0xCD, 0x16)
+    c.label("done")
+    silence(c).unhook_frames().exit().frame_isr()
+    c.message(f"{title} - press any key to stop")
+    c.label("zeros").data(bytes(26)).label("events")
+    for frame, mask, table in sound.events:
+        c.data(struct.pack("<HH", frame, mask) + table)
+    return c.data(struct.pack("<HH", sound.frames, 0)).build()
+
+
+def pcm_com(samples, rate, title):
+    """See-Through player. It times itself: a binary search finds the delay that
+    makes four display frames last the right number of samples."""
+    c = Com()
+    c.print_msg().hook_frames()
+    c.b(0xB8, 0x01, 0x24, 0xB3, 0x08, 0xCD, 0xEE)      # mode 4, See-Through
+    c.label("cal").b(0xA1).w("bit").b(0x01, 0x06).w("delay")
+    c.b(0xC7, 0x06).w("frames").w(0)
+    c.label("sync").b(0x83, 0x3E).w("frames").b(0, 0x74).rel("sync")
+    c.b(0xBE, 0x00, 0x01).call("run")
+    c.b(0x81, 0x3E).w("count").w(round(rate * 4 / FRAME_HZ))
+    c.b(0x73).rel("keep")                              # still fast enough: keep the delay
+    c.b(0xA1).w("bit").b(0x29, 0x06).w("delay")
+    c.label("keep").b(0xD1, 0x2E).w("bit").b(0x75).rel("cal")
+    c.b(0xC7, 0x06).w("masks").w(0x00FF)               # pass real samples through
+    c.b(0xC7, 0x06).w("limit").w(0xFFFF)
+    c.b(0xC7, 0x06).w("stop").w("end")
+    c.b(0xBE).w("samples").call("run")
+    c.b(0xB8, 0x01, 0x26, 0xBB, 0x80, 0x80, 0xCD, 0xEE)  # center the DAC
+    c.b(0xB8, 0x01, 0x24, 0xB3, 0x01, 0xCD, 0xEE)      # back to Music mode
+    silence(c).unhook_frames().exit()
+    # run: play from ds:si until [stop] or until [limit] frames have gone by
+    c.label("run").b(0xC7, 0x06).w("count").w(0)
+    c.label("one").b(0xAC, 0x22, 0x06).w("masks").b(0x0A, 0x06).w("ormask")
+    c.b(0x88, 0xC3, 0x88, 0xC7, 0x56)                  # bl = bh = al / push si
+    c.b(0xB8, 0x01, 0x26, 0xCD, 0xEE, 0x5E)            # Sound Data / pop si
+    c.b(0x8B, 0x0E).w("delay").b(0x41, 0xE2, 0xFE)     # cx = delay + 1 / loop $
+    c.b(0xFF, 0x06).w("count")
+    c.b(0x3B, 0x36).w("stop").b(0x73).rel("ret")
+    c.b(0xA1).w("limit").b(0x39, 0x06).w("frames").b(0x72).rel("one")
+    c.label("ret").b(0xC3).frame_isr()
+    c.label("bit").w(0x800).label("delay").w(0).label("count").w(0)
+    c.label("masks").b(0x00).label("ormask").b(0x80)   # calibrate on silence
+    c.label("limit").w(5).label("stop").w(0xFFFF)
+    c.message(title).label("zeros").data(bytes(26))
+    return c.label("samples").data(samples).label("end").build()
+
+
+def sound_header(sound, name):
+    flat = b"".join(struct.pack("<HH", f, m) + t for f, m, t in sound.events)
+    guard = name.upper() + "_H"
+    return (f"/* CSP register writes for {name}, made by makesound.py.\n"
+            f" * INT EEh/24h first, with AL=1, BL={BIOS_MODE[sound.mode]}. Then, for each 30-byte event\n"
+            f" * {{ frame, mask, regs[26] }}, wait for the 60 Hz frame and call INT EEh/25h\n"
+            f" * with AL=1, BX=mask, CX=0, ES:SI -> regs. Silence it at the end frame. */\n"
+            f"#ifndef {guard}\n#define {guard}\n"
+            f"#define {name.upper()}_EVENTS {len(sound.events)}\n"
+            f"#define {name.upper()}_END_FRAME {sound.frames}u\n"
+            f"static const " + c_array(name, flat, per_line=15) + "#endif\n")
+
+
+# ---------------------------------------------------------------- PCM input
+
+def load_wav(path, rate):
+    """Any 8/16-bit PCM WAV -> unsigned 8-bit mono at rate."""
+    try:
+        with wave.open(path, "rb") as w:
+            ch, width, src = w.getnchannels(), w.getsampwidth(), w.getframerate()
+            raw = w.readframes(w.getnframes())
+    except (wave.Error, EOFError) as e:
+        raise ToolError(f"{path}: {e or 'not a WAV file'}") from None
+    if width == 1:
+        vals = [(b - 128) * 256 for b in raw]
+    elif width == 2:
+        vals = list(struct.unpack(f"<{len(raw) // 2}h", raw))
+    else:
+        raise ToolError(f"{path}: use 8- or 16-bit PCM")
+    mono = [sum(vals[i:i + ch]) / ch for i in range(0, len(vals) - ch + 1, ch)]
+    if not mono:
+        raise ToolError(f"{path}: no audio")
+    out, ratio = bytearray(), src / rate
+    for i in range(max(1, int(len(mono) / ratio))):
+        a = int(i * ratio)                 # averaging the span is a crude low-pass
+        span = mono[a:max(a + 1, int((i + 1) * ratio))]
+        out.append(min(255, max(0, round(sum(span) / len(span) / 256) + 128)))
+    return bytes(out)
+
+
+# ---------------------------------------------------------------- command line
+
+def play(path):
+    for cmd in (["afplay"], ["aplay", "-q"], ["paplay"], ["ffplay", "-nodisp", "-autoexit"]):
+        if shutil.which(cmd[0]):
+            subprocess.run(cmd + [path], check=False)
+            return
+    raise ToolError("no audio player found; write a .wav with -o instead")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("tone", help="one note")
+    s.add_argument("pitch", help="A4, C#5 or Hz")
+    s.add_argument("--seconds", type=float, default=1.0)
+    s.add_argument("--volume", type=int, default=200, help="0-255")
+    s = sub.add_parser("sfx", help="built-in sound effect")
+    s.add_argument("name", nargs="?", choices=sorted(SFX))
+    s.add_argument("--list", action="store_true")
+    s = sub.add_parser("song", help="play a song file")
+    s.add_argument("file")
+    s = sub.add_parser("pcm", help="convert a WAV for See-Through mode")
+    s.add_argument("file")
+    s.add_argument("--rate", type=int, default=8000, help="samples per second (default 8000)")
+    for s in sub.choices.values():
+        s.add_argument("-o", "--output", metavar="FILE", help=".wav, .com or .h")
+        s.add_argument("--play", action="store_true", help="play a preview now")
+    a = p.parse_args()
+
+    if a.cmd == "sfx" and (a.list or not a.name):
+        for name, (about, _) in SFX.items():
+            print(f"{name:10} {about}")
+        return
+    if not a.output and not a.play:
+        raise ToolError("nothing to do: add -o FILE or --play")
+    kind = os.path.splitext(a.output or "")[1].lower()
+    if a.output and kind not in (".wav", ".com", ".h"):
+        raise ToolError("output must end in .wav, .com or .h")
+    name = a.name if a.cmd == "sfx" else a.pitch if a.cmd == "tone" else \
+        os.path.splitext(os.path.basename(a.file))[0]
+
+    if a.cmd == "pcm":
+        if not 2000 <= a.rate <= 12000:
+            raise ToolError("--rate must be 2000-12000")
+        data, rate = load_wav(a.file, a.rate), a.rate
+        com = lambda: pcm_com(data, rate, name)
+        header = lambda: (f"/* {rate} Hz unsigned 8-bit samples for CSP See-Through mode */\n"
+                          "static const " + c_array(c_name(name), data))
+        samples = lambda: [(b - 128) * 128 for b in data]   # half-volume scale
+    else:
+        if a.cmd == "tone":
+            if not 0 < a.seconds <= 1000 or not 0 <= a.volume <= 255:
+                raise ToolError("--seconds must be 0-1000 and --volume 0-255")
+            sound = tone(pitch(a.pitch), a.seconds, a.volume)
+        elif a.cmd == "sfx":
+            sound = SFX[a.name][1]()
+        else:
+            with open(a.file, encoding="utf-8") as f:
+                sound = parse_song(f.read())
+        rate = RATE
+        com = lambda: sound_com(sound, name)
+        header = lambda: sound_header(sound, c_name(name))
+        samples = lambda: render(sound)
+
+    if kind == ".wav":
+        write_wav(a.output, samples(), rate)
+    elif kind == ".com":
+        blob = com()
+        with open(a.output, "wb") as f:
+            f.write(blob)
+    elif kind == ".h":
+        with open(a.output, "w", encoding="ascii") as f:
+            f.write(header())
+    if a.output:
+        print(f"wrote {a.output} ({os.path.getsize(a.output)} bytes)")
+    if a.play:
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "preview.wav")
+            write_wav(path, samples(), rate)
+            play(path)
+
+
+if __name__ == "__main__":
+    run(main)
