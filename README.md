@@ -29,7 +29,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
 | [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
 | [**Resources, ROMs & Preservation**](docs/resources-and-preservation.md) | MAME & `Mindset_MiSTer` FPGA/Verilator ROM set (`boot.rom` assembly & CRC32s), complete Bitsavers `/pdf/mindset/` archive catalog, and community repositories |
-| [**Tools**](tools/README.md) | Python command-line tools: sound effects, songs, MIDI import and digitized sound for the CSP, a browser sound playground and level editor, stereo module support, PNG conversion to screens, sprites and fonts, animated sprites from PNGs and GIFs, floppy images with `.IMD` conversion, cartridge ROMs, saved settings (NVRAM), a hardware tester, palette words, blit descriptors, an 80186 disassembler, BIOS patches, the MINDSET logo, and `boot.rom` assembly |
+| [**Tools**](tools/README.md) | Python command-line tools: sound effects, songs, MIDI import and digitized sound for the CSP, a browser sound playground and level editor, stereo module support, PNG conversion to screens, sprites and fonts, animated sprites from PNGs and GIFs, floppy images with `.IMD` conversion, cartridge ROMs, saved settings (NVRAM), a hardware tester, a PC program checker, a loader for PC games, palette words, blit descriptors, an 80186 disassembler, BIOS patches, the MINDSET logo, and `boot.rom` assembly |
 
 ---
 

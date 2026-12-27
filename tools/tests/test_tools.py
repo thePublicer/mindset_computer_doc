@@ -12,7 +12,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, biospatch, blitinfo, bootrom, disasm, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette  # noqa: E401,E402
+import animate, biospatch, blitinfo, bootrom, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -952,6 +952,99 @@ class HardwareTester(unittest.TestCase):
                 self.assertNotEqual(make(path).returncode, 0)      # never replaces a file unasked
                 self.assertEqual(make(path, "--force").returncode, 0)
             self.assertNotEqual(make(os.path.join(d, "h.txt")).returncode, 0)
+
+
+class GameLoader(unittest.TestCase):
+    def disk(self):
+        """A made-up game disk: a boot sector, other sectors and a second track."""
+        image = b"".join(bytes([n % 251]) * 512 for n in range(1, 721))
+        return image, imd.encode(image, imd.header("test"))
+
+    @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
+    def test_program_matches_its_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "l.bin")
+            subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin",
+                            os.path.join(TOOLS, "examples", "pcload.asm"), "-o", out], check=True)
+            with open(out, "rb") as f:
+                self.assertEqual(f.read(), gameloader.PROGRAM)
+
+    def test_program_is_a_boot_sector(self):
+        for ask, sector in ((True, 1), (False, 77)):
+            code = gameloader.program(ask, sector)
+            self.assertEqual((len(code), code[-2:], code[506]), (512, b"\x55\xAA", ask))
+            self.assertEqual(struct.unpack_from("<H", code, 508)[0], sector)
+
+    def test_patch_changes_only_the_first_track(self):
+        image, disk = self.disk()
+        before, after = list(imd.tracks(disk)), list(imd.tracks(gameloader.patch(disk)))
+        self.assertEqual(before[1:], after[1:])
+        old, new = before[0][3], after[0][3]
+        self.assertEqual(new[1], gameloader.program(ask=False, sector=77))
+        self.assertEqual(new[77], image[:512])
+        self.assertEqual({n: d for n, d in new.items() if n not in (1, 77)},
+                         {n: d for n, d in old.items() if n != 1})
+        with self.assertRaises(ToolError):
+            gameloader.patch(gameloader.patch(disk))
+
+    def test_command_line(self):
+        def make(*args):
+            return subprocess.run([sys.executable, os.path.join(TOOLS, "gameloader.py"), *args],
+                                  capture_output=True, text=True).returncode
+        with tempfile.TemporaryDirectory() as d:
+            game, out = os.path.join(d, "g.img"), os.path.join(d, "o.imd")
+            with open(game, "wb") as f:
+                f.write(self.disk()[0])
+            self.assertEqual(make("patch", game, "-o", out), 0)
+            with open(out, "rb") as f:
+                self.assertEqual(f.read(3), b"IMD")
+            self.assertNotEqual(make("patch", game, "-o", out), 0)       # exists
+            self.assertNotEqual(make("patch", game, "-o", os.path.join(d, "o.img")), 0)
+            for name, size in (("l.img", 368640), ("l.bin", 0x4000)):
+                self.assertEqual(make("boot", os.path.join(d, name)), 0)
+                self.assertEqual(os.path.getsize(os.path.join(d, name)), size)
+
+
+class PcChecker(unittest.TestCase):
+    def check(self, code):
+        scan = pccheck.check_program(bytes.fromhex(code), "T.COM")
+        return scan.verdict(), set(scan.sure)
+
+    def test_programs(self):
+        end = " B8004C CD21"
+        for code, verdict, rules in (
+                ("B409 BA0002 CD21" + end, "nothing found against it", set()),
+                ("B80F25 BA0002 CD21" + end, "probably does not run", {"keyboard"}),
+                ("31C0 8ED8 C70634000002" + end, "probably does not run", {"hardware"}),
+                ("31C0 8EC0 BF3C00 AB" + end, "probably does not run", {"keyboard"}),
+                ("B80C25 BA0002 CD21" + end, "runs with limits", {"serial"}),
+                ("BA0102 EC" + end, "runs with limits", {"joystick"}),
+                ("BADA03 EC" + end, "nothing found against it", {"retrace"}),
+                ("BAF203 B01C EE" + end, "probably does not run", {"floppy"}),
+                ("B80825 BA0002 CD21 B020 E620" + end, "runs with limits", {"timer"}),
+                ("B81300 CD10" + end, "runs with limits", {"mode"}),
+                ("B003 B400 CDEF" + end, "made for the Mindset, or knows it", set())):
+            with self.subTest(code=code):
+                self.assertEqual(self.check(code), (verdict, rules))
+
+    def test_unknown_registers_are_not_guessed(self):
+        self.assertEqual(self.check("B80F25 E80000 CD21 C3")[1], set())
+        self.assertEqual(self.check("8B160002 EC C3")[1], set())
+
+    def test_our_programs_know_the_mindset(self):
+        self.assertTrue(pccheck.check_program(hwtest.PROGRAM, "H.COM").mindset)
+
+    def test_disks(self):
+        disk = makedisk.create([("a.com", b"\xC3", 0), ("b.txt", b"x", 0)])
+        self.assertEqual([n for n, _ in pccheck.programs(disk)], ["A.COM"])
+        game = bytes.fromhex("31C0 8ED8 C7063C000002 EBFE").ljust(512, b"\0") + bytes(368640 - 512)
+        self.assertIsNone(pccheck.programs(game))
+        for image in (game, imd.encode(game, imd.header("test"))):
+            scan = pccheck.check_boot_disk(image)
+            self.assertIn("keyboard", scan.sure)
+            self.assertIn("try gameloader.py", scan.verdict(own_disk=True))
+        with self.assertRaises(ToolError):
+            pccheck.check_boot_disk(bytes([0xF6]) * 368640)
 
 
 class Tutorial(unittest.TestCase):

@@ -20,6 +20,8 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
+| [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
+| [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
 | [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
 | [`biospatch.py`](biospatch.py) | Fix a flaw in the BIOS and repair its checksum |
 | [`logo.py`](logo.py) | Take the turning MINDSET logo out of your BIOS as a GIF or 3D model, or put in your own |
@@ -244,6 +246,47 @@ It runs on the Mindset itself and shows a menu:
 
 The program is [`examples/hwtest.asm`](examples/hwtest.asm).
 
+## PC program checker
+
+```bash
+./pccheck.py GAME.EXE EDIT.COM     # programs
+./pccheck.py disk.img other.imd    # every program on an MS-DOS disk, or a disk that starts itself
+./pccheck.py -v GAME.EXE           # list every place in the program
+```
+
+It reads the program without running it and ends up with one of these:
+
+| Answer | Meaning |
+| :--- | :--- |
+| nothing found against it | None of the known problems was seen |
+| runs with limits | Something will be missing, such as the joystick |
+| may not run | A serious problem, but in bytes that may not be code |
+| probably does not run | A serious problem in the program's code |
+| starts from its own disk and needs help | A self-starting PC disk. It says whether the [game loader](#pc-game-loader) could help |
+| made for the Mindset, or knows it | It calls the Mindset's own BIOS |
+
+Below that come the reasons, with addresses that [`disasm.py`](#disassembler) understands. The [PC Compatibility Guide](../docs/pc-compatibility.md) explains them.
+
+**Take the answer as a hint.** Packed programs hide most of their code; the checker names five common packers. A program may also contain code for hardware that it never uses on your machine, or work out an address in a way the checker cannot follow. It does not check for copy protection or for how much memory a program needs.
+
+## PC game loader
+
+```bash
+./gameloader.py patch FS2.IMD -o fs2-mindset.imd   # a copy of the game disk that starts by itself
+./gameloader.py boot loader.img                    # a start-up disk, used with the game's own disk
+./gameloader.py boot loader.bin                    # the same as a cartridge
+```
+
+For PC games that start from their own disk and then ignore the keyboard or hang. [Why Flight Simulator Does Not Run](../docs/pc-compatibility.md#why-flight-simulator-does-not-run) explains what goes wrong and what the loader does about it.
+
+- **`patch`** never changes the file you give it. The copy has one extra sector on the first track, so it has to be an `.imd` file.
+- **`boot`** is for an unchanged game disk. Start the Mindset from it, change disks when it asks, and press a key.
+- The loader knows no particular game, but only Flight Simulator 2.1 and the Tandy version of 2.12 were tried. **An IBM PC version of 2.12 was not tested**, for lack of a disk.
+- In Flight Simulator, `F2` and `F4` open the throttle.
+- It takes 1 KB at the top of memory. A game that uses all the memory without asking would overwrite it.
+- It does not help with a joystick, EGA graphics or copy protection.
+- No game is included. The loader is [`examples/pcload.asm`](examples/pcload.asm).
+
 ## Disassembler
 
 ```bash
@@ -318,6 +361,8 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.
 - `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.
 - `hwtest.py`: every test was run in Mindset_Rust on both BIOS versions, and the automatic one also from MS-DOS and with 32 to 512 KB of memory. A modified emulator and damaged ROM files supplied faults: wrong BIOS and cartridge checksums, a stuck bit in memory and in display memory, two joined address lines, stopped interrupts and a disk taken out halfway. All were reported. With an address line stuck low, the program hung during the memory test. It has **not** been run on a real Mindset, so treat a failure as a hint, not as proof.
+- `gameloader.py`: Flight Simulator 2.1 and 2.12 (Tandy) reached the runway in Mindset_Rust on both BIOS versions, from a changed disk, the start-up disk and the cartridge. With 2.1 we also took off. No other game was tried.
+- `pccheck.py` went through about 300 programs from Mindset and PC disks without failing. Its answers fit the few programs that were also run: Flight Simulator and GW-BASIC. How often it is wrong about others is not known.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

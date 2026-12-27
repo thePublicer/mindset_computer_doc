@@ -88,6 +88,14 @@ Accesses to ports `0000h–7FFFh` are trapped and the BIOS imitates the PC hardw
 
 Writes are serviced from `INT 0Ch`. **Reads appear to use the NMI (`INT 02h`)**: its BIOS handler clears the trap, imitates the port and returns the value in `AX`, while the `INT 0Ch` handler discards it. An NMI also works with interrupts off, which a read inside an interrupt handler needs. This is worked out from the BIOS code and has not been checked against the schematics or a real machine. Mindset_Rust has this NMI since commit `031cf64` (December 2026). Older versions and Mindset_MiSTer do not, so PC port reads return 0 there.
 
+
+Two flaws, found by reading the code and running [Flight Simulator](pc-compatibility.md#why-flight-simulator-does-not-run) in Mindset_Rust:
+
+- **Port accesses cannot be nested** (1.07 and 2.10). The handler runs with interrupts on. If another interrupt handler uses a PC port meanwhile, the BIOS neither finds nor clears the second request, and `INT 0Ch` repeats forever.
+- **Changing the mode through port `3D8h` can hang** (2.10). The BIOS waits for a screen interrupt from inside `INT 0Ch`, which keeps lower-priority interrupts such as the screen's waiting.
+
+A write to port `20h` during a floppy operation is lost, because the drive then uses the DMA channel that catches port writes. [`pcload.asm`](../tools/examples/pcload.asm) shows a way around all three.
+
 ---
 
 ## BIOS Checksum

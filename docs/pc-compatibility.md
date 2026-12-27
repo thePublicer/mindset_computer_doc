@@ -31,7 +31,7 @@ Period sources put it at about 80% of PC programs of the time ([Mindset II](mind
 
 ## If a PC Program Will Not Run
 
-Try these in order:
+[`pccheck.py`](../tools/README.md#pc-program-checker) looks through a program or a disk for the problems on this page before you try it. If the program does not run, try these in order:
 
 1. **"I need an 80x25 display"**, or text in the wrong place: both BIOS versions always report a 40-column screen in the equipment word (`INT 11h`), even in 80 columns. Mindset's `UTILS` disk has a small program for it, `SETEQUIP`. Its notes name *PFS: Proof* as a program that needs it. Type `MODE 80` first, then `SETEQUIP`.
 2. **Garbage or a blank screen after a Mindset program**: go back to a PC text mode with `MODE 80`, or `IBM80` from the same disk.
@@ -39,7 +39,8 @@ Try these in order:
 4. **Keys go wrong when you touch the mouse or joystick**: unplug them, or use a BIOS with the [`joystick` patch](../tools/README.md#bios).
 5. **It wants a joystick**: use the keyboard. The PC joystick port is not imitated.
 6. **It wants a mouse driver**: `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two turn mouse movement into cursor keys.
-7. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
+7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/README.md#pc-game-loader).
+8. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
 
 A Mindset without the Expansion Unit does not imitate PC ports at all: the BIOS turns that on only if it finds a floppy drive.
 
@@ -134,7 +135,16 @@ To make sure, we ran the game again and put back only that one vector. Now the k
 2. The game has its own timer interrupt handler, which ends by writing to port `20h`, as on a PC: "I am finished".
 3. If the timer ticks in the middle of a disk read, nobody sees that write. The machine believes the handler is still busy and never lets the timer interrupt again.
 
-On BIOS 1.07 the view and the compass go on moving, but the game's clock and everything else that follows the timer stand still. On 2.10, version 2.1 stops with a black screen, waiting for a screen interrupt that is now held back too. The later version 2.12 (1985, for Tandy computers) has both problems as well; with the keyboard vector put back it reached the runway on both BIOSes and then lost the timer.
+On BIOS 1.07 the view and the compass go on moving, but the game's clock and everything else that follows the timer stand still.
+
+**With a working timer, it hangs.** Two flaws of the BIOS then show up:
+
+- **One port at a time.** While the BIOS imitates a port it lets other interrupts in. If the game's timer or keyboard handler uses a port just then, the BIOS looks for the second request in the wrong place, does not find it and never clears it. The same interrupt then comes back forever. Both BIOS versions do this.
+- **Changing the screen mode through port `3D8h` on BIOS 2.10.** The BIOS waits for a screen interrupt while it is still busy with the interrupt for ports, which holds the screen's back. That is why version 2.1 stops there with a black screen.
+
+An earlier version of this page blamed that black screen on the timer. That was wrong.
+
+The later version 2.12 (1985, for Tandy computers) has the same trouble with the keyboard, the timer and the ports.
 
 What was *not* the problem:
 
@@ -143,7 +153,16 @@ What was *not* the problem:
 
 Other games fail for the same kind of reason. Those that start from their own disk are the most likely to, because they treat the whole machine as theirs. A program that leaves interrupts `0Ah` to `0Fh` alone and goes easy on the ports has a much better chance.
 
-Making it work would take a changed copy of the game, or a small program that loads it and protects the keyboard vector, and that also tells the interrupt controller itself when a timer tick is finished. Neither exists yet.
+### Making It Work
+
+[`gameloader.py`](../tools/README.md#pc-game-loader) puts a small loader in front of the game. It stays at the top of memory and does four things:
+
+- puts the Mindset's own interrupt vectors back, once a frame and before every disk operation;
+- finishes the timer interrupt itself after the game's handler;
+- makes the timer, the keyboard and other port writes wait while the BIOS imitates a port, but lets the screen's interrupts through;
+- makes keys wait during a disk operation.
+
+With it, Flight Simulator 2.1 and 2.12 reach the runway on both BIOS versions with the clock running, and version 2.1 took off and flew past Chicago. Some dots can stay in the bottom lines of the instrument panel, which also happened without the loader.
 
 ## Writing for Both
 
@@ -189,7 +208,9 @@ For the native graphics after that, see [Your First Game](first-game.md) and the
 In Mindset_Rust, with both BIOS versions unless noted:
 
 - **PC programs under MS-DOS 2.11**: The Norton Utilities 3.00 (main program menus, and `SI`), the directory tool SDIR 5.1 and the editor `VI` all ran. They are too few to say anything about the 80% figure.
-- **Flight Simulator 2.1 and 2.12**: loaded from their disk images in Mindset_Rust, on both BIOS versions, up to the first question. This needs a Mindset_Rust that supports 1024-byte sectors. What happens with the keyboard vector put back was tried with a small test program around the emulator. These are the only PC games tried.
+- **Flight Simulator 2.1 and 2.12**: loaded from their disk images in Mindset_Rust, on both BIOS versions, up to the first question. This needs a Mindset_Rust that supports 1024-byte sectors. What happens with the keyboard vector put back was tried with a small test program around the emulator. These are the only PC games tried, and 2.12 only in its Tandy version.
+- **The same two with the game loader**, on both BIOS versions: from a changed copy of the disk, from the start-up disk and from the cartridge. Random keys during loading and flight did not hang them. The take-off was flown with 2.1 only.
+- **GW-BASIC 3.23** started on BIOS 1.07 and did a sum.
 - **Test programs of our own**: the text attributes, CGA pictures written straight to memory, palettes and modes set by port, the ports named above, the timer rates, a keyboard handler that never calls the BIOS, the speaker, the shift by 33, and `is_mindset`.
 - The time for a port read was measured on 1.07; on 2.10 it was about a third longer. It is only as good as the emulator's timing.
 
