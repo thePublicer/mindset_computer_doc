@@ -16,6 +16,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 
 | Document | Contents |
 | :--- | :--- |
+| [**Full Specifications**](docs/specifications.md) | Size, weight, power, processors, memory, graphics, sound, disks, connectors, modules and prices in one place, with the source of each number |
 | [**Hardware Architecture**](docs/hardware-architecture.md) | System block diagram, clocks, Intel 80186 CPU & Integrated PCB, complete memory map, I/O port map, IRQ/DMA routing, and IBM PC hardware I/O trap |
 | [**Graphics Subsystem (VDP & GCP)**](docs/graphics-vdp-gcp.md) | Video Display Processor (`0x8320–0x8323`), Graphics Co-Processor blitter (`0x8300–0x8301`), native & IBM display modes, VRAM layout, 9-bit TV / RGBI Monitor palette, genlock, VBlank/scanline interrupts, and 14-word blit packet format |
 | [**Packed-Pixel ("Chunky") Graphics**](docs/graphics-packed-pixel.md) | Deep dive into Mindset's MSB-first packed-pixel (1/2/4/8 bpp) memory layout, x86/VDP word endianness, single-pass GCP blitting & maskless transparency, and why Mindset chose packed pixels over bitplanes |
@@ -42,6 +43,8 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 
 ## Quick Hardware Specifications (M1001)
 
+The complete list, with sources: [**Full Specifications**](docs/specifications.md).
+
 | Subsystem | Specification |
 | :--- | :--- |
 | **CPU** | Intel **80186** @ **6.000 MHz** (12 MHz crystal ÷ 2) with integrated PIC, 3× 16-bit Timers (1.5 MHz), 2-channel DMA, and Chip-Select unit |
@@ -55,8 +58,11 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | **Sound** | On-board **Custom Sound Processor** (Intel `i8042` @ 12.000 MHz + 8-bit multiplying DAC): 4-voice Music, 3-voice SFX/Noise, 6-voice Max Voice, or direct See-Through DAC; expandable via optional **Stereo Sound Module** (up to 12 voices stereo) |
 | **Auxiliary MCUs** | System Controller: Intel `i8042` @ `7.159091 MHz` (32-byte battery-backed NVRAM/RTC, front LEDs, module ID, keyboard RX); Keyboard Controller: Intel `i8749` @ `6.000 MHz` (84-key keyboard, mouse, joystick) |
 | **Cartridge Slots** | Dual front-mounted locking slots (Left Cart 1: `0x80000–0x9FFFF`, Right Cart 2: `0xC0000–0xDFFFF`, up to 128 KB each) supporting ROM, battery-backed CMOS RAM, or hybrid ROM+NVRAM (e.g., Hard Disk BIOS v1.02) |
-| **Expansion Unit & Storage** | Stacked module adding +224 KB RAM, Intel `i8272A` (µPD765A) FDC with 1 or 2 × 5.25" 360 KB floppy drives, plus 3 additional rear I/O slots (6 total: 3 on main unit + 3 on expansion unit) |
+| **Expansion Unit & Storage** | Stacked unit adding 96 KB RAM, or up to 224 KB, Intel `i8272A` (µPD765A) FDC with 1 or 2 × 5.25" 360 KB floppy drives, plus 3 additional rear I/O slots (6 total: 3 on main unit + 3 on expansion unit) |
 | **Rear I/O Modules** | Plug-in modules, detected at power-on by their Module ID (never plug one in while the computer is on): Stereo Sound (`0x13`), Printer (`0x70`), RS-232-C (`0x73`), 1200-baud Modem (`0x3F`), 300-baud Modem (`0x5F`), SASI Hard Disk Adapter (`0xEF`) |
+| **Keyboard & Controllers** | Detached 84-key keyboard with 10 function keys and the power switch, on a 6-foot coiled cable; one connector on each side for a two-button mouse or a digital joystick |
+| **Size & Weight** | System Unit 16.0 × 12.2 × 2.8 in (406 × 310 × 71 mm), 6 lb (2.7 kg); Expansion Unit 2.5 in (64 mm) high, 7.5 lb (3.4 kg) with one drive or 11 lb (5.0 kg) with two; keyboard 16.0 × 7.0 in, 3 lb (1.4 kg) |
+| **Power** | 110 V AC, 60 Hz, 50 W |
 | **Operating System** | **MS-DOS 2.0** (Mindset OEM), Mindset GW-BASIC (disk or ROM cartridge), compatible with ~80% of contemporary IBM PC software |
 
 ---
