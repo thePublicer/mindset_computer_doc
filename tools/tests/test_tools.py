@@ -1,12 +1,17 @@
 """Run from the repository root:  python3 -m unittest discover tools/tests"""
+import json
 import os
+import re
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import blitinfo, bootrom, makedisk, makeimage, makesound, midi, palette  # noqa: E401,E402
+TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, TOOLS)
+import animate, blitinfo, bootrom, gif, makedisk, makeimage, makesound, midi, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -130,6 +135,65 @@ class Midi(unittest.TestCase):
         self.assertEqual(sound.events[-1][2][10:14], bytes(4))
 
 
+class Playground(unittest.TestCase):
+    """playground.html has its own copy of the sound engine; it must match makesound.py."""
+    SONGS = [open(os.path.join(TOOLS, "examples", "ode_to_joy.txt"), encoding="utf-8").read(),
+             "mode 3\ntempo 97.5\nvolume 180\n1: C4 Bb3/.5 R f#5/.1\n6: 100 A2/2.5",
+             "tempo 240\ndecay 3 0.5\ndecay 1 2.5\n3: C4/9 | D4/.01 E4\n1: A4/3 ; end"]
+    BAD = ["", "1: H4", "5: C4", "mode 2\n1: C4", "speed 3", "1: C4/x", "1: C4/nan", "x: C4",
+           "tempo", "tempo 0\n1: C4", "1: 9999", "1: C4/9999"]
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(TOOLS, "playground.html"), encoding="utf-8") as f:
+            cls.core = re.search(r'<script id="core">(.*?)</script>', f.read(), re.S).group(1)
+
+    def js(self, body):
+        """Run JavaScript after the engine and return its JSON result."""
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.js")
+            if shutil.which("node"):
+                cmd, wrap = ["node", path], "console.log(JSON.stringify(go()));"
+            elif shutil.which("osascript"):        # part of macOS
+                cmd, wrap = ["osascript", "-l", "JavaScript", path], "JSON.stringify(go());"
+            else:
+                self.skipTest("needs node or macOS to run JavaScript")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self.core + "\nfunction go() {" + body + "}\n" + wrap)
+            return json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True).stdout)
+
+    def test_program_template_is_current(self):
+        want = makesound.sound_com(makesound.Sound(1, [], 0), "Mindset sound")[:-4]
+        self.assertIn(want.hex(), self.core)
+
+    def test_same_files(self):
+        got = self.js("""const hex = b => Array.from(b, v => v.toString(16).padStart(2, "0")).join("");
+            const all = Object.values(Mindset.PRESETS).map(Mindset.effect).concat(%s.map(Mindset.parseSong));
+            return {names: Object.keys(Mindset.PRESETS),
+                    out: all.map(s => [hex(Mindset.toCom(s)), Mindset.toHeader(s, "t")])};""" % json.dumps(self.SONGS))
+        self.assertEqual(got["names"], list(makesound.SFX))
+        sounds = [make() for _, make in makesound.SFX.values()] + list(map(makesound.parse_song, self.SONGS))
+        for i, (sound, (com, header)) in enumerate(zip(sounds, got["out"])):
+            self.assertEqual(bytes.fromhex(com), makesound.sound_com(sound, "Mindset sound"), i)
+            self.assertEqual(header, makesound.sound_header(sound, "t"), i)
+
+    def test_same_preview(self):
+        got = self.js("""const P = Mindset.PRESETS, song = Mindset.parseSong(%s);
+            return ["laser", "coin", "siren", "warble"].map(n => Mindset.effect(P[n])).concat([song])
+                .map(s => Array.from(Mindset.render(s)));""" % json.dumps(self.SONGS[1]))
+        want = [makesound.SFX[n][1]() for n in ("laser", "coin", "siren", "warble")]
+        for sound, samples in zip(want + [makesound.parse_song(self.SONGS[1])], got):
+            self.assertEqual(samples, makesound.render(sound))
+
+    def test_same_errors(self):
+        got = self.js("""return %s.map(t => { try { Mindset.parseSong(t); return ""; }
+                                             catch (e) { return e.message; } });""" % json.dumps(self.BAD))
+        for text, message in zip(self.BAD, got):
+            with self.assertRaises(ToolError) as caught:
+                makesound.parse_song(text)
+            self.assertEqual(message.replace('"', "'"), str(caught.exception).replace('"', "'"), text)
+
+
 class Graphics(unittest.TestCase):
     def test_guide_layout(self):
         self.assertEqual(pack_rows([[2, 1, 1, 2]], 4), b"\x21\x12")
@@ -156,6 +220,61 @@ class Graphics(unittest.TestCase):
         self.assertEqual(index[0][1], 0)
         self.assertTrue(index[0][0] and index[0][2])           # opaque black stays opaque
         self.assertEqual(len(pack_rows(index, 4, even=True)), 2)
+
+
+class Animate(unittest.TestCase):
+    BALL = animate.load([os.path.join(TOOLS, "examples", "ball.png")], (8, 1))[0]
+
+    def test_gif_round_trip(self):
+        import random
+        rng = random.Random(3)
+        colors = [(i, 255 - i, i // 2) for i in range(16)]
+        pictures = [[[rng.randrange(16) for _ in range(150)] for _ in range(90)],    # fills the code table
+                    [[5] * 150 for _ in range(90)]]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a.gif")
+            gif.write(path, 150, 90, colors, [(0, 0, p, 7) for p in pictures])
+            got = list(gif.read(path))
+            with open(path, "rb") as f:
+                data = f.read()
+            for cut in (5, 12, 40, len(data) // 2, len(data) - 1):
+                with open(path, "wb") as f:
+                    f.write(data[:cut])
+                with self.assertRaises(ToolError):
+                    list(gif.read(path))
+        self.assertEqual([[[(*colors[i], 255) for i in row] for row in p] for p in pictures],
+                         [rows for rows, _ in got])
+        self.assertEqual([delay for _, delay in got], [7, 7])
+
+    def test_nothing_is_left_behind(self):
+        """Painting only the area around the sprite must equal redrawing the whole screen."""
+        behind = [[(x % 256, y, 90) for x in range(320)] for y in range(200)]
+        for motion, speed in (("bounce", 7), ("across", 5), ("still", 2)):
+            anim = animate.build(self.BALL[:2], None, motion=motion, speed=speed, background=behind)
+            screen = [row[:] for row in anim.background]
+            for n, (x, y, frame) in zip(range(len(anim.xs) + 3), animate.ticks(anim)):
+                self.assertTrue(x[2] > 0 and y[2] > 0 and x[0] + x[2] <= 320 and y[0] + y[2] <= 200)
+                rows = animate.compose(anim, x, y, frame)
+                for j, row in enumerate(rows):
+                    screen[y[0] + j][x[0]:x[0] + len(row)] = row
+                if n % 20 == 0 or n >= len(anim.xs) - 1:
+                    want = [row[:] for row in anim.background]
+                    for j, row in enumerate(rows):
+                        want[y[0] + j][x[0]:x[0] + len(row)] = row
+                    self.assertEqual(screen, want, (motion, n))
+
+    def test_timing_does_not_drift(self):
+        anim = animate.build(self.BALL, [0.05] * 8)
+        self.assertEqual(sum(anim.holds), round(0.4 * animate.TICK_HZ))
+
+    def test_program(self):
+        for mode in MODES:
+            code = animate.animation_com(animate.build(self.BALL, None, mode, "bounce"), "ball")
+            self.assertLess(len(code), 40000)
+        with self.assertRaises(ToolError):
+            animate.build([[[(0, 0, 0, 0)]]], None)
+        with self.assertRaises(ToolError):
+            animate.build([[[(0, 0, 0, 255)] * 321]], None)
 
 
 class Files(unittest.TestCase):

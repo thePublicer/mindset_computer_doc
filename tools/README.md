@@ -2,18 +2,20 @@
 
 [← Back to README](../README.md)
 
-Command-line tools for making sound, pictures and disks for the 1984 Mindset. They need **Python 3** and nothing else. Most preview on your computer and also write `.COM` programs for the Mindset itself.
+Tools for making sound, pictures, animations and disks for the 1984 Mindset. The command-line ones need **Python 3** and nothing else; the playground needs only a web browser. Most preview on your computer and also write `.COM` programs for the Mindset itself.
 
 | Tool | What it does |
 | :--- | :--- |
 | [`makesound.py`](makesound.py) | Notes, sound effects, songs, MIDI files and digitized sound for the Custom Sound Processor |
+| [`playground.html`](playground.html) | Design sound effects and songs in a web browser, and hear them as you adjust |
+| [`animate.py`](animate.py) | PNG frames, sprite sheets and GIFs to moving sprites drawn by the graphics chip |
 | [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
 | [`makedisk.py`](makedisk.py) | Create, list and extract 360 KB MS-DOS floppy images |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
 
-Run any tool with `--help` for its options.
+Run any command-line tool with `--help` for its options.
 
 ## Quick start
 
@@ -41,6 +43,15 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 ```
 
 Digitized sound uses See-Through mode. A `.COM` holds about 8 seconds at 8000 Hz; the fastest rate is 11000. The screen goes blank while it plays.
+
+### Sound playground
+
+Open `playground.html` in a web browser. It works offline, straight from your copy of this folder (GitHub only shows its source).
+
+- **Sound effect**: start from a built-in effect, then change its pitch, volume, slide, wobble and noise. Extra steps change the sound partway through.
+- **Song**: type a [song](#song-files) or add notes from the on-screen keyboard.
+
+It saves the same `.COM`, `.WAV` and `.H` files as `makesound.py`, plus `.TXT` songs that `makesound.py song` can read. The page address holds your current sound, so you can bookmark or share it.
 
 ### MIDI files
 
@@ -77,6 +88,21 @@ A note is `NAME/BEATS`; the length defaults to 1 beat and `R` is a rest. Bars (`
 
 `--mode` is the `INT EFh` screen mode, 0-6. Input must be PNG; on a Mac, `sips -s format png in.jpg --out in.png` converts other formats. Sprites keep color 0 for transparent pixels, as a transparent `BLT COPY` expects.
 
+## Animations
+
+```bash
+./animate.py examples/ball.png --sheet 8x1 --motion bounce --color 0000aa -o ball.gif
+./animate.py examples/ball.png --sheet 8x1 --motion bounce --color 0000aa -o ball.com
+./animate.py walk1.png walk2.png walk3.png --fps 8 --motion across --background street.png -o walk.com
+./animate.py cat.gif --width 80 -o cat.com
+```
+
+`-o` picks the output: `.gif` (preview), `.com` (runs on the Mindset until you press a key) or `.h` (frames, timing and palette for C). `--motion` is `still`, `bounce` or `across`, and `--speed` is in pixels every 1/30 second.
+
+- Everything must fit in one 64 KB `.COM`. In mode 2 that is about 25 frames of 64x64, or half as many with a background picture. `--width` shrinks large frames.
+- The sprite and the background share one palette. With a background picture, the sprite gets up to 7 of the 16 colors.
+- Very large sprites can tear while moving, because copying them takes longer than the screen's blank period.
+
 ## Trying programs in an emulator
 
 [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust) runs these programs on the real BIOS and sound firmware. You need your own ROMs and MS-DOS disk:
@@ -95,6 +121,8 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 
 - The songs, effects, digitized sound and test cards were run under MS-DOS 2.11 in Mindset_Rust with the M1001 BIOS; one song and one digitized sound were also run with the Mindset II BIOS. None have been run on a **real Mindset**.
 - The `.wav` preview models the firmware's pitch, envelopes and voice levels as measured in that emulator. It leaves out the small clicks the chip makes when registers change, and noise is only similar.
+- Animations were compared pixel by pixel with their preview in the same emulator, in all seven screen modes, and one was run with the Mindset II BIOS. Most screens matched exactly. In the interlaced modes (5 and 6), three of six differed by 78 pixels, probably because the two halves of the picture were caught a moment apart.
+- `playground.html` has its own copy of the sound code. The unit tests check that it writes the same files as `makesound.py`; that check needs Node.js or a Mac.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

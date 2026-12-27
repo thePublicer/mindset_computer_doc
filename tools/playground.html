@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Sound Playground</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; --wave: #55ffff; --head: #ffff55; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 940px; margin: 0 auto; padding: 28px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+p { margin: 0; } .soft { color: var(--soft); }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true], button[aria-selected=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; min-width: 84px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#tabs { margin: 20px 0 14px; }
+.screen { background: var(--screen); border-radius: 8px; padding: 10px; }
+canvas { display: block; width: 100%; height: 150px; }
+#transport { margin: 12px 0 22px; }
+#transport .gap { flex: 1; }
+#status { min-height: 1.5em; margin-bottom: 14px; }
+#status.bad { color: var(--accent); font-weight: 600; }
+section { margin-bottom: 24px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 14px; }
+fieldset { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 12px 14px 14px; margin: 0; min-width: 0; }
+legend { font-weight: 600; padding: 0 4px; }
+.knob { display: grid; grid-template-columns: 92px minmax(0, 1fr) 76px; gap: 10px; align-items: center; margin-top: 8px; }
+.knob input[type=range] { width: 100%; accent-color: var(--accent); }
+.knob input[type=number], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; width: 100%; font-variant-numeric: tabular-nums; }
+.bits { display: flex; gap: 4px; grid-column: 2 / 4; }
+.bits button { flex: 1; padding: 4px 0; font: 13px ui-monospace, monospace; }
+textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; resize: vertical; }
+#keys { display: flex; height: 110px; position: relative; max-width: 640px; }
+#keys button { padding: 0 0 6px; display: flex; align-items: flex-end; justify-content: center; font-size: 11px; border-radius: 0 0 5px 5px; }
+#keys .white { flex: 1; background: #fbfaf7; color: #5d626c; border-color: #a9a69c; }
+#keys .black { position: absolute; top: 0; width: 4.4%; height: 62%; background: #22252b; border-color: #000; z-index: 1; }
+#keys button:active { background: var(--accent); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mindset Sound Playground</h1>
+  <p class="soft">Design sounds for the 1984 Mindset, then save a program that plays them on the machine.</p>
+  <div id="tabs" class="row" role="tablist" aria-label="What to make">
+    <button role="tab" id="tab-effect" aria-controls="effect">Sound effect</button>
+    <button role="tab" id="tab-song" aria-controls="song">Song</button>
+  </div>
+  <div class="screen"><canvas id="view" role="img" aria-label="Picture of the current sound"></canvas></div>
+  <div id="transport" class="row">
+    <button class="main" id="play">Play</button>
+    <label><input type="checkbox" id="loop"> Repeat</label>
+    <label id="auto-label"><input type="checkbox" id="auto" checked> Play while adjusting</label>
+    <span class="gap"></span>
+    <label>Name <input id="name" size="9" maxlength="8" value="sound" style="width:90px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:4px 6px"></label>
+    <button data-save="com" title="Program for the Mindset">Save .COM</button>
+    <button data-save="wav" title="Recording for this computer">Save .WAV</button>
+    <button data-save="h" title="Register table for C programs">Save .H</button>
+    <button data-save="txt" id="save-txt" title="Song file for makesound.py">Save .TXT</button>
+  </div>
+  <p id="status" role="status"></p>
+
+  <div id="effect" role="tabpanel" aria-labelledby="tab-effect">
+    <section><h2>Start from</h2><div class="row" id="presets"></div></section>
+    <section>
+      <h2>Steps</h2>
+      <div class="row"><div class="row" id="steps"></div>
+        <button id="add-step">Add step</button><button id="del-step">Remove step</button></div>
+      <div class="cols" style="margin-top:12px">
+        <fieldset><legend>Timing</legend><div id="k-timing"></div></fieldset>
+        <fieldset><legend>Pitch</legend><div id="k-pitch"></div></fieldset>
+        <fieldset><legend>Volume</legend><div id="k-volume"></div></fieldset>
+        <fieldset><legend>Texture</legend><div id="k-texture"></div></fieldset>
+      </div>
+    </section>
+  </div>
+
+  <div id="song" role="tabpanel" aria-labelledby="tab-song">
+    <section>
+      <h2><label for="text">Song</label></h2>
+      <textarea id="text" spellcheck="false"></textarea>
+      <p class="soft">Each numbered line is a voice. Write notes as <code>C4/2</code> (note, octave, beats) and rests as <code>R</code>.
+        Use <code>mode 1</code> for four smooth voices or <code>mode 3</code> for six harsher ones.</p>
+    </section>
+  </div>
+
+  <section>
+    <div class="row" style="margin-bottom:10px"><h2 style="margin:0">Keyboard</h2>
+      <span class="soft" id="key-help"></span>
+      <label id="len-label">Beats <select id="len" style="width:auto"><option>.25<option>.5<option selected>1<option>2<option>4</select></label></div>
+    <div id="keys"></div>
+  </section>
+  <p class="soft">The preview follows the sound chip's firmware as measured in an emulator. It leaves out small clicks, and noise will not be identical.</p>
+</main>
+
+<!-- The sound engine: a port of makesound.py. tools/tests checks the two agree. -->
+<script id="core">
+"use strict";
+var Mindset = (function () {
+  const FRAME_HZ = 59.94, RATE = 44100, MAX_COM = 0xFE00;
+  const LOOP_HZ = {1: 800000 / 81, 2: 800000 / 98, 3: 800000 / 80};
+  const DIVISOR = {1: 65536 / LOOP_HZ[1], 2: 65536 / LOOP_HZ[2], 3: 65536 / LOOP_HZ[3]};
+  const VOICES = {1: 4, 2: 3, 3: 6}, BIOS_MODE = {1: 1, 2: 2, 3: 4};
+  const FREQ_AT = [2, 4, 6, 8, 14, 16], FREQ_BIT = [2, 3, 4, 5, 10, 11];
+  const SHARE = {1: [16, 27, 15, 23].map(c => c / 81), 2: [24, 17, 55].map(c => c / 98),
+                 3: [8, 14, 12, 12, 12, 22].map(c => c / 80)};
+  const BALANCE = SHARE[1].map(s => Math.min(...SHARE[1]) / s);
+  const BYTE_BIT = [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15];
+  const SEMITONE = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
+  const SINE = Array.from({length: 256}, (_, i) => round(127 * Math.sin(2 * Math.PI * i / 256)));
+  const SWELL = 16, NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+  // sound_com() from makesound.py up to its event list, titled COM_TITLE, in mode 1.
+  const COM_TITLE = "Mindset sound";
+  const COM_HEX = "fcb409baa701cd21b80d35cd21891ea1018c06a301ba9701b80d25cd21b80124b301cdee0e07becf01bbffff31c9b80125cdeec706a5010000be03028b3cb401cd167530393ea50172f4adad85c0742889c2ac30e489c131dbe309ad88c388a7e901e2f756bee9010e0789d3b80125cdee5eebc8b400cd160e07becf01bbffff31c9b80125cdee1ec516a101b80d25cd211fb8004ccd212eff06a5012eff2ea1010000000000004d696e6473657420736f756e64202d20707265737320616e79206b657920746f2073746f700d0a2400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", COM_MODE_AT = 33;
+
+  function round(x) {                       // Python's round(): halves go to even
+    const f = Math.floor(x), d = x - f;
+    return d < .5 ? f : d > .5 ? f + 1 : f % 2 ? f + 1 : f;
+  }
+  function countFor(hz, mode) {
+    const count = round(hz * DIVISOR[mode]);
+    if (!(count >= 0 && count <= 0x7FFF))
+      throw Error(`${hz.toFixed(0)} Hz is out of range; mode ${mode} reaches ${(0x7FFF / DIVISOR[mode]).toFixed(0)} Hz`);
+    return count;
+  }
+  function pitch(text) {
+    if (NUMBER.test(text)) return Number(text);
+    const m = /^([A-G])([#b]?)([+-]?\d+)$/i.exec(text);
+    if (!m) throw Error(`bad note "${text}"; write C4, F#5, Bb3 or a frequency in Hz`);
+    const semi = SEMITONE[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] ? -1 : 0);
+    return 440 * 2 ** ((semi - 9) / 12 + Number(m[3]) - 4);
+  }
+  const put16 = (r, at, v) => { r[at] = v & 255; r[at + 1] = v >> 8 & 255; };
+  const get16 = (r, at) => r[at] | r[at + 1] << 8;
+
+  // ---- effects: {frames, steps: [{at, hz, vol, attack, decay, am, fm, ramp, noise, mask}]}
+  function regs(s) {                        // mode 2, voice 1
+    const r = new Uint8Array(26);
+    put16(r, 2, countFor(s.hz || 0, 2));
+    r[10] = s.vol || 0;
+    if (s.attack || s.decay) { r[0] |= 1; r[14] = s.attack || 0; r[15] = s.decay || 0; }
+    if (s.am) { r[1] |= 1; r[14] = s.am; }
+    if (s.fm) { r[1] |= 0x10; r[22] = s.fm; }
+    if (s.ramp) { r[1] |= 0x40; put16(r, 22, s.ramp); }
+    r[8] = s.noise || 0;
+    r[20] = s.mask === undefined ? 0xFF : s.mask;
+    r[21] = 0xFF;
+    return r;
+  }
+  function effect(e) {
+    let before = null;
+    const events = e.steps.map(s => {
+      const table = regs(s);
+      let mask = before ? table[0] & 1 : 0xFFFF;
+      if (before) BYTE_BIT.forEach((bit, i) => { if (table[i] !== before[i]) mask |= 1 << bit; });
+      before = table;
+      return [s.at, mask, table];
+    });
+    return {mode: 2, events, frames: e.frames};
+  }
+  const PRESETS = {
+    laser: {frames: 22, steps: [{at: 0, hz: 2400, vol: 230, decay: 4, attack: 30, ramp: -260}]},
+    explosion: {frames: 100, steps: [{at: 0, hz: 90, vol: 200, attack: 60, decay: 1, noise: 0x0F}]},
+    coin: {frames: 40, steps: [{at: 0, hz: 988, vol: 200}, {at: 5, hz: 1319, vol: 220, attack: 36, decay: 2}]},
+    powerup: {frames: 42, steps: [262, 330, 392, 523, 659, 784].map((hz, i) => ({at: i * 6, hz, vol: 200, mask: 0x7F}))},
+    siren: {frames: 150, steps: [0, 1, 2, 3, 4, 5].map(i =>
+      ({at: i * 25, hz: i % 2 ? 1000 : 600, vol: 190, ramp: i % 2 ? -25 : 25}))},
+    engine: {frames: 120, steps: [{at: 0, hz: 55, vol: 220, fm: 12, mask: 0x3F, noise: 1}]},
+    hit: {frames: 16, steps: [{at: 0, hz: 140, vol: 240, attack: 15, decay: 6, ramp: -15, noise: 3}]},
+    warble: {frames: 90, steps: [{at: 0, hz: 880, am: 6}]},
+  };
+
+  // ---- songs
+  function parseSong(text) {
+    let tempo = 120, mode = 1, volume = 200, end = 0;
+    const decay = {}, tracks = {}, notes = [];
+    const num = (s, whole) => {
+      if (s === undefined || !(whole ? /^[+-]?\d+$/ : NUMBER).test(s)) throw 0;
+      return Number(s);
+    };
+    text.split(/\r\n|\r|\n/).forEach((raw, i) => {
+      const line = raw.split(";")[0].trim(), n = i + 1;
+      if (!line) return;
+      const [key, ...args] = line.split(/\s+/);
+      try {
+        if (key.includes(":")) {
+          const at = line.indexOf(":"), v = num(line.slice(0, at).trim(), true);
+          for (const tok of line.slice(at + 1).split(/\s+/))
+            if (tok && tok !== "|") (tracks[v] = tracks[v] || []).push([tok, n]);
+          tracks[v] = tracks[v] || [];
+        } else if (key === "tempo") tempo = num(args[0]);
+        else if (key === "mode") mode = num(args[0], true);
+        else if (key === "volume") volume = num(args[0], true);
+        else if (key === "decay") decay[num(args[0], true)] = num(args[1]);
+        else throw Error(`line ${n}: unknown setting "${key}"`);
+      } catch (e) { throw e || Error(`line ${n}: cannot read "${line}"`); }
+    });
+    if (mode !== 1 && mode !== 3) throw Error("songs use mode 1 (4 voices) or mode 3 (6 voices)");
+    if (!(tempo > 0 && tempo < 1000 && volume >= 0 && volume <= 255)) throw Error("tempo must be 1-999 and volume 0-255");
+    const voices = Object.keys(tracks).map(Number).sort((a, b) => a - b);
+    if (!voices.length) throw Error("the song has no notes");
+    for (const voice of voices) {
+      if (voice < 1 || voice > VOICES[mode]) throw Error(`mode ${mode} has voices 1-${VOICES[mode]}, not ${voice}`);
+      let beat = 0;
+      for (const [tok, n] of tracks[voice]) {
+        const cut = tok.indexOf("/"), name = cut < 0 ? tok : tok.slice(0, cut), length = cut < 0 ? "" : tok.slice(cut + 1);
+        const beats = length === "" ? 1 : NUMBER.test(length) ? Number(length) : 0;
+        if (!(beats > 0 && beats < 10000)) throw Error(`line ${n}: bad length in "${tok}"`);
+        const start = round(beat * 60 / tempo * FRAME_HZ);
+        beat += beats;
+        const stop = round(beat * 60 / tempo * FRAME_HZ);
+        end = Math.max(end, stop);
+        if (name.toUpperCase() === "R") continue;
+        let count;
+        try { count = countFor(pitch(name), mode); } catch (e) { throw Error(`line ${n}: ${e.message}`); }
+        notes.push([voice, start, stop, count, volume, decay[voice] || 0]);
+      }
+    }
+    const lead = mode === 3 ? SWELL * 2 : 0;
+    if (end + 2 * lead > 0xFFFE) throw Error("song is too long (limit is about 18 minutes)");
+    for (const every of [3, 6, 12, 24, 0x10000]) {
+      const sound = {mode, events: noteEvents(notes, mode, volume, end, every, lead), frames: end + 2 * lead, notes, lead};
+      if (every === 0x10000 || packEvents(sound).length < MAX_COM - 1000) return sound;
+    }
+  }
+  function noteEvents(notes, mode, volume, end, every, lead) {
+    const writes = new Map();
+    const write = (frame, kind, voice, value) => {
+      if (!writes.has(frame)) writes.set(frame, new Map());
+      writes.get(frame).set(kind + voice, [kind, voice - 1, value]);
+    };
+    if (mode === 3) for (let i = 0; i <= SWELL; i++) {
+      write(i * 2, "v", 1, Math.floor(volume * i / SWELL));
+      write(lead + end + i * 2, "v", 1, Math.floor(volume * (SWELL - i) / SWELL));
+    }
+    const byVoice = {};
+    for (const note of [...notes].sort((a, b) => a[1] - b[1])) {
+      const mine = byVoice[note[0]] = byVoice[note[0]] || [];
+      if (mine.length && mine[mine.length - 1][1] === note[1]) mine.pop();
+      mine.push(note);
+    }
+    for (const mine of Object.values(byVoice)) mine.forEach(([voice, start, stop, count, loud, fade], i) => {
+      const after = i + 1 < mine.length ? mine[i + 1][1] : end + 1;
+      const off = Math.min(Math.max(stop, start + 2), after) - 1;
+      write(lead + start, "f", voice, count);
+      if (mode === 1) {
+        const b = BALANCE[voice - 1];
+        let last = null;
+        for (let f = start; f < Math.max(off, start + 1); f += every) {
+          const vol = Math.max(0, round(loud * b - fade * b * (f - start)));
+          if (vol !== last) write(lead + f, "v", voice, last = vol);
+        }
+      }
+      if (off > start) write(lead + off, mode === 1 ? "v" : "f", voice, 0);
+    });
+    const table = new Uint8Array(26), events = [];
+    for (const frame of [...writes.keys()].sort((a, b) => a - b)) {
+      let mask = 0;
+      for (const [kind, v, value] of writes.get(frame).values()) {
+        if (kind === "f") { put16(table, FREQ_AT[v], value); mask |= 1 << FREQ_BIT[v]; }
+        else {
+          if (value > 255) throw Error("decay cannot be negative");
+          table[10 + v] = value; mask |= 1 << 6 + v;
+        }
+      }
+      events.push([frame, events.length ? mask : 0xFFFF, table.slice()]);
+    }
+    return events;
+  }
+
+  // ---- output
+  function render(sound, limit) {           // samples from -32768 to 32767 at RATE
+    const {mode, events} = sound, nv = VOICES[mode], share = SHARE[mode], step = 32 / LOOP_HZ[mode];
+    const zero = () => new Array(nv).fill(0);
+    const freq = zero(), vol = zero(), stage = zero(), phase = zero(), amph = zero(), fmph = zero();
+    let r = new Uint8Array(26), noise = 0, nextStep = 0, nextNoise = 0, todo = 0, seed = 1984;
+    const length = Math.floor(sound.frames / FRAME_HZ * RATE);
+    const out = new Float32Array(limit ? Math.min(limit, length) : length);
+    for (let n = 0; n < out.length; n++) {
+      const t = n / RATE;
+      while (todo < events.length && events[todo][0] / FRAME_HZ <= t) {
+        const mask = events[todo][1];
+        r = events[todo++][2];
+        for (let v = 0; v < nv; v++) {
+          if (mask >> FREQ_BIT[v] & 1) freq[v] = get16(r, FREQ_AT[v]);
+          if (mode !== 3) {
+            if (mask >> 6 + v & 1) vol[v] = r[10 + v];
+            if (mask & 1) stage[v] = r[0] >> 2 * v & 1;
+          }
+        }
+      }
+      if (t >= nextStep) {
+        nextStep += step;
+        if (mode !== 3) for (let v = 0; v < nv; v++) {
+          amph[v] = amph[v] + r[14 + 2 * v] & 255;
+          if (v < 2) fmph[v] = fmph[v] + r[22 + 2 * v] & 255;
+          if (stage[v]) {
+            const next = vol[v] + (stage[v] === 1 ? r[14 + 2 * v] : -r[15 + 2 * v] - 1);
+            if (next >= 0 && next <= 255) vol[v] = next;
+            else stage[v] = stage[v] === 1 ? 2 : 0;
+          }
+          if (v < 2 && r[1] >> 6 + v & 1) freq[v] = freq[v] + get16(r, 22 + 2 * v) & 0xFFFF;
+        }
+      }
+      if (t >= nextNoise) {
+        nextNoise += .0001;
+        seed = Math.imul(seed, 1103515245) + 12345 >>> 0;
+        noise = seed >>> 16 & 255;
+      }
+      let total = 0;
+      for (let v = 0; v < nv; v++) {
+        let count = freq[v], loud = mode === 3 ? r[10] : vol[v], index = 255;
+        if (mode !== 3) {
+          if (r[1] >> v & 1) loud = (SINE[amph[v]] + 128) / 2;
+          if (v < 2) {
+            if (r[1] >> 4 + v & 1) count = count & 0xFF00 | SINE[fmph[v]] + 128;
+            if (mode === 2) { count ^= (noise & r[8 + v]) << 8; index = r[20 + v]; }
+          }
+        }
+        if (count > 0x7FFF) count = 0x10000 - count;
+        if (!count) continue;
+        phase[v] = (phase[v] + count / DIVISOR[mode] / RATE) % 1;
+        const i = Math.floor(phase[v] * 256) & index;
+        total += (mode === 3 ? i - 128 : SINE[i]) * loud * share[v];
+      }
+      out[n] = Math.trunc(total);
+    }
+    return out;
+  }
+  function packEvents(sound) {
+    const out = [];
+    let before = new Uint8Array(26);
+    for (const [frame, mask, table] of sound.events) {
+      const changes = [];
+      table.forEach((v, i) => { if (v !== before[i]) changes.push(i, v); });
+      out.push(frame & 255, frame >> 8, mask & 255, mask >> 8, changes.length / 2, ...changes);
+      before = table;
+    }
+    return out;
+  }
+  function toCom(sound) {
+    const head = COM_HEX.match(/../g).map(h => parseInt(h, 16));
+    head[COM_MODE_AT] = BIOS_MODE[sound.mode];
+    const out = head.concat(packEvents(sound), [sound.frames & 255, sound.frames >> 8, 0, 0]);
+    if (out.length > MAX_COM) throw Error(`program would be ${out.length} bytes; a .COM file holds ${MAX_COM}`);
+    return new Uint8Array(out);
+  }
+  function toWav(sound) {
+    const s = render(sound), view = new DataView(new ArrayBuffer(44 + s.length * 2));
+    const str = (at, t) => [...t].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+    str(0, "RIFF"); view.setUint32(4, 36 + s.length * 2, true); str(8, "WAVEfmt ");
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, RATE, true); view.setUint32(28, RATE * 2, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    str(36, "data"); view.setUint32(40, s.length * 2, true);
+    s.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, v)), true));
+    return new Uint8Array(view.buffer);
+  }
+  function toHeader(sound, name) {
+    const hex = [], up = name.toUpperCase(), lines = [];
+    for (const [f, m, t] of sound.events)
+      for (const b of [f & 255, f >> 8, m & 255, m >> 8, ...t]) hex.push("0x" + b.toString(16).toUpperCase().padStart(2, "0"));
+    for (let i = 0; i < hex.length; i += 15) lines.push(hex.slice(i, i + 15).join(", "));
+    return `/* CSP register writes for ${name}, made by makesound.py.
+ * INT EEh/24h first, with AL=1, BL=${BIOS_MODE[sound.mode]}. Then, for each 30-byte event
+ * { frame, mask, regs[26] }, wait for the 60 Hz frame and call INT EEh/25h
+ * with AL=1, BX=mask, CX=0, ES:SI -> regs. Silence it at the end frame. */
+#ifndef ${up}_H
+#define ${up}_H
+#define ${up}_EVENTS ${sound.events.length}
+#define ${up}_END_FRAME ${sound.frames}u
+static const unsigned char ${name}[${hex.length}] = {
+    ${lines.join(",\n    ")}
+};
+#endif
+`;
+  }
+  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, pitch, render, toCom, toWav, toHeader};
+})();
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id), M = Mindset;
+const MAX_HZ = Math.floor(0x7FFF / M.DIVISOR[2]), MAX_FRAMES = 1800, PLAY_LIMIT = 180 * M.RATE;
+const EXAMPLE = `mode 1
+tempo 132
+volume 210
+decay 1 2
+decay 3 1
+
+1: E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | E4/1.5 D4/.5 D4/2
+3: C3/4 | G2/4 | C3/4 | G2/2 G2/2
+`;
+const FULL = {at: 0, hz: 440, vol: 200, attack: 0, decay: 0, am: 0, fm: 0, ramp: 0, noise: 0, mask: 255};
+const LIMITS = {hz: [1, MAX_HZ], vol: [0, 255], attack: [0, 255], decay: [0, 255], am: [0, 255], fm: [0, 255],
+                ramp: [-2000, 2000], noise: [0, 255], mask: [0, 255]};
+let tab = "effect", fx, step = 0, sound = null, wave = null, source = null, ctx = null, began = 0, timer = 0;
+
+const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || 0));
+function clean(e) {                         // presets and links -> a complete, valid effect
+  const steps = (Array.isArray(e && e.steps) && e.steps.length ? e.steps : [{}]).slice(0, 64).map(s => {
+    const out = {...FULL};
+    for (const k in LIMITS) if (s && s[k] !== undefined) out[k] = clamp(s[k], LIMITS[k]);
+    out.at = clamp(s && s.at, [0, MAX_FRAMES - 1]);
+    if (out.am) out.attack = out.decay = 0;     // each pair shares registers
+    if (out.fm) out.ramp = 0;
+    return out;
+  }).sort((a, b) => a.at - b.at);
+  steps[0].at = 0;
+  const unique = steps.filter((s, i) => !i || s.at > steps[i - 1].at);
+  return {steps: unique, frames: clamp(e && e.frames || 30, [unique[unique.length - 1].at + 1, MAX_FRAMES])};
+}
+
+// ---- controls
+const knobs = [];
+function knob(box, label, key, range, opts = {}) {
+  const row = document.createElement("div"), id = "k-" + key;
+  row.className = "knob";
+  row.innerHTML = `<label for="${id}">${label}</label><input type="range" aria-label="${label} slider"><input type="number" id="${id}">`;
+  const [, slide, num] = row.children, log = opts.log;
+  const target = () => key === "frames" ? fx : fx.steps[step];
+  const change = v => {
+    if (v === "" || !Number.isFinite(Number(v))) return;
+    target()[key] = clamp(v, range());
+    refresh();
+  };
+  slide.oninput = () => change(log ? Math.exp(slide.value) : slide.value);
+  num.onchange = () => { change(num.value); num.value = target()[key]; };
+  $(box).append(row);
+  knobs.push(() => {
+    const [lo, hi] = range(), v = target()[key];
+    row.hidden = opts.show ? !opts.show(fx.steps[step]) : false;
+    slide.min = log ? Math.log(lo) : lo; slide.max = log ? Math.log(hi) : hi; slide.step = log ? .005 : 1;
+    slide.value = log ? Math.log(v) : v;
+    slide.disabled = num.disabled = lo >= hi;
+    num.min = lo; num.max = hi;
+    if (document.activeElement !== num) num.value = v;
+  });
+}
+function choice(box, label, id, options, get, set) {
+  const row = document.createElement("div");
+  row.className = "knob";
+  row.innerHTML = `<label for="${id}">${label}</label><select id="${id}" style="grid-column:2/4">${options.map(o => `<option>${o}`).join("")}</select>`;
+  row.children[1].onchange = e => { set(fx.steps[step], e.target.selectedIndex); refresh(); };
+  $(box).append(row);
+  knobs.push(() => { row.children[1].selectedIndex = get(fx.steps[step]); });
+}
+function bits(box, label, key) {
+  const row = document.createElement("div");
+  row.className = "knob";
+  row.innerHTML = `<span>${label}</span><div class="bits" role="group" aria-label="${label}"></div>`;
+  for (let bit = 7; bit >= 0; bit--) {
+    const b = document.createElement("button");
+    b.textContent = bit;
+    b.setAttribute("aria-label", `${label} bit ${bit}`);
+    b.onclick = () => { fx.steps[step][key] ^= 1 << bit; refresh(); };
+    row.lastChild.append(b);
+    knobs.push(() => b.setAttribute("aria-pressed", !!(fx.steps[step][key] >> bit & 1)));
+  }
+  $(box).append(row);
+}
+knob("k-timing", "Step starts", "at", () => step ? [fx.steps[step - 1].at + 1,
+  step + 1 < fx.steps.length ? fx.steps[step + 1].at - 1 : fx.frames - 1] : [0, 0]);
+knob("k-timing", "Sound ends", "frames", () => [fx.steps[fx.steps.length - 1].at + 1, MAX_FRAMES]);
+$("k-timing").insertAdjacentHTML("beforeend", '<p class="soft" style="margin-top:8px">In frames; 60 make one second.</p>');
+knob("k-pitch", "Hertz", "hz", () => LIMITS.hz, {log: true});
+choice("k-pitch", "Movement", "pitch-kind", ["Steady", "Slide", "Wobble"], s => s.fm ? 2 : s.ramp ? 1 : 0,
+  (s, i) => { s.ramp = i === 1 ? -50 : 0; s.fm = i === 2 ? 12 : 0; });
+knob("k-pitch", "Slide", "ramp", () => LIMITS.ramp, {show: s => s.ramp});
+knob("k-pitch", "Wobble", "fm", () => LIMITS.fm, {show: s => s.fm});
+knob("k-volume", "Level", "vol", () => LIMITS.vol, {show: s => !s.am});
+choice("k-volume", "Shape", "vol-kind", ["Steady", "Rise and fade", "Tremolo"], s => s.am ? 2 : s.attack || s.decay ? 1 : 0,
+  (s, i) => { s.attack = i === 1 ? 30 : 0; s.decay = i === 1 ? 3 : 0; s.am = i === 2 ? 6 : 0; });
+knob("k-volume", "Rise speed", "attack", () => LIMITS.attack, {show: s => s.attack || s.decay});
+knob("k-volume", "Fade speed", "decay", () => LIMITS.decay, {show: s => s.attack || s.decay});
+knob("k-volume", "Tremolo", "am", () => LIMITS.am, {show: s => s.am});
+bits("k-texture", "Noise", "noise");
+bits("k-texture", "Wave bits", "mask");
+$("k-texture").insertAdjacentHTML("beforeend", '<p class="soft" style="margin-top:8px">More noise bits sound rougher. Turning wave bits off adds buzz.</p>');
+
+for (const name in M.PRESETS) {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => { fx = clean(M.PRESETS[name]); step = 0; $("name").value = name.slice(0, 8); refresh(); };
+  $("presets").append(b);
+}
+$("add-step").onclick = () => {
+  const last = fx.steps[fx.steps.length - 1], at = last.at + 6;
+  if (at >= MAX_FRAMES || fx.steps.length >= 64) return;
+  fx.steps.push({...last, at});
+  fx.frames = Math.max(fx.frames, at + 6);
+  step = fx.steps.length - 1;
+  refresh();
+};
+$("del-step").onclick = () => {
+  fx.steps.splice(step, 1);
+  fx.steps[0].at = 0;
+  step = Math.min(step, fx.steps.length - 1);
+  refresh();
+};
+$("text").oninput = () => refresh();
+
+// ---- keep everything in step with the current sound
+function refresh(silent) {
+  if (tab === "effect") {
+    $("steps").replaceChildren(...fx.steps.map((s, i) => {
+      const b = document.createElement("button");
+      b.textContent = i + 1;
+      b.setAttribute("aria-label", `Step ${i + 1}`);
+      b.setAttribute("aria-pressed", i === step);
+      b.onclick = () => { step = i; refresh(true); $("steps").children[i].focus(); };
+      return b;
+    }));
+    $("del-step").disabled = fx.steps.length < 2;
+    knobs.forEach(k => k());
+  }
+  wave = null;
+  try {
+    sound = tab === "effect" ? M.effect(fx) : M.parseSong($("text").value);
+    if (tab === "effect") wave = M.render(sound);
+    say(`${(sound.frames / M.FRAME_HZ).toFixed(2)} seconds, ${M.toCom(sound).length} byte program`);
+  } catch (e) { sound = null; say(e.message, true); }
+  document.querySelectorAll("[data-save]").forEach(b => b.disabled = !sound && b.dataset.save !== "txt");
+  $("play").disabled = !sound;
+  draw();
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    const state = tab === "effect" ? "e=" + encodeURIComponent(JSON.stringify(fx)) : "s=" + encodeURIComponent($("text").value);
+    try { history.replaceState(null, "", "#" + state); } catch (e) { /* too long to keep in the address */ }
+    if (!silent && tab === "effect" && $("auto").checked && sound) play();
+  }, 140);
+}
+function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : "soft"; }
+
+function draw() {
+  const c = $("view"), w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio;
+  const g = c.getContext("2d"), css = getComputedStyle(document.documentElement), color = n => css.getPropertyValue(n).trim();
+  if (!sound) return;
+  if (tab === "effect" && wave) {
+    g.fillStyle = "#333a49";
+    fx.steps.forEach((s, i) => { if (i) g.fillRect(s.at / fx.frames * w, 0, devicePixelRatio, h); });
+    g.fillStyle = color("--wave");
+    for (let x = 0; x < w; x++) {
+      let lo = 0, hi = 0;
+      const from = Math.floor(x / w * wave.length), to = Math.max(from + 1, Math.floor((x + 1) / w * wave.length));
+      for (let i = from; i < to; i++) { lo = Math.min(lo, wave[i]); hi = Math.max(hi, wave[i]); }
+      const scale = h / 2 / 18000;
+      g.fillRect(x, h / 2 - hi * scale, 1, Math.max(devicePixelRatio, (hi - lo) * scale));
+    }
+  } else if (tab === "song" && sound.notes.length) {
+    const colors = ["#55ffff", "#ff55ff", "#ffff55", "#55ff55", "#ff5555", "#ffffff"];
+    const keys = sound.notes.map(n => Math.log2(Math.max(1, n[3]))), lo = Math.min(...keys), hi = Math.max(...keys);
+    const bar = Math.max(4 * devicePixelRatio, h / 28);
+    sound.notes.forEach((n, i) => {
+      const y = hi === lo ? h / 2 : (h - bar) * (1 - (keys[i] - lo) / (hi - lo));
+      g.fillStyle = colors[n[0] - 1];
+      g.fillRect((sound.lead + n[1]) / sound.frames * w, y, Math.max(2, (n[2] - n[1]) / sound.frames * w - devicePixelRatio), bar);
+    });
+  }
+  if (source && source.whole) {
+    const t = ctx.currentTime - began, d = source.whole;
+    g.fillStyle = color("--head");
+    g.fillRect((source.loop ? t % d : Math.min(t, d)) / (sound.frames / M.FRAME_HZ) * w, 0, 2 * devicePixelRatio, h);
+  }
+}
+
+// ---- playing
+function stop() {
+  if (source) { source.onended = null; try { source.stop(); } catch (e) { /* already ended */ } }
+  source = null;
+  $("play").textContent = "Play";
+}
+function sing(samples, whole) {
+  ctx = ctx || new AudioContext();
+  ctx.resume();
+  stop();
+  const buffer = ctx.createBuffer(1, Math.max(1, samples.length), M.RATE), data = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) data[i] = samples[i] / 32768;
+  const mine = source = ctx.createBufferSource();
+  mine.buffer = buffer;
+  mine.connect(ctx.destination);
+  mine.loop = whole && $("loop").checked;
+  mine.whole = whole ? buffer.duration : 0;
+  mine.onended = () => { if (source === mine) { stop(); draw(); } };
+  mine.start();
+  began = ctx.currentTime;
+  if (whole) {
+    $("play").textContent = "Stop";
+    const tick = () => { if (source === mine) { draw(); requestAnimationFrame(tick); } };
+    tick();
+  }
+}
+function play() {
+  if (!sound) return;
+  sing(wave || M.render(sound, PLAY_LIMIT), true);
+  if (sound.frames / M.FRAME_HZ > 181) say("Playing the first 3 minutes here. Saved files hold the whole song.");
+}
+$("play").onclick = () => { if (source && source.whole) { stop(); draw(); } else play(); };
+$("loop").onchange = () => { if (source && source.whole) play(); };
+
+// ---- keyboard
+const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], COMPUTER_KEYS = "awsedftgyhujkolp;";
+function press(note) {
+  if (tab === "effect") {                   // play the effect at this pitch
+    const ratio = M.pitch(note) / fx.steps[0].hz;
+    sing(M.render(M.effect({...fx, steps: fx.steps.map(s => ({...s, hz: Math.max(1, Math.min(MAX_HZ, s.hz * ratio))}))})));
+    return;
+  }
+  const len = $("len").value;
+  sing(M.render(M.parseSong(`tempo 240\n1: ${note}`)));
+  const box = $("text"), at = box.selectionStart, line = box.value.slice(box.value.lastIndexOf("\n", at - 1) + 1, at);
+  const gap = !line.trim() ? "1: " : /\s$/.test(line) ? "" : " ";      // a blank line becomes voice 1
+  box.setRangeText(gap + note + (len === "1" ? "" : "/" + len) + (/\S/.test(box.value[box.selectionEnd] || "") ? " " : ""), at, box.selectionEnd, "end");
+  refresh();
+}
+for (let i = 0; i < 24; i++) {
+  const note = NAMES[i % 12] + (4 + Math.floor(i / 12)), b = document.createElement("button"), black = note.includes("#");
+  b.className = black ? "black" : "white";
+  b.setAttribute("aria-label", note);
+  if (black) b.style.left = `${[...Array(i).keys()].filter(k => !NAMES[k % 12].includes("#")).length / 14 * 100 - 2.2}%`;
+  else b.textContent = note;
+  b.onclick = () => press(note);
+  $("keys").append(b);
+}
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target.closest("input, textarea, select")) return;
+  const i = COMPUTER_KEYS.indexOf(e.key.toLowerCase());
+  if (i >= 0) press(NAMES[i % 12] + (4 + Math.floor(i / 12)));
+});
+
+// ---- saving, tabs and startup
+document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
+  const kind = b.dataset.save, base = ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "sound").slice(0, 8);
+  const cName = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
+  try {
+    const body = kind === "com" ? M.toCom(sound) : kind === "wav" ? M.toWav(sound) :
+      kind === "h" ? M.toHeader(sound, cName) : $("text").value;
+    const url = URL.createObjectURL(new Blob([body])), a = document.createElement("a");
+    a.href = url; a.download = `${base}.${kind}`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    say(`Saved ${base}.${kind}`);
+  } catch (e) { say(e.message, true); }
+});
+function show(which) {
+  stop();
+  tab = which;
+  for (const t of ["effect", "song"]) {
+    $(t).hidden = t !== tab;
+    $("tab-" + t).setAttribute("aria-selected", t === tab);
+  }
+  $("auto-label").hidden = tab !== "effect";
+  $("save-txt").hidden = $("len-label").hidden = tab !== "song";
+  $("key-help").textContent = tab === "effect" ? "Plays your effect at each pitch. The A to ; keys work too."
+    : "Adds notes to the song at the cursor.";
+  refresh(true);
+}
+$("tab-effect").onclick = () => show("effect");
+$("tab-song").onclick = () => show("song");
+addEventListener("resize", draw);
+fx = clean(M.PRESETS.laser);
+$("text").value = EXAMPLE;
+$("text").setSelectionRange(EXAMPLE.indexOf("\n3:"), EXAMPLE.indexOf("\n3:"));
+function openLink() {                       // the sound kept in the page address, if any
+  const kind = location.hash.slice(1, 3), kept = location.hash.slice(3);
+  let which = tab;
+  try {
+    if (kind === "e=") { fx = clean(JSON.parse(decodeURIComponent(kept))); step = 0; which = "effect"; }
+    if (kind === "s=") { $("text").value = decodeURIComponent(kept); which = "song"; }
+  } catch (e) { /* a damaged link: keep what we have */ }
+  show(which);
+}
+addEventListener("hashchange", openLink);
+openLink();
+</script>
+</body>
+</html>

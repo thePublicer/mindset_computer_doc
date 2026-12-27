@@ -214,6 +214,12 @@ class Com:
         self.code += b"\0\0"
         return self
 
+    def jmp(self, label):
+        self.b(0xE9)
+        self.fixups.append((len(self.code), label, -2))
+        self.code += b"\0\0"
+        return self
+
     def label(self, name):
         self.labels[name] = 0x100 + len(self.code)
         return self
