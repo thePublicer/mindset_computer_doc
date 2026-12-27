@@ -132,8 +132,8 @@ Select function in register `AH`:
 | `11h` | 17 | **Switch Active Buffer** | Flips displayed/hidden frame buffers on next late VBlank (double-buffered modes only) |
 | `12h` | 18 | **Set Collision Pattern** | `BL` = pixel pattern, `BH` = don't-care bitmask (`0` = ignore bit) |
 | `13h` | 19 | **Get Collision Pattern** | Out: `BL` = pattern, `BH` = mask |
-| `14h` | 20 | **Set Clip Rectangle** | `BX` = X-left, `CX` = X-right, `DX` = Y-top, `SI` = Y-bottom (inclusive pixels) |
-| `15h` | 21 | **Get Clip Rectangle** | Out: `BX` = left, `CX` = right, `DX` = top, `SI` = bottom |
+| `14h` | 20 | **Set Clip Rectangle** | `SI` = X-left, `DI` = X-right, `CX` = Y-top, `DX` = Y-bottom (inclusive pixels) |
+| `15h` | 21 | **Get Clip Rectangle** | Out: `SI` = left, `DI` = right, `CX` = top, `DX` = bottom |
 | `16h` | 22 | **Set Collision/Clip/Done Detect** | `AL` = enable flags (bit 0=clip, 1=collision, 2=GCP-done), `ES:BX` = `FAR` ISR (`0:0` for polling via `18h`). ISR receives `AL`=ID, `CX`=group #, `AH` bit 3=clip, 4=collision, 6=done |
 | `17h` | 23 | **Get Collision/Clip/Done Detect** | Out: `AL` = flags, `ES:BX` = ISR pointer |
 | `18h` | 24 | **GCP Wait** | Blocks until GCP idle; Out: `AL` = BLT ID, `BX` = 16-bit collision mask, `CX` = 16-bit clip mask (1 bit per group for `N ≤ 16`) |

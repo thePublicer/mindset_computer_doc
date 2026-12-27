@@ -15,7 +15,7 @@ A frame lasts **16.7 ms**, which is 16,683 microseconds (µs).
 1. **Every call costs 200 to 450 µs before the first dot appears.** Draw many small things with one call, not with one call each.
 2. **Clearing the whole screen is expensive.** In 16 colors it takes longer than a frame. Clear only what has changed.
 3. **Slanted lines, polygons, ellipses and text are slow**, because the BIOS works them out dot by dot, line by line or letter by letter. Draw them once, and copy the result as a picture.
-4. **A small clip rectangle makes polygons faster**, more than three times in the example below.
+4. **Draw boxes last.** The graphics chip draws them while your program carries on.
 5. **For small pictures at an even position, the processor is faster** than the BIOS.
 
 ---
@@ -47,7 +47,7 @@ Microseconds for one call after the other, on BIOS 1.07. BIOS 2.10 differs by ab
 | – from another place on the screen | 2,729 | 5,162 | 10,398 | 2,789 | 5,452 | 5,163 | 2,786 |
 | – by the processor | 2,072 | 3,573 | 6,764 | 2,083 | 3,659 | 3,573 | 2,084 |
 | Triangle 60×50 | 15,815 | 15,797 | 15,853 | 15,826 | 15,826 | 17,171 | 17,183 |
-| – small clip rectangle | 4,491 | 4,482 | 4,488 | 4,490 | 4,496 | 4,482 | 4,492 |
+| – small clip rectangle | 14,806 | 14,778 | 14,828 | 14,815 | 14,824 | 14,798 | 14,811 |
 | Filled ellipse 40×40 | 13,501 | 13,517 | 13,539 | 13,513 | 13,527 | 13,510 | 13,499 |
 | Text, 20 letters, each | 266 | 264 | 270 | 266 | 264 | 264 | 266 |
 
@@ -93,9 +93,9 @@ In mode 1, clearing the screen takes 12.8 ms of the 16.7. In mode 2 it does not 
 
 Bit 4 of `DX` makes `BLT COPY` about a third faster for large pictures. The picture must be a whole number of words wide and is always copied opaque. That means steps of 4 dots in 16 colors, 8 in 4 colors, and 16 in 2 colors.
 
-### Set the clip rectangle before a polygon
+### Do not expect much from a small clip rectangle
 
-The BIOS prepares a table with an entry for **every line of the clip rectangle**, and goes through all of it, however small the polygon is. With the whole screen that takes 11 ms. Set the rectangle around the polygon with `INT EFh`, `AH=14h`, and set it back afterwards.
+Before a polygon, the BIOS prepares a table with an entry for every line of the clip rectangle. Setting the rectangle tightly around the triangle saves about 1 ms of 15.8. The rest of the time goes into the triangle's own lines.
 
 ### Draw slow things only once
 
@@ -156,5 +156,6 @@ It takes about a minute, while test pictures flash over the screen. Then it show
 
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [ROM BIOS Reference](bios-reference.md)
+- [Accuracy Test](accuracy-test.md)
 - [Programming Guide](programming-guide.md)
 - [Developer Workflow](developer-workflow.md)

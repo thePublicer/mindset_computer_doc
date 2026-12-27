@@ -25,6 +25,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
 | [`gfxspeed.py`](gfxspeed.py) | A program that measures how fast a Mindset draws |
+| [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
@@ -396,6 +397,16 @@ Cable, speed, second module and Windows are as for [`transfer.py`](#serial-file-
 
 This program times 22 kinds of drawing in all seven screen modes on the Mindset itself. It takes about a minute. The [Graphics Speed Guide](../docs/graphics-speed.md) has the results from the emulator and explains them. Numbers from a real Mindset would be very welcome.
 
+## Accuracy test
+
+```bash
+./accuracy.py accuracy.com        # or accuracy.bin for a cartridge
+```
+
+This program checks 64 things that the manuals promise about the processor, timers, interrupts, DMA, graphics chip and display, and measures 18 more that no manual says. It is meant for people who write emulators or FPGA cores. To find a broken chip, use the [hardware tester](#hardware-tester) instead. The [Accuracy Test](../docs/accuracy-test.md) page explains every test. Results from a real Mindset would be very welcome.
+
+The program is [`examples/accuracy.asm`](examples/accuracy.asm).
+
 ## BASIC programs
 
 GW-BASIC saves programs in a packed form. `basic.py` turns them into text that you can edit, and back:
@@ -614,6 +625,7 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `debugger.py` was run in Mindset_Rust over its TCP connection, on BIOS 1.07 and 2.10 at 9600 and 19200 baud, and on 1.07 at 46875. It loaded two `.COM` test programs and the game Catch, and on 1.07 a 70 KB `.EXE` as well. Breakpoints, steps through instructions that change the interrupt flag, steps in the BIOS and DOS, a division by zero, stopping a running game, `detach` and `attach` worked. It could not stop a program with interrupts switched off, and said so. Over a line that damaged one byte in 400, a session of 28 commands gave the right results. The names from the C Starter Kit's map were tried with Brick Break on 1.07. It has **not** been used with a real serial port or Mindset. A real 80186 may treat single steps a little differently.
 - The profiler was run in Mindset_Rust on BIOS 1.07 and 2.10 at 19200 baud. A test program with two loops, one twice as long as the other, got 41% and 22%. Catch, Gem Cave and Brick Break, a program that prints through MS-DOS and one that waits for a key gave sensible results. Counting frames against clock ticks showed that the clock stays right, also with a program that hooks `INT 1Ch` or `INT 08h` or sets its own timer rate. It has **not** been used with a real Mindset.
 - `gfxspeed.py` was run in Mindset_Rust from a cartridge on both BIOS versions, from MS-DOS, and with 32 KB of memory in a modified emulator. It has **not** been run on a real Mindset.
+- `accuracy.py` was run in Mindset_Rust from both cartridge slots and from MS-DOS on BIOS 1.07, from a cartridge on 2.10, and in the simulator of the MiSTer core. It was also run in emulators with 51 faults put in on purpose. [What it found](../docs/accuracy-test.md#what-has-been-tested). It has **not** been run on a real Mindset.
 - `debugger.py screen` was compared dot by dot with Mindset_Rust's own screenshot: on BIOS 1.07 in all seven Mindset modes, the second frame buffer, and PC modes 1, 3, 4 and 6; on 2.10 in mode 2, PC mode 3, the second frame buffer, and the second big one that only the Mindset II has. All were the same, apart from the blinking cursor in PC mode 3. On both versions the game Catch ran on after each picture. The same limits apply: no real serial port, no real Mindset.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.

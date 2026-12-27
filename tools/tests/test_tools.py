@@ -16,7 +16,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, gameloader, gfxspeed, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
+import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, gameloader, gfxspeed, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -1077,7 +1077,7 @@ ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
 
 class Embedded(unittest.TestCase):
     """Programs for the Mindset whose machine code is kept inside a tool."""
-    PROGRAMS = {"cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM,
+    PROGRAMS = {"accuracy": accuracy.PROGRAM, "cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM,
                 "gfxspeed": gfxspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
                 "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM}
 
@@ -1114,6 +1114,59 @@ class Embedded(unittest.TestCase):
             with mock.patch("sys.argv", ["ramcart.py", os.path.join(d, "r.bin")]):
                 with self.assertRaises(ToolError):
                     ramcart.main()                              # it cannot run from a cartridge
+
+    def test_accuracy_output(self):
+        self.assertEqual(makecart.missing_calls(accuracy.PROGRAM), [])
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
+            for name, want in (("a.com", accuracy.PROGRAM), ("a.bin", makecart.build(accuracy.PROGRAM))):
+                path = os.path.join(d, name)
+                with mock.patch("sys.argv", ["accuracy.py", path]):
+                    accuracy.main()
+                    with self.assertRaises(ToolError):
+                        accuracy.main()                         # never replaces a file unasked
+                with open(path, "rb") as f:
+                    self.assertEqual(f.read(), want)
+
+    def test_accuracy_guide(self):
+        """docs/accuracy-test.md names every test that must pass, and counts them."""
+        with open(os.path.join(TOOLS, "examples", "accuracy.asm")) as f:
+            tests = re.findall(r"(?m)^(?:page\d:)? +test_ +(\w)_\w+,'([^']+)'", f.read())
+        with open(os.path.join(TOOLS, "..", "docs", "accuracy-test.md")) as f:
+            guide = f.read()
+        fixed = [name for kind, name in tests if kind != "m"]
+        for name in fixed:
+            self.assertIn("| %s |" % name, guide)
+        self.assertIn("checks %d things" % len(fixed), guide)
+        self.assertIn("measures %d things" % (len(tests) - len(fixed)), guide)
+
+    def test_accuracy_flag_table(self):
+        """The expected flags in accuracy.asm, against a model of the processor."""
+        with open(os.path.join(TOOLS, "examples", "accuracy.asm")) as f:
+            rows = re.findall(r"(?m)^ +dw +0(\w{4})h,(\d),0(\w{4})h,0(\w{4})h,0(\w{4})h,0(\w{4})h", f.read())
+        self.assertEqual(len(rows), 18)
+        for row in rows:
+            code, carry, a, b, result, flags = (int(x, 16) for x in row)
+            low, reg = code & 0xFF, code >> 8
+            bits = 16 if low & 1 else 8
+            mask, top = (1 << bits) - 1, 1 << (bits - 1)
+            x, y, c = a & mask, b & mask, 0
+            keep = False
+            if low in (0xFE, 0xFF):                             # INC, DEC: the carry stays
+                op, y, keep = "+-"[reg >> 3 & 1], 1, True
+            elif low in (0xF6, 0xF7):                           # NEG
+                op, x, y = "-", 0, y if reg & 7 == 3 else x
+            else:
+                kind = low >> 3 & 7                             # ADD OR ADC SBB AND SUB XOR CMP
+                op = "+" if kind in (0, 2) else "-"
+                c = carry if kind in (2, 3) else 0
+            full = x + y + c if op == "+" else x - y - c
+            r = full & mask
+            over = (x ^ r) & (y ^ r) if op == "+" else (x ^ y) & (x ^ r)
+            want = (0x800 if over & top else 0) | (0x80 if r & top else 0) | (0 if r else 0x40) \
+                | (x ^ y ^ r) & 0x10 | (0 if bin(r & 0xFF).count("1") & 1 else 4) \
+                | (carry if keep else int(full != r))
+            self.assertEqual(flags, want, row)
+            self.assertEqual(result & mask, x if low in (0x38, 0x39) else r, row)
 
     def test_cartspeed_output(self):
         self.assertEqual(makecart.missing_calls(cartspeed.PROGRAM), [])

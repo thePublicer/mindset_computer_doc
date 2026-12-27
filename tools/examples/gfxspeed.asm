@@ -281,10 +281,10 @@ transparent:
         ret
 
 small_clip:
-        mov     bx,100
-        mov     cx,160
-        mov     dx,50
-        mov     si,100
+        mov     si,100                  ; left, right, top, bottom
+        mov     di,159
+        mov     cx,50
+        mov     dx,99
         gfx     14h                     ; Set Clip Rectangle
         ret
 

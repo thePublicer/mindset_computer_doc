@@ -16,26 +16,26 @@ from mindset import run
 
 # examples/gfxspeed.asm, compressed; tests assemble it to check that this is current
 PROGRAM = zlib.decompress(base64.b64decode(
-    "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"))
+    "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"))
 
 
 def main():

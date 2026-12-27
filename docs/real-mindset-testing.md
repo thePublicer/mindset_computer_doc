@@ -205,6 +205,7 @@ MS-DOS version:
 Settings (settings.com):
 hwtest, automatic:         passed / failed at:
 hwtest 2-7:                picture, sound, keyboard, joystick/mouse, disk, lights
+accuracy, the four lines of the summary:
 card / ode / catch:
 DEBUG i 201, i 3da (x3):
 Cartridge (EPROM type, speed):
@@ -214,6 +215,8 @@ What was different from this page:
 ```
 
 Photos and a sound recording are welcome. Please do **not** attach ROM files or commercial software: they belong to their owners, and issues are public.
+
+**An hour to spare?** The [Accuracy Test](accuracy-test.md) asks questions that only a real Mindset can answer. Press `A` in it, and send us the four lines it shows at the end.
 
 ## What Has Been Tested
 
