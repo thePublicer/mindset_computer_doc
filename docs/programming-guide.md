@@ -205,7 +205,7 @@ In double-buffered modes (`320×200×2`, `320×200×4`, `640×200×2`):
 
 ## See Also
 
-- [Your First Game](first-game.md): a step-by-step tutorial
+- [Your First Game](first-game.md) and [Your Second Game](second-game.md): step-by-step tutorials
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [Sound Subsystem (CSP & Stereo)](sound-processor.md)
 - [ROM BIOS Reference](bios-reference.md)

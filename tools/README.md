@@ -19,6 +19,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
+| [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
 | [`biospatch.py`](biospatch.py) | Fix a flaw in the BIOS and repair its checksum |
 
@@ -154,6 +155,8 @@ Open `leveleditor.html` in a web browser. It works offline, straight from your c
 ./makelevel.py examples/level.json -o level.png
 ```
 
+[Your Second Game](../docs/second-game.md) builds a platform game around a level.
+
 One project holds one level. Tiles and map must fit in about 63 KB.
 
 ## Disks
@@ -189,7 +192,7 @@ The result starts by itself when the Mindset is switched on, in either slot. Try
 - When the program ends, the Mindset goes on to the next cartridge or the disk. `--on-exit restart` starts the program again instead.
 - `--wait-state` allows for slow EPROMs.
 
-For writing a program to put on one, see the tutorial [Your First Game](../docs/first-game.md).
+For writing a program to put on one, see the tutorials [Your First Game](../docs/first-game.md) and [Your Second Game](../docs/second-game.md).
 
 ## Saved settings
 
@@ -214,6 +217,31 @@ For a real Mindset, make a program and copy it to a disk:
 - If the picture ends up out of sight, press `Alt+Sys Config` and use the arrow keys under *Adjust Screen Position*.
 
 The program is [`examples/setnvram.asm`](examples/setnvram.asm). Assembled as it is, it only prints the settings.
+
+## Hardware tester
+
+```bash
+./hwtest.py hwtest.com             # to start from MS-DOS
+./hwtest.py hwtest.bin             # a cartridge, for a machine that cannot start from a disk
+```
+
+It runs on the Mindset itself and shows a menu:
+
+| Key | Test |
+| :---: | :--- |
+| 1 | **Automatic**: BIOS ROM, memory, address lines, display memory, graphics chip, clock, frames and timer ticks per second. It also lists the modules in the back and both cartridges. Space repeats it |
+| 2 | **Picture**: color bars and a border for adjusting the screen |
+| 3 | **Sound**: every voice in turn, noise, the stereo module and the beeper |
+| 4 | **Keyboard**: the code of each key you press |
+| 5 | **Joystick and mouse**, on both ports |
+| 6 | **Read a disk**: a dot for each good track, an `X` for a bad one. It never writes |
+| 7 | **Lights** on the front |
+
+- A memory fault is shown with its address, such as `FAIL at 2F124`, and an address fault with its line, such as `A17`.
+- The memory test puts everything back, so MS-DOS keeps working afterwards. It skips the 512 bytes that hold the test itself.
+- The program needs working memory, BIOS and display to start at all. A machine that shows nothing is beyond its help, and a serious memory fault can stop it partway.
+
+The program is [`examples/hwtest.asm`](examples/hwtest.asm).
 
 ## Disassembler
 
@@ -269,6 +297,7 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.
 - `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.
+- `hwtest.py`: every test was run in Mindset_Rust on both BIOS versions, and the automatic one also from MS-DOS and with 32 to 512 KB of memory. A modified emulator and damaged ROM files supplied faults: wrong BIOS and cartridge checksums, a stuck bit in memory and in display memory, two joined address lines, stopped interrupts and a disk taken out halfway. All were reported. With an address line stuck low, the program hung during the memory test. It has **not** been run on a real Mindset, so treat a failure as a hint, not as proof.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

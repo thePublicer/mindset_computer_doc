@@ -26,8 +26,9 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | [**BIOS Walkthrough**](docs/bios-walkthrough.md) | What happens from power-on to the DOS prompt, step by step: self-tests, module detection, boot order, and how BIOS 1.07 and 2.10 differ |
 | [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
 | [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
+| [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
 | [**Resources, ROMs & Preservation**](docs/resources-and-preservation.md) | MAME & `Mindset_MiSTer` FPGA/Verilator ROM set (`boot.rom` assembly & CRC32s), complete Bitsavers `/pdf/mindset/` archive catalog, and community repositories |
-| [**Tools**](tools/README.md) | Python command-line tools: sound effects, songs, MIDI import and digitized sound for the CSP, a browser sound playground and level editor, stereo module support, PNG conversion to screens, sprites and fonts, animated sprites from PNGs and GIFs, floppy images with `.IMD` conversion, cartridge ROMs, saved settings (NVRAM), palette words, blit descriptors, an 80186 disassembler, BIOS patches, and `boot.rom` assembly |
+| [**Tools**](tools/README.md) | Python command-line tools: sound effects, songs, MIDI import and digitized sound for the CSP, a browser sound playground and level editor, stereo module support, PNG conversion to screens, sprites and fonts, animated sprites from PNGs and GIFs, floppy images with `.IMD` conversion, cartridge ROMs, saved settings (NVRAM), a hardware tester, palette words, blit descriptors, an 80186 disassembler, BIOS patches, and `boot.rom` assembly |
 
 ---
 

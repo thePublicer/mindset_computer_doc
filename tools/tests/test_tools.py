@@ -12,7 +12,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, biospatch, blitinfo, bootrom, disasm, gif, imd, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette  # noqa: E401,E402
+import animate, biospatch, blitinfo, bootrom, disasm, gif, hwtest, imd, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -835,13 +835,43 @@ class Settings(unittest.TestCase):
         self.assertEqual(nvram.program((0xF0, 0x26, 0xC3))[2:7], bytes([0xF0, 0x26, 1, 0xC3, 1]))
 
 
+class HardwareTester(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
+    def test_program_matches_its_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            com = os.path.join(d, "h.com")
+            subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin",
+                            os.path.join(TOOLS, "examples", "hwtest.asm"), "-o", com], check=True)
+            with open(com, "rb") as f:
+                self.assertEqual(f.read(), hwtest.PROGRAM)
+
+    def test_output(self):
+        def make(*args):
+            return subprocess.run([sys.executable, os.path.join(TOOLS, "hwtest.py"), *args],
+                                  capture_output=True, text=True)
+        self.assertEqual(makecart.missing_calls(hwtest.PROGRAM), [])
+        with tempfile.TemporaryDirectory() as d:
+            for name, want in (("h.com", hwtest.PROGRAM), ("h.bin", makecart.build(hwtest.PROGRAM))):
+                path = os.path.join(d, name)
+                self.assertEqual(make(path).returncode, 0)
+                with open(path, "rb") as f:
+                    self.assertEqual(f.read(), want)
+                self.assertNotEqual(make(path).returncode, 0)      # never replaces a file unasked
+                self.assertEqual(make(path, "--force").returncode, 0)
+            self.assertNotEqual(make(os.path.join(d, "h.txt")).returncode, 0)
+
+
 class Tutorial(unittest.TestCase):
     ROOT = os.path.join(TOOLS, "..")
+    DOC = "first-game.md"
     GAME = os.path.join(ROOT, "examples", "first-game")
     STEPS = ("step1", "step2", "step3", "catch")
 
+    def prepare(self, folder):
+        """Put files that the sources include into this folder."""
+
     def test_code_in_the_text_matches_the_sources(self):
-        with open(os.path.join(self.ROOT, "docs", "first-game.md"), encoding="utf-8") as f:
+        with open(os.path.join(self.ROOT, "docs", self.DOC), encoding="utf-8") as f:
             blocks = re.findall(r"```asm\n(.*?)\n```", f.read(), re.S)
         sources = []
         for name in self.STEPS:
@@ -854,14 +884,44 @@ class Tutorial(unittest.TestCase):
     @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
     def test_sources_assemble_and_fit_a_cartridge(self):
         with tempfile.TemporaryDirectory() as d:
+            self.prepare(d)
             for name in self.STEPS:
                 com = os.path.join(d, name + ".com")
-                subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin",
-                                os.path.join(self.GAME, name + ".asm"), "-o", com], check=True)
+                shutil.copy(os.path.join(self.GAME, name + ".asm"), d)
+                subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin", name + ".asm", "-o", com],
+                               cwd=d, check=True)
                 with open(com, "rb") as f:
                     program = f.read()
                 self.assertEqual(makecart.missing_calls(program), [])
                 self.assertEqual(len(makecart.build(program)), 0x4000)
+
+
+class SecondTutorial(Tutorial):
+    DOC = "second-game.md"
+    GAME = os.path.join(Tutorial.ROOT, "examples", "second-game")
+    STEPS = ("step1", "step2", "step3", "step4", "gemcave")
+
+    def level(self):
+        with open(os.path.join(self.GAME, "level.json"), encoding="utf-8") as f:
+            return f.read()
+
+    def prepare(self, folder):
+        with open(os.path.join(folder, "level.asm"), "w", encoding="ascii") as f:
+            f.write(makelevel.level_asm(makelevel.load(self.level())))
+
+    def test_level_opens_in_the_editor(self):
+        got = run_js(self, page_core("leveleditor.html"),
+                     "return Mindset.toAsm(Mindset.parse(%s), 'level');" % json.dumps(self.level()))
+        self.assertEqual(got, makelevel.level_asm(makelevel.load(self.level())))
+
+    def test_level_keeps_the_rules_in_the_text(self):
+        level = makelevel.load(self.level())
+        rows = [level.map[i:i + level.width] for i in range(0, len(level.map), level.width)]
+        kinds = [level.types[n] for n in level.map]
+        self.assertEqual((level.tile, level.width % 20, level.height), (16, 0, 12))
+        self.assertEqual((kinds.count(6), kinds.count(3), level.map.count(6)), (1, 10, 1))
+        edge = rows[0] + rows[-1] + bytes(r[0] for r in rows) + bytes(r[-1] for r in rows)
+        self.assertEqual({level.types[n] for n in edge}, {1})
 
 
 if __name__ == "__main__":

@@ -300,7 +300,7 @@ See [Cartridge header](peripherals-and-storage.md#cartridge-header) for what the
 ## Ideas to Try
 
 - Give the basket a different picture. `tools/makeimage.py sprite` converts a PNG.
-- Draw a background from tiles with the [level editor](../tools/README.md#levels).
+- Draw a background from tiles with the [level editor](../tools/README.md#levels). The [second tutorial](second-game.md) shows how.
 - Add a bad star that costs a life when caught.
 - Make the catch sound rise with the score.
 - Use three voices to play a tune on the title screen.
@@ -314,6 +314,7 @@ All four programs were assembled with Yasm 1.3 and run from a cartridge in Minds
 
 ## See Also
 
+- [Your Second Game: Gem Cave](second-game.md), a platform game that continues from here
 - [Programming Guide (C & Assembly)](programming-guide.md)
 - [ROM BIOS Reference](bios-reference.md)
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
