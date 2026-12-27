@@ -31,6 +31,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
 | [**Mindset BASIC Guide**](docs/basic-guide.md) | The Mindset's own GW-BASIC: sprites that move by themselves, collisions, four-voice sound and joystick, with short programs to type in and a small game |
 | [**C Starter Kit**](docs/c-starter-kit.md) | A small C library for graphics, sprites, sound, keyboard and joystick, with an example game to change into your own |
+| [**Module Maker's Guide**](docs/module-guide.md) | How to build your own plug-in module: the 36-pin connector, module IDs, ports, interrupts, and an example with lights and buttons |
 | [**Testing on a Real Mindset**](docs/real-mindset-testing.md) | For owners of a Mindset: how to try the tools on the real machine, step by step from harmless to risky, and what to report |
 | [**Resources, ROMs & Preservation**](docs/resources-and-preservation.md) | MAME & `Mindset_MiSTer` FPGA/Verilator ROM set (`boot.rom` assembly & CRC32s), complete Bitsavers `/pdf/mindset/` archive catalog, and community repositories |
 | [**Tools**](tools/README.md) | Python command-line tools: sound effects, songs, MIDI import and digitized sound for the CSP, a browser sound playground and level editor, stereo module support, PNG conversion to screens, sprites and fonts, animated sprites from PNGs and GIFs, floppy images with `.IMD` conversion, cartridge ROMs, a converter for GW-BASIC programs, saved settings (NVRAM), file transfer over a serial cable, a hardware tester, a cartridge speed tester, a PC program checker, a loader for PC games, palette words, blit descriptors, an 80186 disassembler, BIOS patches, the MINDSET logo, and `boot.rom` assembly |
@@ -53,7 +54,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | **Auxiliary MCUs** | System Controller: Intel `i8042` @ `7.159091 MHz` (32-byte battery-backed NVRAM/RTC, front LEDs, module ID, keyboard RX); Keyboard Controller: Intel `i8749` @ `6.000 MHz` (84-key keyboard, mouse, joystick) |
 | **Cartridge Slots** | Dual front-mounted locking slots (Left Cart 1: `0x80000–0x9FFFF`, Right Cart 2: `0xC0000–0xDFFFF`, up to 128 KB each) supporting ROM, battery-backed CMOS RAM, or hybrid ROM+NVRAM (e.g., Hard Disk BIOS v1.02) |
 | **Expansion Unit & Storage** | Stacked module adding +224 KB RAM, Intel `i8272A` (µPD765A) FDC with 1 or 2 × 5.25" 360 KB floppy drives, plus 3 additional rear I/O slots (6 total: 3 on main unit + 3 on expansion unit) |
-| **Rear I/O Modules** | Hot-detectable plug-in modules via Module ID bus: Stereo Sound (`0x13`), Printer (`0x70`), RS-232-C (`0x73`), 1200-baud Modem (`0x3F`), 300-baud Modem (`0x5F`), SASI Hard Disk Adapter (`0xEF`) |
+| **Rear I/O Modules** | Plug-in modules, detected at power-on by their Module ID (never plug one in while the computer is on): Stereo Sound (`0x13`), Printer (`0x70`), RS-232-C (`0x73`), 1200-baud Modem (`0x3F`), 300-baud Modem (`0x5F`), SASI Hard Disk Adapter (`0xEF`) |
 | **Operating System** | **MS-DOS 2.0** (Mindset OEM), Mindset GW-BASIC (disk or ROM cartridge), compatible with ~80% of contemporary IBM PC software |
 
 ---

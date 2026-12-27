@@ -91,7 +91,7 @@ Then it prints its copyright line, version and `System Diagnostics in Progress`,
 
 **RAM.** Starting from 32 KB, the BIOS writes a pattern at the start of each further 32 KB block until one does not answer, so it finds 512 KB at most. The result goes to `0040:0013`, where `INT 12h` reads it. Then it tests each block from the top down.
 
-**Modules.** Bit 6 of MCU register 1 switches the rear slots to *module ID mode*: reading a slot now returns its type instead of its registers. The BIOS reads six slots, from port `8080h` in steps of `40h`:
+**Modules.** Bit 6 of MCU register 1 switches the rear slots to *module ID mode*: reading a slot now returns its type instead of its registers. The BIOS reads six slots, from port `8080h` in steps of `40h`. Before each read it writes `FFh` to the same port, which [home-made modules](module-guide.md) must put up with:
 
 | ID (bit 7 ignored) | Used as |
 | :---: | :--- |

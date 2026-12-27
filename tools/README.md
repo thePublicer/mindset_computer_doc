@@ -316,6 +316,8 @@ It runs on the Mindset itself and shows a menu:
 
 The program is [`examples/hwtest.asm`](examples/hwtest.asm).
 
+For modules you build yourself, see [`examples/modtest.asm`](examples/modtest.asm) and the [Module Maker's Guide](../docs/module-guide.md).
+
 ## PC program checker
 
 ```bash

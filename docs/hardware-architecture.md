@@ -147,7 +147,7 @@ The Mindset splits the 64 KB x86 I/O space into two halves:
 | `0x8080–0x80BF` | 8-bit (low byte) | **Rear Module Slot 0** | `module_id_mode=1`: Module ID; `0`: device registers (e.g. Stereo Sound `i8042`, ID `0x13`) |
 | `0x80C0–0x80FF` | 8-bit (low byte) | **Rear Module Slot 1** | `module_id_mode=1`: Module ID; `0`: device registers (e.g. RS-232 `INS8250`, ID `0x73`/`0xF3`) |
 | `0x8100–0x813F` | 8-bit (low byte) | **Rear Module Slot 2** | `module_id_mode=1`: Module ID; `0`: device registers (e.g. SASI HD Adapter, ID `0xEF`) |
-| `0x8140–0x81FF` | 8-bit (low byte) | **Rear Module Slots 3–5** | Expansion Unit rear slots (`base = 0x8080 + N × 0x40`, 64 bytes per slot) |
+| `0x8140–0x81FF` | 8-bit (low byte) | **Rear Module Slots 3–5** | Expansion Unit rear slots (`base = 0x8080 + N × 0x40`, 64 bytes per slot). Building your own: [Module Maker's Guide](module-guide.md) |
 | `0x8280–0x8283` | 8-bit (`A1` = `A0`) | **System MCU (`i8042`)** | `+0` (`0x8280`): Data R/W; `+2` (`0x8282`): Status R / Command W |
 | `0x82A0–0x82A3` | 8-bit (`A1` = `A0`) | **On-Board Sound MCU (`i8042`)** | `+0` (`0x82A0`): Data R/W; `+2` (`0x82A2`): Status R / Command W |
 | `0x8300–0x8301` | 16-bit W | **GCP Blitter Trigger** | Write triggers bus-master execution of blit mailbox at `0xBFD76–0xBFD7B` |

@@ -106,7 +106,7 @@ Primary historical manuals, schematics, brochures, firmware, and photographs are
 | Directory / File | Contents |
 | :--- | :--- |
 | `Mindset_Schematics/` & `schematic_set/` | System, bus connector, RS-232, and cartridge schematics |
-| `Mindset_PCB_Dimensions.large.png` | Mechanical PCB dimension drawing |
+| `Mindset_PCB_Dimensions.large.png` | Measured outline of a *cartridge* board (not of a rear module) |
 | `Brochures/` | `Mindset_Brochure.pdf`, `Mindset_II_Brochure.pdf`, `Mindset_Video_Production_System_Brochure.pdf`, `GTCA_Brochure.pdf` (Image Capture), `Mindset_Price_List_198607.pdf`, Designer / Glyph / Lumena / PC Paintbrush II / Video Animator / Video Titler II brochures |
 | `firmware/` & `code/` | Archived system/peripheral ROM dumps and code |
 | `128K_memory/`, `hd_cartridge/`, `printer_cartridge/` | Cartridge PCB photos, schematics, and ROM dumps |

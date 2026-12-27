@@ -56,7 +56,7 @@ The default screen position `0x6D` is X 13, Y 6. In Mindset_Rust that is well to
 
 [`tools/nvram.py`](../tools/README.md#saved-settings) shows and changes these, and the [BIOS Walkthrough](bios-walkthrough.md) explains how they are used at startup.
 
-> **Power-Up / Wake-Up Architecture:** The System MCU also supports timed **system wake-up** (powering the machine on automatically at the RTC alarm time, or when a rear module pulls pin 7 low) and software-controlled **power off** (`INT EEh / AH=21h`).
+> **Power-Up / Wake-Up Architecture:** The System MCU also supports timed **system wake-up** (powering the machine on automatically at the RTC alarm time, or when a rear module pulls its wake-up pin low: pin 31 in Mindset's drawings, although the *Developers Guide* says 7) and software-controlled **power off** (`INT EEh / AH=21h`).
 
 ---
 
@@ -130,16 +130,18 @@ The Mindset supports up to **6 rear plug-in expansion modules** (3 on the Main S
 
 $$\text{Slot } N \text{ Base Address} = \texttt{0x8080} + (N \times \texttt{0x40})$$
 
-When the System MCU drives `P2[6] = 0` (`module_id_mode = 1`), reading any address in a slot returns that module's **Module ID byte** (bit `7 = 0` indicates an active wake-up/IRQ request on pin 7 for modules that support wake-up; bits `[6:0]` identify the hardware).
+When the System MCU drives `P2[6] = 0` (`module_id_mode = 1`), reading any address in a slot returns that module's **Module ID byte**. Bits `[6:0]` identify the hardware. Bit 7 is `0` while the module interrupts or asks for a wake-up, otherwise `1`.
+
+The [Module Maker's Guide](module-guide.md) has the connector's pins and explains how to build a module.
 
 ### Known Rear Module IDs
 
 | Module ID | Module | Default Slot / I/O Window | Notes |
 | :---: | :--- | :--- | :--- |
-| `0xFF` / `0x00` | *(Empty slot)* | — | No module installed |
+| `0xFF` | *(Empty slot)* | — | No module installed (`0x00` in emulators) |
 | **`0x13`** | **Stereo Sound Module** | Slot 0 (`0x8080–0x80BF`) | Second `i8042` @ 12 MHz + multiplying DAC |
 | **`0x70`** | **Printer Interface Module** | Any slot | Centronics parallel printer interface (`INT 17h` / `INT EEh AH=23h`) |
-| **`0x73`** (`0xF3` w/ IRQ) | **RS-232-C Serial Module** | Slot 1 (`0x80C0–0x80FF`) | INS8250 UART @ 1.500 MHz, wired to `INT0` |
+| **`0x73`** (`0xF3` without IRQ) | **RS-232-C Serial Module** | Slot 1 (`0x80C0–0x80FF`) | INS8250 UART @ 1.500 MHz, wired to `INT0` |
 | **`0x3F`** | **1200-Baud Modem Module** | Any slot | Internal Bell 212A 1200-baud modem (detected via `INT EEh AH=30h`) |
 | **`0x5F`** | **300-Baud Modem Module** | Any slot | Internal Bell 103 300-baud modem (detected via `INT EEh AH=30h`) |
 | **`0xEF`** (`0x6F` masked) | **SASI Hard Disk Adapter** | Slot 2 (`0x8100–0x813F`) | Mindset SASI host adapter for Xebec S1410A controller |
@@ -154,9 +156,9 @@ When the System MCU drives `P2[6] = 0` (`module_id_mode = 1`), reading any addre
 
 > **Lost bytes:** in text modes the BIOS compares the whole screen in every frame interrupt (`INT 0Dh`), which can take several milliseconds. At 9600 baud a byte arrives every millisecond and the UART holds only one, so a program that asks the UART itself loses some. [`transfer.asm`](../tools/examples/transfer.asm) masks the screen interrupts at port `FF28h` while a block arrives.
 
-- **Chip**: **INS8250**-compatible UART clocked at **`1.500 MHz`** (`6.000 MHz ÷ 4`).
+- **Chip**: **INS8250**-compatible UART clocked at **`1.500 MHz`** (`6.000 MHz ÷ 4`). Mindset's drawing says 1.8432 MHz, but the BIOS's divisors only fit 1.5.
 - **I/O Window**: `0x80C0–0x80FF` (Slot 1).
-  - In `module_id_mode = 1`: returns `0x73 | (uart_irq ? 0x80 : 0x00)`.
+  - In `module_id_mode = 1`: returns `0xF3`, or `0x73` while the UART interrupts, according to Mindset's drawing. Emulators have it the other way round. It makes no difference to the BIOS, which ignores bit 7.
   - In normal mode (`module_id_mode = 0`): INS8250 registers `0..7` appear at **even byte offsets `+0, +2, +4, +6, +8, +10, +12, +14`** (`reg_addr = addr[3:1]`, mirrored across the 64-byte slot).
 - **Interrupt**: `uart_irq` is wired-OR into 80186 **`INT0`**.
 - **BIOS Support**: Standard `INT 14h` (`00h–03h`) plus interrupt-driven buffered I/O via `INT EEh` (`28h–31h`) supporting user-supplied ring buffers (2 bytes/char input buffer storing data + status; 1 byte/char output buffer).
