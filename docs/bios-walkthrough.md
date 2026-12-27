@@ -69,6 +69,8 @@ There is no picture yet, so each test only sets a bit in the word at `0040:001E`
 
 - The timer test counts how long a loop takes, so it depends on the CPU running at its real speed. It is a good check for an emulator.
 - The RAM test clears memory, except the word at `0040:0072`, which tells a restart from a cold start ([below](#restarting)).
+- BIOS 2.10 beeps for bit 12 instead of writing the message.
+- A serious fault in the first 32 KB leaves the screen dark, without any message. The [Repair Guide](repair-guide.md) has more about finding faults.
 - To see an error message for yourself, change a byte of a copy of the ROM and start it in an emulator: `System ROM Test Failed`. `tools/biospatch.py checksum` makes such a copy valid again.
 
 Between the tests, 32 interrupt vectors are copied to address 0, and `INT EEh` and `INT EFh` are added. Interrupts can then go on, starting with the one that refreshes the RAM.

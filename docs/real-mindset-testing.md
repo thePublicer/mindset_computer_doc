@@ -16,6 +16,7 @@ Nothing the [tools](../tools/README.md) here make has been tried on a real Minds
 
 ## Before You Start
 
+- If the machine does not start or shows an error, go to the [Repair Guide](repair-guide.md) first.
 - A machine that has stood unused for years should have its power supply checked before you switch it on. If you are not used to that work, ask somebody who is.
 - Use copies of your disks, never the only one.
 - Switch the machine off before you plug in or remove a module, a cartridge or a chip.
@@ -141,11 +142,11 @@ tools/makecart.py split hwtest.bin -d eproms
 
 This gives `hwtest_lo.bin` (even bytes) and `hwtest_hi.bin` (odd bytes), 8 KB each, for two EPROMs of type 27C64.
 
-- **We have no drawing of a cartridge board.** Do not guess the connections. Use an existing board with EPROM sockets, and find out first which socket is low and which is high. The Hard Disk BIOS cartridge has its low half in `U3` and its high half in `U1`; others may differ.
+- Use an existing board with EPROM sockets, or build one with the [Cartridge Maker's Guide](cartridge-guide.md). On Mindset's own RAM/ROM board the low half goes into `U3` and the high half into `U1`. Others may differ.
 - Read an EPROM back after programming it and compare it with the file.
 - Before you use a board for this, save what is on its chips.
 
-The menu of the tester should appear by itself, without a disk. If you get `Bad Cartridge in Slot 1`, the most likely causes are swapped halves or a bad copy. For EPROMs slower than the original ones, build the cartridge with `makecart.py build hwtest.com --wait-state -o slow.bin`.
+The menu of the tester should appear by itself, without a disk. If you get `Bad Cartridge in Slot 1`, the copy is probably bad. If there is no message and the cartridge is ignored, the halves are probably swapped or a chip has no contact ([more causes](cartridge-guide.md#when-it-does-not-start)). For EPROMs slower than the original ones, build the cartridge with `makecart.py build hwtest.com --wait-state -o slow.bin`.
 
 To find out how fast your chips are, program `cartspeed.bin` instead:
 

@@ -198,6 +198,8 @@ The result starts by itself when the Mindset is switched on, in either slot. Try
 - When the program ends, the Mindset goes on to the next cartridge or the disk. `--on-exit restart` starts the program again instead.
 - `--wait-state` allows for slow EPROMs. See [below](#cartridge-speed) whether yours need it.
 
+To build the real thing, see the [Cartridge Maker's Guide](../docs/cartridge-guide.md).
+
 For writing a program to put on one, see the tutorials [Your First Game](../docs/first-game.md) and [Your Second Game](../docs/second-game.md), or the [C Starter Kit](../docs/c-starter-kit.md).
 
 ### Cartridge speed
@@ -315,6 +317,8 @@ It runs on the Mindset itself and shows a menu:
 - The program needs working memory, BIOS and display to start at all. A machine that shows nothing is beyond its help, and a serious memory fault can stop it partway.
 
 The program is [`examples/hwtest.asm`](examples/hwtest.asm).
+
+What to do when something fails: see the [Repair Guide](../docs/repair-guide.md), which also tells you which memory chip belongs to an address.
 
 For modules you build yourself, see [`examples/modtest.asm`](examples/modtest.asm) and the [Module Maker's Guide](../docs/module-guide.md).
 

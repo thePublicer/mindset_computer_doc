@@ -235,7 +235,7 @@ What the saved bytes mean: [The Two Settings Bytes](peripherals-and-storage.md#t
 
 ## Power-Up Self-Test (POST) Error Messages
 
-From *Mindset Software Developers Guide* (Appendix A). The [BIOS Walkthrough](bios-walkthrough.md) explains each test:
+From *Mindset Software Developers Guide* (Appendix A). The [BIOS Walkthrough](bios-walkthrough.md) explains each test, and the [Repair Guide](repair-guide.md) says what to check:
 
 - `System RAM Test Failed`
 - `System ROM Test Failed`

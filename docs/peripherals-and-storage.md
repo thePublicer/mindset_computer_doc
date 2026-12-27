@@ -206,6 +206,8 @@ The Main System Unit has **two front-mounted locking cartridge bays** (with a me
    - Header: bytes `0–7` format spec, byte `8` = `num_blocks - 1` (`n`), byte `9` = block size code (`7` = 128 B, `8` = 256 B, `9` = 512 B), bytes `10..(n+9)` = 1-byte-per-block FAT, byte `n+10` = file count (`m`), followed by 20-byte MS-DOS-style directory entries.
 3. **Hybrid ROM + NVRAM Cartridges**: E.g., the **Mindset Hard Disk BIOS v1.02** cartridge maps its 16 KB interleaved ROM (`U3` lo + `U1` hi) in `0x80000–0x8FFFF` and 4 KB of battery-backed NVRAM at `0x90000–0x90FFF`.
 
+To build one yourself, see the [Cartridge Maker's Guide](cartridge-guide.md). It has the connector, the chips and the battery circuit.
+
 ### Cartridge Header
 
 At power-up the BIOS looks for this header at the start of each slot (`8000:0000`, `C000:0000`):

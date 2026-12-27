@@ -24,7 +24,7 @@ You should be able to read a circuit diagram and to solder.
 - All slots have the same signals. Only `MODSEL` is separate for each. A module works in any slot if its program looks up the port.
 - Each slot has 64 port addresses, of which the 32 **even** ones can be used. The bus of a module is 8 bits wide, and there is no `A0`.
 - A double-width module covers two openings. The Service Manual allows it only in ports 1 and 2. We do not know which slot numbers those are.
-- **Not possible in these slots:** adding memory (there are no memory signals), or a ROM that starts by itself. Use a [cartridge](../tools/README.md#cartridges) for that.
+- **Not possible in these slots:** adding memory (there are no memory signals), or a ROM that starts by itself. Use a [cartridge](cartridge-guide.md) for that.
 
 ---
 
@@ -88,7 +88,7 @@ Staying below 120 mA is sensible. Lights, relays, motors and radio boards should
 | Board | About 94 × 68 mm | Measured on a photo of the RS-232 board |
 | Contact edge | About 48 mm wide and 7 mm long, in the middle | The same photo |
 
-The photo is good to about 1 mm. That is enough to plan a board, not to order one: **measure a real module or slot first**, also the thickness and the cutouts for the case. The drawing `Mindset_PCB_Dimensions` at Bitsavers shows a *cartridge*, which is a different board.
+The photo is good to about 1 mm. That is enough to plan a board, not to order one: **measure a real module or slot first**, also the thickness and the cutouts for the case. The drawing `Mindset_PCB_Dimensions` at Bitsavers shows a [*cartridge*](cartridge-guide.md), which is a different board.
 
 ---
 
