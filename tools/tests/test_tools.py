@@ -12,7 +12,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, biospatch, blitinfo, bootrom, disasm, gif, makedisk, makefont, makeimage, makesound, midi, palette  # noqa: E401,E402
+import animate, biospatch, blitinfo, bootrom, disasm, gif, makecart, makedisk, makefont, makeimage, makesound, midi, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -514,6 +514,107 @@ class BiosPatch(unittest.TestCase):
             subprocess.run(tool + ["split", dst, "-d", d], check=True, capture_output=True)
             with open(os.path.join(d, "bios_hi.bin"), "rb") as f:
                 self.assertEqual(f.read(), new[1:0x8000:2])
+
+
+class Cartridge(unittest.TestCase):
+    PROGRAM = bytes([0xB4, 0x09, 0xBA, 0x09, 0x01, 0xCD, 0x21, 0xCD, 0x20]) + b"hello$"
+
+    def test_header_and_checksum(self):
+        most = 0xFFFE - makecart.loader(bytes(40000), "next").labels["program"]
+        with self.assertRaises(ToolError):
+            makecart.build(bytes(most + 1))
+        for length, size in ((len(self.PROGRAM), 0x4000), (20000, 0x8000), (most, 0x10000)):
+            image = makecart.build(self.PROGRAM.ljust(length, b"\x5A"))
+            self.assertEqual(len(image), size)
+            self.assertEqual(struct.unpack_from("<2sHHH", image), (b"AD", 0x15, size // 4096, 0))
+            self.assertEqual(sum(struct.unpack(f"<{size // 2}H", image)) & 0xFFFF, 0)
+            self.assertIn(self.PROGRAM, image)
+            self.assertTrue(makecart.describe(image)[1])
+        self.assertEqual(makecart.build(self.PROGRAM, wait=True)[2], 0x35)
+        self.assertEqual(len(makecart.build(self.PROGRAM, size=0x8000)), 0x8000)
+
+    def test_damage_is_noticed(self):
+        image = bytearray(makecart.build(self.PROGRAM))
+        image[0x3000] ^= 1
+        self.assertFalse(makecart.describe(bytes(image))[1])
+        for bad in (b"", bytes(0x4000), makecart.build(self.PROGRAM)[:0x1001]):
+            self.assertFalse(makecart.describe(bad)[1])
+
+    def test_loader_is_whole_instructions(self):
+        for on_exit in ("next", "restart"):
+            for payload in (self.PROGRAM, self.PROGRAM.ljust(40000, b"\0")):
+                c = makecart.loader(payload, on_exit)
+                image, labels = c.build(), c.labels
+                prog = disasm.Program(image[:labels["small"]], 0x80000, 0x8000,
+                                      [(0x8000, labels[n]) for n in ("start", "int20", "int21")])
+                prog.trace()
+                self.assertEqual(set(range(0x80008, 0x80000 + labels["small"])), set(prog.owner))
+                for _, n in prog.code.values():
+                    if n.target is not None:
+                        self.assertIn(0x80000 + n.target, prog.code)
+                self.assertEqual(labels["program"] % 2, 0)
+
+    def test_refuses(self):
+        for bad in (b"", b"MZ" + bytes(100), bytes(makecart.Com.MAX + 1)):
+            with self.assertRaises(ToolError):
+                makecart.build(bad)
+        with self.assertRaises(ToolError):
+            makecart.build(bytes(20000), size=0x4000)
+
+    def test_warns_about_dos_calls(self):
+        self.assertEqual(makecart.missing_calls(self.PROGRAM), [])
+        opens = bytes([0xB8, 0x00, 0x3D, 0xCD, 0x21, 0xCD, 0x27])
+        self.assertEqual(makecart.missing_calls(opens), ["INT 21h function 3Dh", "INT 27h"])
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            com, image, again = (os.path.join(d, n) for n in ("a.com", "a.bin", "b.bin"))
+            with open(com, "wb") as f:
+                f.write(self.PROGRAM)
+
+            def tool(*args):
+                return subprocess.run([sys.executable, os.path.join(TOOLS, "makecart.py"), *args],
+                                      capture_output=True).returncode
+            self.assertEqual(tool("build", com, "-o", image), 0)
+            self.assertNotEqual(tool("build", com, "-o", com), 0)
+            self.assertEqual(tool("info", image), 0)
+            self.assertEqual(tool("split", image, "-d", d), 0)
+            self.assertNotEqual(tool("split", image, "-d", d), 0)       # never overwrites
+            low, high = os.path.join(d, "a_lo.bin"), os.path.join(d, "a_hi.bin")
+            self.assertEqual(tool("join", low, high, "-o", again), 0)
+            with open(image, "rb") as f, open(again, "rb") as g, open(low, "rb") as h:
+                data = f.read()
+                self.assertEqual(g.read(), data)
+                self.assertEqual(h.read(), data[0::2])
+
+
+class Tutorial(unittest.TestCase):
+    ROOT = os.path.join(TOOLS, "..")
+    GAME = os.path.join(ROOT, "examples", "first-game")
+    STEPS = ("step1", "step2", "step3", "catch")
+
+    def test_code_in_the_text_matches_the_sources(self):
+        with open(os.path.join(self.ROOT, "docs", "first-game.md"), encoding="utf-8") as f:
+            blocks = re.findall(r"```asm\n(.*?)\n```", f.read(), re.S)
+        sources = []
+        for name in self.STEPS:
+            with open(os.path.join(self.GAME, name + ".asm"), encoding="utf-8") as f:
+                sources.append(f.read())
+        self.assertGreater(len(blocks), 10)
+        for block in blocks:
+            self.assertTrue(any(block in s for s in sources), block)
+
+    @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
+    def test_sources_assemble_and_fit_a_cartridge(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in self.STEPS:
+                com = os.path.join(d, name + ".com")
+                subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin",
+                                os.path.join(self.GAME, name + ".asm"), "-o", com], check=True)
+                with open(com, "rb") as f:
+                    program = f.read()
+                self.assertEqual(makecart.missing_calls(program), [])
+                self.assertEqual(len(makecart.build(program)), 0x4000)
 
 
 if __name__ == "__main__":

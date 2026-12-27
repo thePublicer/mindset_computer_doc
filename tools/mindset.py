@@ -181,11 +181,12 @@ def read_png(path):
 # ---------------------------------------------------------------- .COM files
 
 class Com:
-    """Tiny two-pass machine-code writer for DOS .COM programs (origin 100h)."""
+    """Tiny two-pass machine-code writer, for DOS .COM programs unless origin says otherwise."""
     MAX = 0xFE00  # leaves room for the PSP and a stack in the 64 KB segment
 
-    def __init__(self):
+    def __init__(self, origin=0x100):
         self.code, self.labels, self.fixups = bytearray(), {}, []
+        self.origin = origin
 
     def b(self, *values):
         self.code += bytes(values)
@@ -221,7 +222,7 @@ class Com:
         return self
 
     def label(self, name):
-        self.labels[name] = 0x100 + len(self.code)
+        self.labels[name] = self.origin + len(self.code)
         return self
 
     def build(self):
@@ -233,9 +234,9 @@ class Com:
             if kind == 2:
                 self.code[pos:pos + 2] = struct.pack("<H", target)
             elif kind == -2:
-                self.code[pos:pos + 2] = struct.pack("<h", target - (0x102 + pos))
+                self.code[pos:pos + 2] = struct.pack("<h", target - (self.origin + pos + 2))
             else:
-                self.code[pos:pos + 1] = struct.pack("b", target - (0x101 + pos))
+                self.code[pos:pos + 1] = struct.pack("b", target - (self.origin + pos + 1))
         return bytes(self.code)
 
     # Fragments shared by the generated programs.

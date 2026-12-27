@@ -12,6 +12,7 @@ Tools for making sound, pictures, animations and disks for the 1984 Mindset. The
 | [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
 | [`makefont.py`](makefont.py) | A picture of letters to a font for `BLT STRING` |
 | [`makedisk.py`](makedisk.py) | Create, list and extract 360 KB MS-DOS floppy images |
+| [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
@@ -128,6 +129,22 @@ Draw the characters in a grid of equal cells, reading left to right and then dow
 - The sprite and the background share one palette. With a background picture, the sprite gets up to 7 of the 16 colors.
 - Very large sprites can tear while moving, because copying them takes longer than the screen's blank period.
 
+## Cartridges
+
+```bash
+./makecart.py build ode.com -o ode.bin
+./makecart.py info ode.bin
+./makecart.py split ode.bin -d eproms               # low and high EPROM files
+```
+
+The result starts by itself when the Mindset is switched on, in either slot. Try it with `mindset --bios boot.rom --cart1 ode.bin`. It works with the programs the other tools here write, and with your own `.COM` files up to about 63 KB.
+
+- There is no DOS on a cartridge. The image includes a stand-in for the keyboard, text, interrupt vector, time and exit calls. `build` warns when a program seems to use others, such as opening files, but cannot spot every case.
+- When the program ends, the Mindset goes on to the next cartridge or the disk. `--on-exit restart` starts the program again instead.
+- `--wait-state` allows for slow EPROMs.
+
+For writing a program to put on one, see the tutorial [Your First Game](../docs/first-game.md).
+
 ## Disassembler
 
 ```bash
@@ -178,6 +195,7 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - `playground.html` has its own copy of the sound code. The unit tests check that it writes the same files as `makesound.py`; that check needs Node.js or a Mac.
 - The `joystick` patch was run on both BIOS versions in Mindset_Rust with its NMI for PC port reads ([why](../docs/bios-reference.md#emulated-ibm-pc-ports)); in versions without it, PC keyboard handlers read 0. Normal startup, typing and a song were also run in an older version. It has **not** been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
+- Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

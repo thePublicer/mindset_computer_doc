@@ -174,7 +174,7 @@ Select function in register `AH`:
 | `18h` | Cartridge | **RAM Cart Read** | Reads blocks from a RAM cartridge file |
 | `19h` | Cartridge | **RAM Cart Write** | Writes/allocates blocks in a RAM cartridge file |
 | `1Ah` | Cartridge | **RAM Cart Delete Block** | Frees blocks from a RAM cartridge file |
-| `1Fh` | Input | **Joystick / Mouse I/O** | Out: `AL`/`AH` = Port A/B active-low switches (`0`..`5`: U/D/L/R/B1/B2); `BX`/`CX` = Port A `dX`/`dY`; `DX`/`SI` = Port B `dX`/`dY` |
+| `1Fh` | Input | **Joystick / Mouse I/O** | Out: `AL`/`AH` = Port A/B active-low switches (`0`..`5`: U/D/L/R/B1/B2); `BX`/`CX` = Port A `dX`/`dY`; `DX`/`SI` = Port B `dX`/`dY`. With a mouse in the port, bits `0`–`3` carry its movement and are all `0` at rest, so do not read them as directions |
 | `20h` | System | **Get Module ID Table** | Out: `AX` = on-board CSP I/O addr, `CX` = slot count, `DX` = Slot 0 I/O base (`0x8080`), `ES:BX` → Module ID byte table |
 | `21h` | System | **Set Power Off** | Powers down the Mindset system (keeps RTC trickle charge active) |
 | `22h` | System | **Set LEDs** | `AL` bit 0=Green LED, bit 1=Yellow LED (`1`=on, `0`=off) |

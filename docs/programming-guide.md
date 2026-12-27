@@ -196,6 +196,7 @@ In double-buffered modes (`320×200×2`, `320×200×4`, `640×200×2`):
 - **Always clear user ISR vectors before exiting** (`Display Int`, `Collision/Clip/Done`, `RTC Alarm`, `Module Int`), otherwise DOS will crash on the next interrupt.
 - **Keep `N ≤ 16` parameter blocks per BLT call** if you plan to inspect per-object collision/clip bitmasks via `GCP WAIT` (`AH=18h`), which returns 16-bit masks.
 - **Avoid `INT 09h` hooks**: They work, but joystick and mouse packets arrive there as well as keys. Use `INT 16h` (or DOS input) for keyboard and `INT EEh / AH=1Fh` for joystick/mouse.
+- **Do not combine both controller ports**: a port with a mouse at rest reports all four directions as pressed. Read directions from one port, and ignore them when all four are on.
 - **Reentrant GCP in ISRs**: If a Display Interrupt handler calls GCP blitter functions while the main thread also blits, wrap the ISR's blitter calls with `SAVE GCP` (`AH=1Ch`) and `RESTORE GCP` (`AH=1Dh`) using a stack buffer.
 - **Non-square pixel aspect ratio**: In `320×200` mode, circles require a `Y_RADIUS : X_RADIUS` ratio of **`5 : 6`** (`4/3 × 200/320 = 5/6`).
 - **Verify `libmindset_gfx.c` pointer out-params**: Note that in older versions of `mindset-c`, `mindset_gfx_get_buffer_info` and `mindset_get_destination_buffer` take `void __far *` by value rather than `void __far **` — if you need the returned buffer segment pointers in C, pass pointer-to-far-pointer or call `int86` / `int86x` directly (`INT EFh / AH=0Eh` returns FB1 segment in `BX`, FB2 segment in `DX`, size in `CX`).
@@ -204,6 +205,7 @@ In double-buffered modes (`320×200×2`, `320×200×4`, `640×200×2`):
 
 ## See Also
 
+- [Your First Game](first-game.md): a step-by-step tutorial
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [Sound Subsystem (CSP & Stereo)](sound-processor.md)
 - [ROM BIOS Reference](bios-reference.md)

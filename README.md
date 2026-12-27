@@ -24,8 +24,9 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | [**Mindset II (`M1000II` / `M1500`)**](docs/mindset-ii.md) | Complete Mindset II documentation and side-by-side comparison with Mindset I (`M1001`): 512 KB mandatory RAM cartridge, 128 KB VRAM (`640×400` 4-color double-buffered), 40 KB BIOS v2.10, analog RGB, `M1011` genlock, and `M42xx` software |
 | [**ROM BIOS Reference**](docs/bios-reference.md) | Interrupt Vector Table, IBM PC compatibility & incompatibilities, complete `INT EFh` (`0x00–0x26`) Graphics API, complete `INT EEh` (`0x00–0x38`) System/RTC/Cart/Sound/RS-232/Misc API, System Configuration screen, and POST errors |
 | [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
+| [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
 | [**Resources, ROMs & Preservation**](docs/resources-and-preservation.md) | MAME & `Mindset_MiSTer` FPGA/Verilator ROM set (`boot.rom` assembly & CRC32s), complete Bitsavers `/pdf/mindset/` archive catalog, and community repositories |
-| [**Tools**](tools/README.md) | Python command-line tools: sound effects, songs, MIDI import and digitized sound for the CSP, a browser sound playground, stereo module support, PNG conversion to screens, sprites and fonts, animated sprites from PNGs and GIFs, floppy images, palette words, blit descriptors, an 80186 disassembler, BIOS patches, and `boot.rom` assembly |
+| [**Tools**](tools/README.md) | Python command-line tools: sound effects, songs, MIDI import and digitized sound for the CSP, a browser sound playground, stereo module support, PNG conversion to screens, sprites and fonts, animated sprites from PNGs and GIFs, floppy images, cartridge ROMs, palette words, blit descriptors, an 80186 disassembler, BIOS patches, and `boot.rom` assembly |
 
 ---
 

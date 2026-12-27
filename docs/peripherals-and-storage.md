@@ -182,6 +182,26 @@ The Main System Unit has **two front-mounted locking cartridge bays** (with a me
    - Header: bytes `0–7` format spec, byte `8` = `num_blocks - 1` (`n`), byte `9` = block size code (`7` = 128 B, `8` = 256 B, `9` = 512 B), bytes `10..(n+9)` = 1-byte-per-block FAT, byte `n+10` = file count (`m`), followed by 20-byte MS-DOS-style directory entries.
 3. **Hybrid ROM + NVRAM Cartridges**: E.g., the **Mindset Hard Disk BIOS v1.02** cartridge maps its 16 KB interleaved ROM (`U3` lo + `U1` hi) in `0x80000–0x8FFFF` and 4 KB of battery-backed NVRAM at `0x90000–0x90FFF`.
 
+### Cartridge Header
+
+At power-up the BIOS looks for this header at the start of each slot (`8000:0000`, `C000:0000`):
+
+| Offset | Size | Contents |
+| :---: | :---: | :--- |
+| `0` | 2 | `41h 44h` (`"AD"`) |
+| `2` | 2 | Flags: bits `0–1` = `1` ROM, `2` RAM, `3` both; bit `2` executable; bit `3` second and bit `4` first (master) of a set of two; bit `5` needs one wait state; bit `8` file-structured |
+| `4` | 1 | Size of the first half, in 4 KB units |
+| `5` | 1 | Size of the second half (or of the RAM), in 4 KB units |
+| `6` | 2 | `0` in the cartridges examined |
+| `8` | — | First instruction |
+
+- **Checksum**: the 16-bit words of the first half must add up to `0000h`, or the BIOS shows `Bad Cartridge in Slot "x"` and waits for a key. It still starts the cartridge afterwards.
+- **Start**: the BIOS starts a cartridge when flag bits `0` and `4` are set, with a far jump to offset `8`. It does not look at bit `2`, but the guide defines it and both cartridges examined set it.
+- **State at the start**: no DOS, the BIOS's own stack at the top of the first 32 KB, and the BIOS and its interrupts ready to use.
+- **Going back**: the stack holds `0008h`, the slot segment, then the saved `ES SI DX CX BX AX`, and the *near* return address into the BIOS. Removing those and jumping there makes the BIOS try the next entry of Program Load Priority. `makecart.py` does this when a program ends.
+
+The type, size and flags come from the *Developers Guide*. The rest comes from the disassembled BIOS 1.07 and 2.10 and the headers of the Hard Disk BIOS and Video Titler cartridges (`15h 00h` flags in both). [`tools/makecart.py`](../tools/makecart.py) builds cartridges in this format from `.COM` programs.
+
 > **Wait-State Requirement:** Always invoke `INT EEh / AH = 14h` (`ROM/RAM CART STATUS`) before accessing a newly inserted cartridge so the BIOS configures the 80186 chip-select wait states (0 or 1 wait state) for that cartridge's memory speed.
 
 ---
