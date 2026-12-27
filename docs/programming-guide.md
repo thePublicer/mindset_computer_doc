@@ -13,6 +13,12 @@ Modern software development for the 1984 Mindset Personal Computer typically tar
 - Target **16-bit DOS** with **80186 instructions enabled** (`-1` flag in OpenWatcom `wcc`), using a memory model with far pointers where needed (`__far`, `MK_FP`, `FP_SEG`, `FP_OFF` from `<i86.h>`).
 - Turbo C 2.0 / Borland C++ and MASM / NASM / WASM also work cleanly because all Mindset ROM BIOS services follow standard x86 register-based software interrupt conventions (`INT EEh` and `INT EFh`).
 
+### Without a Library: the C Starter Kit
+
+The [C Starter Kit](c-starter-kit.md) is a small game library with an example game. It uses `ia16-elf-gcc` and needs no C library.
+
+> **Assembly with Yasm or NASM:** `cpu 186` does not stop Yasm from turning a conditional jump to a distant label into a 386 instruction (`0F 8x`), which hangs an 80186. Jump around a plain `jmp` instead, and look for `0F8` in a listing (`-l`).
+
 ### `mindset-c` Libraries
 
 | Library | Header | Coverage |

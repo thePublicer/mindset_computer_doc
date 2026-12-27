@@ -15,6 +15,8 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
 | [`makedisk.py`](makedisk.py) | Make floppy images, copy files in and out, and convert between `.IMD` and `.IMG` |
 | [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk |
+| [`cartspeed.py`](cartspeed.py) | A program that measures cartridges and finds chips that are too slow |
+| [`transfer.py`](transfer.py) | Send files to and from a Mindset over a serial cable |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
@@ -193,9 +195,57 @@ The result starts by itself when the Mindset is switched on, in either slot. Try
 
 - There is no DOS on a cartridge. The image includes a stand-in for the keyboard, text, interrupt vector, time and exit calls. `build` warns when a program seems to use others, such as opening files, but cannot spot every case.
 - When the program ends, the Mindset goes on to the next cartridge or the disk. `--on-exit restart` starts the program again instead.
-- `--wait-state` allows for slow EPROMs.
+- `--wait-state` allows for slow EPROMs. See [below](#cartridge-speed) whether yours need it.
 
-For writing a program to put on one, see the tutorials [Your First Game](../docs/first-game.md) and [Your Second Game](../docs/second-game.md).
+For writing a program to put on one, see the tutorials [Your First Game](../docs/first-game.md) and [Your Second Game](../docs/second-game.md), or the [C Starter Kit](../docs/c-starter-kit.md).
+
+### Cartridge speed
+
+```bash
+./cartspeed.py cartspeed.bin        # a cartridge that tests itself, and the other slot
+./cartspeed.py cartspeed.com        # or start it from MS-DOS with the cartridge plugged in
+```
+
+For each cartridge it shows, with and without the wait state:
+
+- **read**: how fast data can be read
+- **code**: how fast a program runs from it, compared with RAM (only for `cartspeed.bin`)
+- **bad**: how many times the contents were read wrongly, in two seconds of reading
+
+Wrong reads only without the wait state mean that the chips are too slow. Use faster ones, or build the cartridge with `--wait-state`. Wrong reads with it as well point to a bad contact or chip. The results and the chip speed you need are in [Cartridge Speed](../docs/peripherals-and-storage.md#cartridge-speed).
+
+## Serial file transfer
+
+`transfer.py` copies files both ways over the Mindset's RS-232 module, without floppies. Every block is checked and sent again if it was damaged. The other half is a small program for the Mindset:
+
+```bash
+./transfer.py com transfer.com
+```
+
+Copy it to a disk and start it on the Mindset with `TRANSFER`. Everything else happens on this computer:
+
+```bash
+./transfer.py list /dev/tty.usbserial-10 'B:*.COM'
+./transfer.py send /dev/tty.usbserial-10 game.com ode.com --to B:
+./transfer.py get /dev/tty.usbserial-10 'A:*.BAT' -d outdir
+./transfer.py quit /dev/tty.usbserial-10             # or press Esc on the Mindset
+```
+
+`send` and `get` do not replace files unless you add `--force`. Dates are kept.
+
+**No way to get `TRANSFER.COM` onto a disk?** Send it over the cable. On the Mindset, go to a disk with some room and type `CTTY AUX`. The Mindset now listens to the cable instead of its keyboard. Then:
+
+```bash
+./transfer.py install /dev/tty.usbserial-10 --debug A:DEBUG
+```
+
+This types the program into DOS's `DEBUG`, checks every character that comes back, and gives the keyboard back. If it goes wrong halfway, restart the Mindset.
+
+- **Cable:** a null-modem cable. `TRANSFER` needs only the two data lines and ground. `install` also needs the handshake lines, because DOS waits for them.
+- **Speed:** 9600 baud unless both ends are told otherwise: `TRANSFER 19200` there and `--baud 19200` here. The module's exact rates are 93750 divided by a whole number, so 9600 and 19200 are 2.3% off, which serial ports normally accept. 2400 is almost exact. Some USB adapters can also do 46875 or 93750.
+- **Second module:** `TRANSFER 9600 2` uses port 2.
+- **Windows** needs `pip install pyserial`, and ports are called `COM3` and so on.
+- **Emulator:** start Mindset_Rust with `--rs232 tcp:2323` (and `--rs232-baud`) and use `tcp:2323` as the port.
 
 ## Saved settings
 
@@ -384,6 +434,8 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `logo.py`: all 36 views were compared pixel by pixel with the screen in Mindset_Rust, with no differences: the original logo on BIOS 1.07 and 2.10, and six new ones, one of them on a patched BIOS. Putting the extracted logo back gives the identical ROM. No changed ROM has been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.
+- `cartspeed.py` was run in Mindset_Rust on both BIOS versions, in both slots and from MS-DOS. A modified emulator that sometimes gave wrong data without the wait state stood in for slow chips: the program reported wrong reads there, none with the wait state, and did not crash.
+- `transfer.py` was run in Mindset_Rust over its TCP connection. A 60,000-byte file and others went there and back unchanged: on BIOS 1.07 at 19200 and 93750 baud, and on 2.10 at 9600 and 46875. So did a file over a line that damaged or lost bytes, and `install` worked on both. A full disk, an empty drive and existing files gave the right message. It has **not** been used with a real serial port, cable or Mindset. The unit tests use a pretend port on Mac and Linux; the Windows part and unusual baud rates on real ports were never run.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.
 - `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.

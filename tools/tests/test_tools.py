@@ -1,18 +1,22 @@
 """Run from the repository root:  python3 -m unittest discover tools/tests"""
+import binascii
 import json
 import os
+import random
 import re
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from unittest import mock
 import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, biospatch, blitinfo, bootrom, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck  # noqa: E401,E402
+import animate, biospatch, blitinfo, bootrom, cartspeed, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, transfer  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -975,10 +979,6 @@ class Settings(unittest.TestCase):
         self.assertEqual(nvram.PROGRAM[2:7], bytes([0xFF, 0, 0, 0, 0]))
         self.assertEqual(nvram.program((0xF0, 0x26, 0xC3))[2:7], bytes([0xF0, 0x26, 1, 0xC3, 1]))
 
-
-class HardwareTester(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
-
     def test_com_without_changes_only_shows(self):
         with tempfile.TemporaryDirectory() as d:
             com = os.path.join(d, "settings.com")
@@ -988,6 +988,9 @@ class HardwareTester(unittest.TestCase):
                 data = f.read()
             self.assertEqual((data, data[6]), (nvram.PROGRAM, 0))      # the switch is off
 
+
+class HardwareTester(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
     def test_program_matches_its_source(self):
         with tempfile.TemporaryDirectory() as d:
             com = os.path.join(d, "h.com")
@@ -1010,6 +1013,246 @@ class HardwareTester(unittest.TestCase):
                 self.assertNotEqual(make(path).returncode, 0)      # never replaces a file unasked
                 self.assertEqual(make(path, "--force").returncode, 0)
             self.assertNotEqual(make(os.path.join(d, "h.txt")).returncode, 0)
+
+
+ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
+
+
+class Embedded(unittest.TestCase):
+    """Programs for the Mindset whose machine code is kept inside a tool."""
+    PROGRAMS = {"cartspeed": cartspeed.PROGRAM, "transfer": transfer.PROGRAM}
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_programs_match_their_sources(self):
+        with tempfile.TemporaryDirectory() as d:
+            com = os.path.join(d, "x.com")
+            for name, program in self.PROGRAMS.items():
+                subprocess.run([ASSEMBLER, "-f", "bin", os.path.join(
+                    TOOLS, "examples", name + ".asm"), "-o", com], check=True)
+                with open(com, "rb") as f:
+                    self.assertEqual(f.read(), program, name)
+
+    @unittest.skipUnless(shutil.which("yasm"), "needs yasm")
+    def test_no_386_jumps(self):
+        """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
+        with tempfile.TemporaryDirectory() as d:
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload"):
+                listing = os.path.join(d, "x.lst")
+                subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),
+                                "-o", os.path.join(d, "x"), "-l", listing], check=True)
+                with open(listing) as f:
+                    self.assertNotRegex(f.read(), r"(?m)^ *\d+ [0-9A-F]{8} 0F8", name)
+
+    def test_cartspeed_output(self):
+        self.assertEqual(makecart.missing_calls(cartspeed.PROGRAM), [])
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "c.bin")
+            with mock.patch("sys.stdout"):
+                makecart.save_program(cartspeed.PROGRAM, path, False, wait=True)
+                with self.assertRaises(ToolError):
+                    makecart.save_program(cartspeed.PROGRAM, path, False)
+            with open(path, "rb") as f:
+                image = f.read()
+            self.assertEqual(makecart.word_sum(image), 0)
+            self.assertTrue(image[2] & 0x20)                    # asks for the wait state
+
+
+class PretendMindset:
+    """What transfer.asm does, on one end of a line that can damage bytes."""
+
+    def __init__(self, noise=0, room=1 << 20):
+        self.files, self.last, self.reply = {}, None, b""
+        self.noise, self.room, self.random = noise, room, random.Random(1)
+        self.buffer, self.open, self.found = b"", None, []
+
+    def dirt(self, data):
+        if self.random.random() < self.noise:
+            data = bytearray(data)
+            at = self.random.randrange(len(data))
+            if self.random.random() < 0.5:
+                data[at] ^= 0x10
+            else:
+                del data[at]
+        return bytes(data)
+
+    def take(self, data):
+        """Handle one request that arrived in one piece."""
+        data = self.dirt(data)
+        at = data.find(b"\xA5\x5A")
+        body = data[at + 2:]
+        good = at >= 0 and len(body) >= 6 and len(body) == struct.unpack_from("<H", body, 2)[0] + 6
+        if not good or binascii.crc_hqx(body[:-2], 0) != struct.unpack("<H", body[-2:])[0]:
+            return self.dirt(self.pack(0, transfer.DAMAGED, b""))
+        number, command = body[0], chr(body[1])
+        if command == "H" or number != self.last:
+            self.last = number
+            self.reply = self.pack(number, *self.do(command, body[4:-2]))
+        return self.dirt(self.reply)
+
+    @staticmethod
+    def pack(number, status, data):
+        body = struct.pack("<BBH", number, status, len(data)) + data
+        return b"\xA5\xA5\x5A" + body + struct.pack("<H", binascii.crc_hqx(body, 0))
+
+    def do(self, command, data):
+        if command == "H":
+            return 0, b"\x01A\x02\x0B"
+        if command == "F":
+            want = data.decode()
+            self.found = [n for n in self.files if want in ("*.*", n)]
+        if command in "FN":
+            names, self.found = self.found[:46], self.found[46:]
+            return 0, b"".join(struct.pack("<BHHI13s", 32, *self.files[n][1], len(
+                self.files[n][0]), n.encode()) for n in names)
+        if command == "C":
+            name = data[1:].decode()
+            if name in self.files and not data[0]:
+                return transfer.EXISTS, b""
+            self.files[name], self.open = (b"", (0, 0)), name
+        elif command == "W":
+            old, stamp = self.files[self.open]
+            if len(old + data) > self.room:
+                return transfer.DISK_FULL, b""
+            self.files[self.open] = (old + data, stamp)
+        elif command == "D":
+            del self.files[self.open]
+        elif command == "O":
+            if data.decode() not in self.files:
+                return 2, b""
+            self.open, self.at = data.decode(), 0
+            return 0, struct.pack("<HHI", *self.files[self.open][1], len(self.files[self.open][0]))
+        elif command == "R":
+            part = self.files[self.open][0][self.at:self.at + transfer.BLOCK]
+            self.at += len(part)
+            return 0, part
+        elif command == "E" and data:
+            self.files[self.open] = (self.files[self.open][0], struct.unpack("<HH", data))
+        return 0, b""
+
+
+class PretendPort:
+    baud = 9600
+
+    def __init__(self, mindset):
+        self.mindset, self.waiting = mindset, b""
+
+    def write(self, data):
+        self.waiting += self.mindset.take(data)
+
+    def read(self, seconds):
+        data, self.waiting = self.waiting[:100], self.waiting[100:]
+        return data
+
+
+class Transfer(unittest.TestCase):
+    DATA = random.Random(2).randbytes(5000) + b"\xA5\x5A" * 500
+
+    def test_there_and_back(self):
+        for noise in (0, 0.2):
+            far = PretendMindset(noise)
+            link = transfer.Link(PretendPort(far))
+            link.hello()
+            for name, data in (("A.BIN", self.DATA), ("B.BIN", b""), ("C.BIN", self.DATA[:1024])):
+                link.send(data, name, (0x1234, 0x5A21))
+                self.assertEqual(far.files[name], (data, (0x1234, 0x5A21)))
+                self.assertEqual(link.get(name), (data, 0x1234, 0x5A21))
+            self.assertEqual(link.list("*.*")[0], ("A.BIN", 6000, 0x1234, 0x5A21))
+            self.assertEqual(link.repeats > 0, noise > 0)
+
+    def test_long_lists(self):
+        far = PretendMindset()
+        far.files = {f"F{i}.TXT": (b"", (0, 33)) for i in range(100)}
+        self.assertEqual(len(transfer.Link(PretendPort(far)).list("*.*")), 100)
+
+    def test_problems(self):
+        far = PretendMindset(room=3000)
+        link = transfer.Link(PretendPort(far))
+        with self.assertRaisesRegex(ToolError, "full"):
+            link.send(self.DATA, "A.BIN", (0, 33))
+        self.assertEqual(far.files, {})                         # nothing half-finished stays
+        link.send(b"old", "A.BIN", (0, 33))
+        with self.assertRaisesRegex(ToolError, "--force"):
+            link.send(b"new", "A.BIN", (0, 33))
+        self.assertEqual(far.files["A.BIN"][0], b"old")
+        link.send(b"new", "A.BIN", (0, 33), force=True)
+        self.assertEqual(far.files["A.BIN"][0], b"new")
+        with self.assertRaisesRegex(ToolError, "no such file"):
+            link.get("NOPE")
+
+    def test_silence(self):
+        port = PretendPort(None)
+        port.write = lambda data: None
+        with self.assertRaisesRegex(ToolError, "no answer"):
+            transfer.Link(port, patience=0.01).ask(b"H", patience=0.01)
+
+    def test_names(self):
+        self.assertEqual(transfer.dos_path("b:sub/x.txt"), b"B:SUB\\X.TXT")
+        self.assertEqual(transfer.folder_of("B:SUB\\X.TXT"), "B:SUB\\")
+        self.assertEqual(transfer.local_name("A-1.TXT"), "A-1.TXT")
+        for bad in ("..", ".", "../X", "A/B", "A\\B", "C:X", "TOOLONGNAME", "A.B.C", "", "A\n"):
+            with self.assertRaises(ToolError):
+                transfer.local_name(bad)
+        with self.assertRaises(ToolError):
+            transfer.dos_path("a b")
+
+    def test_baud(self):
+        self.assertIsNone(transfer.check_baud(2400))
+        self.assertIsNone(transfer.check_baud(93750))
+        self.assertEqual(transfer.check_baud(9600), 9375)
+        for bad in (0, 38400, 57600, 115200):
+            with self.assertRaises(ToolError):
+                transfer.check_baud(bad)
+
+    def test_install_script(self):
+        lines, memory = transfer.script(transfer.PROGRAM), {}
+        for line in lines:
+            self.assertLess(len(line), 80)
+            if line.startswith("E "):
+                at, *data = [int(x, 16) for x in line.split()[1:]]
+                memory.update(enumerate(data, at))
+        self.assertEqual(bytes(memory[i] for i in sorted(memory)), transfer.PROGRAM)
+        self.assertEqual((min(memory), len(memory)), (0x100, len(transfer.PROGRAM)))
+        self.assertIn(f"{len(transfer.PROGRAM):X}", lines)
+
+    @unittest.skipIf(os.name == "nt", "needs a pseudo terminal")
+    def test_serial_port(self):
+        """Through the real port code: every byte value must get through unchanged."""
+        far, near = os.openpty()
+        port = transfer.SerialPort(os.ttyname(near), 9600)
+        try:
+            every = bytes(range(256))
+            port.write(every)
+            got = b""
+            while len(got) < 256:
+                got += os.read(far, 256)
+            self.assertEqual(got, every)
+            threading.Thread(target=os.write, args=(far, every)).start()
+            got = b""
+            while len(got) < 256 and (part := port.read(5)):
+                got += part
+            self.assertEqual(got, every)
+            self.assertEqual(port.read(0.01), b"")
+        finally:
+            port.close()
+            os.close(far)
+            os.close(near)
+        with tempfile.NamedTemporaryFile() as f, self.assertRaises(ToolError):
+            transfer.SerialPort(f.name, 9600)
+
+
+class CStarterKit(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ia16-elf-gcc") and shutil.which("make"),
+                         "needs ia16-elf-gcc and make")
+    def test_it_builds(self):
+        with tempfile.TemporaryDirectory() as d:
+            kit = os.path.join(d, "kit")
+            shutil.copytree(os.path.join(TOOLS, "..", "examples", "c-starter"), kit,
+                            ignore=shutil.ignore_patterns("*.o", "*.com", "*.bin", "*.img"))
+            subprocess.run(["make", "-C", kit, "CC=ia16-elf-gcc -Werror"], check=True,
+                           capture_output=True)
+            with open(os.path.join(kit, "bricks.com"), "rb") as f:
+                program = f.read()
+            self.assertEqual(makecart.missing_calls(program), [])
 
 
 class GameLoader(unittest.TestCase):

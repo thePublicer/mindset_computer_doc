@@ -150,6 +150,10 @@ When the System MCU drives `P2[6] = 0` (`module_id_mode = 1`), reading any addre
 
 ## RS-232-C Serial Module (Slot 1, ID `0x73` / `0xF3`)
 
+[`transfer.py`](../tools/README.md#serial-file-transfer) copies files to and from another computer with it.
+
+> **Lost bytes:** in text modes the BIOS compares the whole screen in every frame interrupt (`INT 0Dh`), which can take several milliseconds. At 9600 baud a byte arrives every millisecond and the UART holds only one, so a program that asks the UART itself loses some. [`transfer.asm`](../tools/examples/transfer.asm) masks the screen interrupts at port `FF28h` while a block arrives.
+
 - **Chip**: **INS8250**-compatible UART clocked at **`1.500 MHz`** (`6.000 MHz ÷ 4`).
 - **I/O Window**: `0x80C0–0x80FF` (Slot 1).
   - In `module_id_mode = 1`: returns `0x73 | (uart_irq ? 0x80 : 0x00)`.
@@ -221,6 +225,33 @@ At power-up the BIOS looks for this header at the start of each slot (`8000:0000
 The type, size and flags come from the *Developers Guide*. The rest comes from the disassembled BIOS 1.07 and 2.10 and the headers of the Hard Disk BIOS and Video Titler cartridges (`15h 00h` flags in both). [`tools/makecart.py`](../tools/makecart.py) builds cartridges in this format from `.COM` programs.
 
 > **Wait-State Requirement:** Always invoke `INT EEh / AH = 14h` (`ROM/RAM CART STATUS`) before accessing a newly inserted cartridge so the BIOS configures the 80186 chip-select wait states (0 or 1 wait state) for that cartridge's memory speed.
+
+### Cartridge Speed
+
+Measured with [`cartspeed.py`](../tools/README.md#cartridge-speed) in Mindset_Rust, on BIOS 1.07 and 2.10:
+
+| | Reading data (`REP LODSW`) | Running code |
+| :--- | :---: | :---: |
+| RAM and BIOS ROM | 860–874 KB/s | 100% |
+| Cartridge, no wait state | 861–864 KB/s | 99–100% |
+| Cartridge, one wait state | 769–810 KB/s | 84–85% |
+
+So a cartridge without the wait state is as fast as RAM. With it, programs run about 15% slower and reading data takes about 7% longer. A program that `makecart.py` builds copies itself to RAM first, so the wait state only slows its start. These are the emulator's numbers. Its wait state follows the schematic, but nobody has compared them with a real Mindset. The graphics chip also reads cartridges directly; how the wait state changes that is unknown.
+
+**How fast must the EPROMs be?** Calculated, not measured, with the formula in Intel's application note AP-186 (*Introduction to the 80186*, section 3.2.1) for the Mindset's 6 MHz clock (166.7 ns). From the address to the data: `(3 + N) × 166.7 − 55 − 30 − 20`, for the 80186's address delay, an address latch and the data setup time.
+
+| | No wait state (`N` = 0) | One wait state (`N` = 1) |
+| :--- | :---: | :---: |
+| Address to data (`tACC`, `tCE`) | 395 ns | 562 ns |
+| Read signal to data (`tOE`) | 243 ns | 410 ns |
+
+The Mindset's own buffers and address decoder take a part of that, which we have not worked out. As a rule:
+
+- **250 ns or faster** (`-25`, `-20`, `-15`): fine without the wait state, with room to spare.
+- **300 or 350 ns**: probably, but test it.
+- **450 ns** (`-45`, or a 27C64 without a number): use the wait state.
+
+AP-186 also warns that slow EPROMs let go of the data lines late, and need a buffer between them and the processor.
 
 ---
 

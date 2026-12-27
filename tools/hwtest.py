@@ -9,11 +9,10 @@ picture, sound, keyboard, joystick, mouse, disks and lights. It never writes to 
 """
 import argparse
 import base64
-import os
 import zlib
 
 import makecart
-from mindset import ToolError, run
+from mindset import run
 
 # examples/hwtest.asm, compressed; tests assemble it to check that this is current
 PROGRAM = zlib.decompress(base64.b64decode(
@@ -73,15 +72,7 @@ def main():
     p.add_argument("output", help="a .com or .bin file")
     p.add_argument("--force", action="store_true", help="replace an existing file")
     a = p.parse_args()
-    kind = os.path.splitext(a.output)[1].lower()
-    if kind not in (".com", ".bin"):
-        raise ToolError("output must end in .com for MS-DOS or .bin for a cartridge")
-    if os.path.exists(a.output) and not a.force:
-        raise ToolError(f"{a.output} exists; use --force to replace it")
-    data = PROGRAM if kind == ".com" else makecart.build(PROGRAM)
-    with open(a.output, "wb") as f:
-        f.write(data)
-    print(f"wrote {a.output} ({len(data)} bytes)")
+    makecart.save_program(PROGRAM, a.output, a.force)
 
 
 if __name__ == "__main__":

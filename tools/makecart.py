@@ -157,6 +157,19 @@ def build(payload, on_exit="next", wait=False, size=0):
     return finish(image, fit[0], wait)
 
 
+def save_program(program, path, force, wait=False):
+    """Write a ready-made program as a .com for MS-DOS or a .bin cartridge."""
+    kind = os.path.splitext(path)[1].lower()
+    if kind not in (".com", ".bin"):
+        raise ToolError("output must end in .com for MS-DOS or .bin for a cartridge")
+    if os.path.exists(path) and not force:
+        raise ToolError(f"{path} exists; use --force to replace it")
+    data = program if kind == ".com" else build(program, wait=wait)
+    with open(path, "wb") as f:
+        f.write(data)
+    print(f"wrote {path} ({len(data)} bytes)")
+
+
 def missing_calls(payload):
     """DOS functions the program seems to use that the stand-in lacks, and other DOS interrupts."""
     prog = Program(payload, 0x100, 0, [(0, 0x100)], "com")

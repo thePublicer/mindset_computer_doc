@@ -145,7 +145,16 @@ This gives `hwtest_lo.bin` (even bytes) and `hwtest_hi.bin` (odd bytes), 8 KB ea
 - Read an EPROM back after programming it and compare it with the file.
 - Before you use a board for this, save what is on its chips.
 
-The menu of the tester should appear by itself, without a disk. If you get `Bad Cartridge in Slot 1`, the most likely causes are swapped halves or a bad copy. For EPROMs slower than the original ones, build the cartridge with `makecart.py build hwtest.com --wait-state -o slow.bin`. Then report which chips and speed worked.
+The menu of the tester should appear by itself, without a disk. If you get `Bad Cartridge in Slot 1`, the most likely causes are swapped halves or a bad copy. For EPROMs slower than the original ones, build the cartridge with `makecart.py build hwtest.com --wait-state -o slow.bin`.
+
+To find out how fast your chips are, program `cartspeed.bin` instead:
+
+```bash
+tools/cartspeed.py cartspeed.bin
+tools/makecart.py split cartspeed.bin -d eproms
+```
+
+It starts with the wait state on, and shows how many reads went wrong with and without it. Please report the whole screen and what is printed on the chips. We only have [calculated numbers and measurements from an emulator](peripherals-and-storage.md#cartridge-speed).
 
 ## 7. Try a Changed BIOS
 

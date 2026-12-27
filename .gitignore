@@ -1,2 +1,6 @@
 __pycache__/
 examples/second-game/level.asm
+examples/c-starter/*.o
+examples/c-starter/*.com
+examples/c-starter/*.bin
+examples/c-starter/*.img
