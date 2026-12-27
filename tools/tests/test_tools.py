@@ -12,7 +12,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, biospatch, blitinfo, bootrom, disasm, gif, imd, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, palette  # noqa: E401,E402
+import animate, biospatch, blitinfo, bootrom, disasm, gif, imd, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -776,6 +776,63 @@ class Levels(unittest.TestCase):
                 makelevel.load(json.dumps({**good, **change}))
         with self.assertRaises(ToolError):
             makelevel.level_com(makelevel.Level(8, [0] * 16, [bytes(32)], [0], 256, 256, bytes(65536)))
+
+
+class Settings(unittest.TestCase):
+    def tool(self, *args):
+        return subprocess.run([sys.executable, os.path.join(TOOLS, "nvram.py"), *args], capture_output=True, text=True)
+
+    def test_boot_order_round_trip(self):
+        for order in ("cart1,cart2,disk", "cart1,disk,cart2", "cart2,cart1,disk", "cart2,disk,cart1",
+                      "disk,cart1,cart2", "disk,cart2,cart1", "cart1,disk", "disk,cart2", "disk"):
+            bits = nvram.boot_bits(order)
+            self.assertEqual(",".join(nvram.boot_order(nvram.VALID | bits)), order)
+        self.assertEqual(nvram.boot_bits("cart1,cart2,disk"), nvram.STANDARD & 15)
+        self.assertEqual(nvram.boot_order(0), ["cart1", "cart2", "disk"])
+        for bad in ("cart1", "disk,disk", "disk,tape", ""):
+            with self.assertRaises(ToolError):
+                nvram.boot_bits(bad)
+
+    def test_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            path, other = os.path.join(d, "a.nvram"), os.path.join(d, "b.nvram")
+            self.assertEqual(self.tool("create", path, "--display", "monitor").returncode, 0)
+            with open(path, "rb") as f:
+                first = f.read()
+            self.assertEqual((len(first), first[0x1D:0x1F]), (32, bytes([0x24, 0x77])))
+            self.assertIn("exists", self.tool("create", path).stderr)
+            self.assertEqual(self.tool("set", path, "--position", "3,12", "--beeper", "on", "-o", other).returncode, 0)
+            self.assertIn("exists", self.tool("set", path, "--beeper", "on", "-o", other).stderr)
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), first)
+            with open(other, "rb") as f:
+                second = f.read()
+            self.assertEqual(second[0x1D:0x1F], bytes([0x64, 0xC3]))
+            self.assertEqual(second[:0x1D], first[:0x1D])
+            self.assertEqual(self.tool("set", path, "--raw", "3477", "--in-place").returncode, 0)
+            self.assertIn("TV", self.tool("show", path).stdout)
+            with open(path, "ab") as f:
+                f.write(b"x")
+            self.assertIn("32 bytes", self.tool("show", path).stderr)
+        for bad in ("16,0", "-1,0", "7", "a,b"):
+            with self.assertRaises(ToolError):
+                nvram.position_byte(bad)
+
+    def test_lost_power_starts_from_the_bios_defaults(self):
+        out = nvram.apply(bytes(32), (0xFF & ~nvram.BEEPER, nvram.VALID | nvram.BEEPER, None))
+        self.assertEqual(out[0x1D:0x1F], bytes([0x74, 0x6D]))
+        self.assertIn("Not valid", "\n".join(nvram.describe(0, 0)))
+
+    @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
+    def test_program_matches_its_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            com = os.path.join(d, "s.com")
+            subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin",
+                            os.path.join(TOOLS, "examples", "setnvram.asm"), "-o", com], check=True)
+            with open(com, "rb") as f:
+                self.assertEqual(f.read(), nvram.PROGRAM)
+        self.assertEqual(nvram.PROGRAM[2:7], bytes([0xFF, 0, 0, 0, 0]))
+        self.assertEqual(nvram.program((0xF0, 0x26, 0xC3))[2:7], bytes([0xF0, 0x26, 1, 0xC3, 1]))
 
 
 class Tutorial(unittest.TestCase):

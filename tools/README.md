@@ -15,6 +15,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
 | [`makedisk.py`](makedisk.py) | Make floppy images, copy files in and out, and convert between `.IMD` and `.IMG` |
 | [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk |
+| [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
@@ -190,6 +191,30 @@ The result starts by itself when the Mindset is switched on, in either slot. Try
 
 For writing a program to put on one, see the tutorial [Your First Game](../docs/first-game.md).
 
+## Saved settings
+
+```bash
+./nvram.py show my.nvram
+./nvram.py create my.nvram --display monitor        # a new file for an emulator
+./nvram.py set my.nvram --position 7,7 --beeper on --in-place
+./nvram.py set my.nvram --boot disk,cart1,cart2 -o new.nvram
+```
+
+These are the settings of the System Configuration screen, in the 32-byte file of `mindset --nvram my.nvram`. Close the emulator before changing its file, because it writes the file when it ends. Files for cartridge memory are something else.
+
+For a real Mindset, make a program and copy it to a disk:
+
+```bash
+./nvram.py com setnvram.com --position 7,7
+```
+
+- It prints the old settings first, as four digits such as `346D`. **Write them down.** `./nvram.py show 346D` explains them, and `./nvram.py com undo.com --raw 346D` makes a program that puts them back.
+- The screen position and beeper change at once, the display and boot order after `Alt+Reset`.
+- `--boot` may leave out a cartridge, which then never starts. The BIOS screen cannot do that.
+- If the picture ends up out of sight, press `Alt+Sys Config` and use the arrow keys under *Adjust Screen Position*.
+
+The program is [`examples/setnvram.asm`](examples/setnvram.asm). Assembled as it is, it only prints the settings.
+
 ## Disassembler
 
 ```bash
@@ -243,6 +268,7 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.
+- `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

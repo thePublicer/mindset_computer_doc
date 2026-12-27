@@ -35,8 +35,26 @@ The System `i8042` maintains **32 bytes of trickle-charged / battery-backed conf
 | `0x26` | `0x06` | `0x86` | **Day of Month** (`1–31`) |
 | `0x27` | `0x07` | `0x87` | **Month** (`1–12`) |
 | `0x28` | `0x08` | `0x88` | **Year** (`0–99`, e.g. `84` = 1984) |
-| `0x3D` | `0x1D` | `0x9D` | **System Configuration Byte** (default `0x34`: bit 5 = `1` valid / clears red `Power Fail` halt; TV/Monitor select; Beeper on/off; Program Load Priority `1. Cart 1 / 2. Cart 2 / 3. Disk`) |
-| `0x3E` | `0x1E` | `0x9E` | **Default Screen Position** (default `0x6D`: centered; high nibble = Y, low nibble = X) |
+| `0x29–0x2B` | `0x09–0x0B` | `0x89–0x8B` | **Alarm Time**: seconds, minutes, hours |
+| `0x3D` | `0x1D` | `0x9D` | **System Configuration Byte** (default `0x34`, see below) |
+| `0x3E` | `0x1E` | `0x9E` | **Default Screen Position** (default `0x6D`; high nibble = Y, low nibble = X) |
+
+Bit 0 of byte `0x01` (command `0x81`) means that the clock is not set. There is no checksum.
+
+#### The Two Settings Bytes
+
+| Bits of `0x1D` | Meaning |
+| :---: | :--- |
+| 0–1 | When to try cartridge 1: `0` first, `1` second, `2` third, `3` never |
+| 2–3 | The same for cartridge 2. The disk gets the turn that is left |
+| 4 | `1` = TV, `0` = Monitor (BIOS 2.10 no longer offers the choice) |
+| 5 | `1` = settings valid. If `0`, the BIOS reports `Power Fail` and stores the defaults |
+| 6 | `1` = beeper on |
+| 7 | Not used by the BIOS code we have read |
+
+The default screen position `0x6D` is X 13, Y 6. In Mindset_Rust that is well to the right of the middle, which is at `0x77`. It may have looked centered on the TVs of the time.
+
+[`tools/nvram.py`](../tools/README.md#saved-settings) shows and changes these, and the [BIOS Walkthrough](bios-walkthrough.md) explains how they are used at startup.
 
 > **Power-Up / Wake-Up Architecture:** The System MCU also supports timed **system wake-up** (powering the machine on automatically at the RTC alarm time, or when a rear module pulls pin 7 low) and software-controlled **power off** (`INT EEh / AH=21h`).
 

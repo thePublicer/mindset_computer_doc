@@ -1,6 +1,9 @@
 ; Names and starting points for Mindset BIOS 1.07 (M1001), read by disasm.py.
 ; Our own notes: no ROM contents. The file name is the CRC32 of the BIOS.
+F800:0000 code startup ; see docs/bios-walkthrough.md
 F800:035F code ram_test
+F800:039A code print_errors ; a message for each 1 bit in 0040:001E
+F800:03C3 code print_string ; es:di, up to a 0 byte
 F800:03DE code dummy_iret
 F800:03E0 data vector_table ; copied to 0000:0000 at startup
 F800:0570 code int17_printer
@@ -17,6 +20,10 @@ F800:0F8D code int05_print_screen
 F800:1011 code int12_memory
 F800:101D code int11_equipment
 F800:1030 code int19_bootstrap
+F800:1075 code boot_cart1
+F800:10BB code boot_cart2
+F800:1101 code boot_disk
+F800:113D code cart_checksum ; zero flag = good
 F800:11A0 code int14_serial
 F800:12A0 code ee08_enable_wake_up_alarm
 F800:12AA code ee09_get_wake_up_alarm_status
@@ -52,6 +59,7 @@ F800:195D code ee2e_rs_232_set_comm_control
 F800:1987 code ee2f_rs_232_get_comm_control
 F800:199B code ee30_rs_232_get_modem_status
 F800:19E1 code ee31_rs_232_set_comm_break
+F800:1AF0 code logo ; nothing to boot
 F800:27A0 code ee32_set_auxiliary_output_port
 F800:27C0 code ee33_set_module_int
 F800:2830 code ee23_print_string
@@ -106,6 +114,7 @@ F800:58DA code ee06_set_display_sync_features
 F800:591A code ee07_set_display_interrupt
 F800:594E code ee02_set_display_device
 F800:5985 code ee05_set_cursor_shape
+F800:59A6 code screen_setup
 F800:5BFF code int0d_late_vblank
 F800:5C33 code ee15_ram_cart_format
 F800:5CDD code ee14_rom_ram_cart_status

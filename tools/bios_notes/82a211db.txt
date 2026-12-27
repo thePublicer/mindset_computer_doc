@@ -1,7 +1,13 @@
 ; Names and starting points for Mindset BIOS 2.10 (Mindset II), read by disasm.py.
 ; Our own notes: no ROM contents. The file name is the CRC32 of the BIOS.
+F000:0000 code startup ; see docs/bios-walkthrough.md
 F000:03CC data vector_table ; copied to 0000:0000 at startup
+F000:044C code ram_check ; reads back what ram_fill wrote
+F000:0483 code ram_fill
+F000:0493 code print_errors ; a message for each 1 bit in 0040:001E
+F000:04CF code print_string ; es:di, up to a 0 byte
 F000:04EA code dummy_iret
+F000:04EB code wait_for_key
 F000:053C code int17_printer
 F000:05BB code int16_keyboard
 F000:0610 code int09_keyboard ; called from int0f_system_mcu for every byte from the keyboard
@@ -17,6 +23,9 @@ F000:0F94 code int05_print_screen
 F000:1018 code int12_memory
 F000:1024 code int11_equipment
 F000:1030 code int19_bootstrap
+F000:106B code boot_cart1
+F000:10AF code boot_cart2
+F000:10F3 code cart_checksum ; zero flag = good
 F000:114B code int14_serial
 F000:1245 code ee08_enable_wake_up_alarm
 F000:124F code ee09_get_wake_up_alarm_status
@@ -54,6 +63,7 @@ F000:1901 code ee2e_rs_232_set_comm_control
 F000:192B code ee2f_rs_232_get_comm_control
 F000:193F code ee30_rs_232_get_modem_status
 F000:1985 code ee31_rs_232_set_comm_break
+F000:1ABA code logo ; nothing to boot
 F000:2770 code ee42
 F000:27C1 code ee32_set_auxiliary_output_port
 F000:27DC code ee33_set_module_int
@@ -112,6 +122,7 @@ F000:5F57 code ee06_set_display_sync_features
 F000:5FA5 code ee07_set_display_interrupt
 F000:5FD9 code ee02_set_display_device
 F000:6010 code ee05_set_cursor_shape
+F000:6031 code screen_setup
 F000:6334 code int0d_late_vblank
 F000:6368 code ee15_ram_cart_format
 F000:6412 code ee14_rom_ram_cart_status
@@ -149,9 +160,12 @@ F000:7151 code ee00_write_tty_string
 F000:7157 code ee01_write_tty_string_w_attributes
 F000:7184 code ee1b
 F000:71A5 code ee1c
+F000:7533 code system_configuration
 F000:7C31 code ee34_set_system_timer_rate
 F000:7C4E code ee35_get_system_timer_rate
 F000:7C60 code ee36_enable_disable_beeper
 F000:7C79 code ee37_get_beeper_enabled
 F000:7C88 code ee38_sound_beeper
 F000:7CC5 code ee40
+F000:7CC9 code fixed_disk_setup
+F000:7F41 code boot_disk ; drive A, then the hard disk

@@ -209,19 +209,21 @@ BIOS v2.10 (Mindset II) accepts functions up to `42h`. Of the new ones, `39h` re
 
 Pressing `ALT + SYS CONFIG` (or on initial cold boot after a power loss, showing a red **`Power Fail`** indicator) enters the ROM-resident configuration utility:
 
-- **Display**: `TV` vs `Monitor` (correct display shows green, red, and white text on black with a blue border)
+- **Display**: `TV` vs `Monitor`, not offered by BIOS 2.10 (correct display shows green, red, and white text on black with a blue border)
 - **Beeper**: `ON` / `OFF`
 - **Program Load Priority**: Order of `Cart 1`, `Cart 2`, and `Disk` (keep `1. Cart 1` first when using the Hard Disk BIOS v1.02 cartridge)
 - **Adjust Screen Position**: Arrow keys shift the active frame within the border (`0x00–0xFF`)
 - **Date & Time**: Sets the System MCU RTC (note: BIOS does not validate month/day combinations such as Feb 30)
 - **RAM Size Readout**: Reports detected conventional RAM (e.g., `032k`, `256k`)
-- **Navigation**: `Return` = next field, `Home` = top, `Space` = toggle upper items, `Arrows` = adjust position/time, **`Alt + Reset`** = save defaults to System MCU NVRAM and reboot.
+- **Navigation**: `Return` = next field, `Home` = top, `Space` = toggle upper items, `Arrows` = adjust position/time, **`Alt + Reset`** = reboot. Each change is saved to System MCU NVRAM as you make it, so `Alt + Reset` does not cancel anything.
+
+What the saved bytes mean: [The Two Settings Bytes](peripherals-and-storage.md#the-two-settings-bytes).
 
 ---
 
 ## Power-Up Self-Test (POST) Error Messages
 
-From *Mindset Software Developers Guide* (Appendix A):
+From *Mindset Software Developers Guide* (Appendix A). The [BIOS Walkthrough](bios-walkthrough.md) explains each test:
 
 - `System RAM Test Failed`
 - `System ROM Test Failed`
@@ -241,6 +243,7 @@ From *Mindset Software Developers Guide* (Appendix A):
 
 ## See Also
 
+- [BIOS Walkthrough: From Power-On to the DOS Prompt](bios-walkthrough.md)
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [Sound Subsystem (CSP & Stereo)](sound-processor.md)
 - [Programming Guide](programming-guide.md)
