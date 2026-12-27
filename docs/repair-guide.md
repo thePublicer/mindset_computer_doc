@@ -144,9 +144,10 @@ Start [`hwtest`](../tools/README.md#hardware-tester) from a disk or cartridge an
 
 ```text
 Memory         256 KB FAIL at 2F124
+  Bad: U43
 ```
 
-Find the address in the first column:
+It tests all of the memory, shows the first bad address, and names up to four bad chips. This is the table it uses:
 
 | Address | Bits 0–3 | Bits 4–7 | Bits 8–11 | Bits 12–15 | |
 | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -160,10 +161,18 @@ Find the address in the first column:
 
 All of them are on the disk controller board in the Expansion Unit. Left and right are as seen from the front. The manual also lists a board with all 256 KB from the start, where the last 16 chips may not have sockets. **Do not mix them up with `U42`, `U43` and `U60` in the lower box**, which are something else.
 
-`hwtest` does not say which bit is wrong, so there are four candidates. For the example they are `U81`, `U62`, `U43` and `U30`. To find the right one:
+**Check before you buy a chip:** swap the named one with its neighbor, if both have sockets, and test again. If the other name appears, the chip is bad. If the same name appears, look at the socket and the board.
 
-- **Swap** the four with the column next to them. If the fault moves, it is one of them. Then move them back one by one.
-- Or use Mindset's own diagnostic disk, below. It names the chip.
+| It says | Meaning |
+| :--- | :--- |
+| `Bad: U81 U62` | Both chips gave wrong bits, at the shown address or at another one |
+| `Bad: over 4 chips. Bad contact?` | So many chips rarely fail at once. Look for a bad contact between the two boxes, then on the disk controller board |
+| `Bad: chip on the main board` | The first 32 KB (`00000–07FFF`), in the lower box |
+| No `Bad:` line | The machine has more than 256 KB, such as a Mindset II. The table does not apply to it |
+
+If `Address lines` fails together with `Memory`, repair the memory first: bad memory can cause both.
+
+**If the tester stops at its menu when you press `1`**, suspect the row `08000–0FFFF`. The cartridge version runs in that memory, so it cannot survive a dead chip there.
 
 The chips are of type **4416** (16K × 4 bits), 200 ns or faster. Mindset used `4416-20`.
 
@@ -171,7 +180,7 @@ The chips are of type **4416** (16K × 4 bits), 200 ns or faster. Mindset used `
 
 ### With Mindset's Diagnostic Disk
 
-If you have the disk with `DIAG.EXE`, start it and press `M`, `A`, and the number for your memory size. After each round it writes something like `FAULT IN CHIP U43`. It does not test the first 64 KB, so use `hwtest` for those.
+If you have the disk with `DIAG.EXE`, start it and press `M`, `A`, and the number for your memory size. After each round it writes something like `FAULT IN CHIP U43`. It does not test the first 64 KB, so use `hwtest` for those. Both use the same table.
 
 ---
 
@@ -257,7 +266,7 @@ Chapter 5 of the manual has drawings for all of it.
 
 | | |
 | :--- | :--- |
-| **In a changed emulator with faults, BIOS 1.07 and 2.10** | A stuck bit in the first 32 KB, the expansion memory and the picture memory. A stuck data line in each of them, a stuck address line in the first 32 KB, and a wrong bit in the BIOS. This gave the messages and dark screens described here. `hwtest` found the bad bit at `2F124` and the bad line `A17` |
+| **In a changed emulator with faults, BIOS 1.07 and 2.10** | A stuck bit in the first 32 KB, the expansion memory and the picture memory. A stuck data line in each of them, a stuck address line in the first 32 KB, and a wrong bit in the BIOS. This gave the messages and dark screens described here. `hwtest` found the bad bit at `2F124` and the bad line `A17`, and named the right chips for single bits, for whole chips and for up to four at once, in four of the seven rows. With a dead chip in the row `08000` it stopped at its menu |
 | **With the original diagnostic program in that emulator** | The table of memory chips. 12 faults in six of the seven banks, and the program named the chip from the table each time. For the bank at `08000`, which it does not test, the names come from its own list |
 | **Read in the BIOS** | What each test does, the counting of memory, the beep of 2.10 |
 | **From the Service Manual** | Voltages, connectors, chip positions, the order of replacing, taking apart |

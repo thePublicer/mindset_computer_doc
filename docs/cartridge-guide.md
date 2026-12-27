@@ -239,9 +239,25 @@ This formats 64 KB in slot 1 for up to 4 files:
 
 ### Trying Out a Program Without EPROMs
 
-The BIOS cannot tell whether a program is in ROM or RAM. If you copy a file from `makecart.py` to the start of a RAM cartridge, in words, the program starts at the next power-on like any other cartridge. Copy the whole file: its last word balances the checksum.
+The BIOS cannot tell whether a program is in ROM or RAM. A cartridge file in a RAM cartridge starts like any other cartridge. [`ramcart.py`](../tools/README.md#ram-cartridge-loader) makes a program that puts it there:
 
-To get rid of it, set another [Program Load Priority](bios-reference.md) or overwrite the first word.
+```bash
+tools/makecart.py build game.com -o game.bin
+tools/ramcart.py ramcart.com
+tools/makedisk.py create test.img ramcart.com game.bin
+```
+
+Then, under MS-DOS on the Mindset:
+
+```text
+B>RAMCART GAME.BIN
+This replaces everything in the RAM cartridge. Go on (Y/N)? Y
+Copied and compared. It starts when you press ALT-RESET.
+```
+
+**Put the disk first in [Program Load Priority](bios-reference.md) before you begin.** With an MS-DOS disk in the drive you then get MS-DOS, for the next version of your program. Without a disk the cartridge starts. With the cartridge first, a program that never ends keeps you out of MS-DOS.
+
+`RAMCART /E` makes the cartridge stop starting. To write your own loader, copy the whole file in words: its last word balances the checksum.
 
 ---
 
@@ -301,8 +317,8 @@ If you started from a disk, `hwtest` shows what is in both slots. With `DEBUG`, 
 
 | | |
 | :--- | :--- |
-| **In the emulator, BIOS 1.07 and 2.10** | A repeated image as in [Making the Files](#making-the-files), the mistakes in the table above, the file functions `14h`, `15h`, `17h`, `18h` and `19h` on 64 KB of RAM, and a program starting from RAM |
-| **In a changed emulator that writes both bytes, like the drawing** | The BIOS functions still work, and a single byte destroys its neighbor |
+| **In the emulator, BIOS 1.07 and 2.10** | A repeated image as in [Making the Files](#making-the-files), the mistakes in the table above, the file functions `14h`, `15h`, `17h`, `18h` and `19h` on 64 KB of RAM, and programs of 16 and 64 KB that `RAMCART` put into RAM |
+| **In a changed emulator that writes both bytes, like the drawing** | The BIOS functions and `RAMCART` still work, and a single byte destroys its neighbor |
 | **By calculation** | The chip tables: following every line from contact to chip gives back the original file |
 | **From Mindset's drawings** | All connections, the battery circuit and the jumpers |
 | **Measured by somebody else** | The size of the board |

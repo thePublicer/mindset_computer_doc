@@ -16,7 +16,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, basic, biospatch, blitinfo, bootrom, cartspeed, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, transfer  # noqa: E401,E402
+import animate, basic, biospatch, blitinfo, bootrom, cartspeed, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -999,6 +999,17 @@ class HardwareTester(unittest.TestCase):
             with open(com, "rb") as f:
                 self.assertEqual(f.read(), hwtest.PROGRAM)
 
+    def test_chip_names(self):
+        """The numbers in the program must give the table in the repair guide."""
+        with open(os.path.join(TOOLS, "examples", "hwtest.asm")) as f:
+            first = [int(n) for n in re.search(r"(?m)^first_chips:\s+db ([\d,]+)", f.read())[1].split(",")]
+        with open(os.path.join(TOOLS, "..", "docs", "repair-guide.md")) as f:
+            rows = re.findall(r"(?m)^\| `(\w{5})–\w{5}` \| `U(\d+)` \| `U(\d+)` \| `U(\d+)` \| `U(\d+)`",
+                              f.read())
+        self.assertEqual(len(rows), 7)
+        for address, *chips in rows:
+            self.assertEqual([n - (int(address, 16) >> 15) for n in first], [int(c) for c in chips])
+
     def test_output(self):
         def make(*args):
             return subprocess.run([sys.executable, os.path.join(TOOLS, "hwtest.py"), *args],
@@ -1020,7 +1031,8 @@ ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
 
 class Embedded(unittest.TestCase):
     """Programs for the Mindset whose machine code is kept inside a tool."""
-    PROGRAMS = {"cartspeed": cartspeed.PROGRAM, "transfer": transfer.PROGRAM}
+    PROGRAMS = {"cartspeed": cartspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
+                "transfer": transfer.PROGRAM}
 
     @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
     def test_programs_match_their_sources(self):
@@ -1042,6 +1054,19 @@ class Embedded(unittest.TestCase):
                                 "-o", os.path.join(d, "x"), "-l", listing], check=True)
                 with open(listing) as f:
                     self.assertNotRegex(f.read(), r"(?m)^ *\d+ [0-9A-F]{8} 0F8", name)
+
+    def test_ramcart_output(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
+            path = os.path.join(d, "r.com")
+            with mock.patch("sys.argv", ["ramcart.py", path]):
+                ramcart.main()
+                with self.assertRaises(ToolError):
+                    ramcart.main()                              # never replaces a file unasked
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), ramcart.PROGRAM)
+            with mock.patch("sys.argv", ["ramcart.py", os.path.join(d, "r.bin")]):
+                with self.assertRaises(ToolError):
+                    ramcart.main()                              # it cannot run from a cartridge
 
     def test_cartspeed_output(self):
         self.assertEqual(makecart.missing_calls(cartspeed.PROGRAM), [])

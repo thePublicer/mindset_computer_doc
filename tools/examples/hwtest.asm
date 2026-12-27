@@ -165,6 +165,63 @@ test_ram:
         call    verdict
         pop     dx
         pop     ax
+        call    print_address
+
+; Name the chips. Each holds 4 bits of a 32 KB bank, and the numbers go down by one from bank to
+; bank. Mindset's own diagnostic program names the same ones.
+name_chips:
+        int     12h
+        cmp     ax,256          ; not the memory of a Mindset II, or an extra module
+        ja      .end
+        xor     cx,cx           ; count them first
+        mov     di,.count
+        call    .each
+        jcxz    .main
+        mov     si,chips_text
+        call    print
+        cmp     cx,4
+        mov     si,many_text
+        ja      .print
+        mov     di,.name
+        call    .each
+.main:  cmp     word [bad_bits],0
+        je      .end
+        mov     si,main_text
+.print: jmp     print
+.count: inc     cx
+        ret
+.name:  push    ax
+        mov     al,' '
+        call    putc
+        mov     al,'U'
+        call    putc
+        pop     ax
+        jmp     decimal
+
+; Call di for each bad chip of the upper box, with its number in ax.
+.each:  mov     bx,2            ; bank 1
+.bank:  mov     dx,[bad_bits+bx]
+        mov     si,first_chips
+.four:  test    dl,0Fh
+        jz      .next
+        mov     al,[si]
+        mov     ah,0
+        push    bx
+        push    dx
+        shr     bx,1
+        sub     ax,bx
+        call    di
+        pop     dx
+        pop     bx
+.next:  shr     dx,4
+        inc     si
+        cmp     si,first_chips+4
+        jb      .four
+        inc     bx
+        inc     bx
+        cmp     bx,16
+        jb      .bank
+.end:   ret
 
 ; Print the address dx:ax (paragraph and offset) as five digits.
 print_address:
@@ -185,10 +242,16 @@ print_address:
         jmp     hex
 
 ; Test the words from paragraph dx up to paragraph bp, except the ones holding test_words itself.
-; Carry = found a bad one, at dx:ax. The old value goes back each time, and interrupts wait only
-; for one word at a time: one of them keeps the memory refreshed.
+; Carry = found a bad one, the first at dx:ax. bad_bits collects the wrong bits of all of them. The
+; old value goes back each time, and interrupts wait only for one word at a time: one of them keeps
+; the memory refreshed.
 test_words:
         push    ds
+        mov     [test_end],bp
+        mov     di,bad_bits
+        mov     cx,33           ; and bad_words behind it
+        xor     ax,ax
+        rep     stosw
         mov     ax,cs
         mov     bx,test_words
         shr     bx,4
@@ -197,8 +260,8 @@ test_words:
         mov     [skip_from],ax
         add     ax,20h          ; and the next one
         mov     [skip_to],ax
-.block: cmp     dx,bp
-        jae     .good
+.block: cmp     dx,[cs:test_end]
+        jae     .end
         cmp     dx,[cs:skip_from]
         jb      .test
         cmp     dx,[cs:skip_to]
@@ -209,31 +272,49 @@ test_words:
         mov     di,0AAAAh
         mov     cx,128
 .word:  cli
-        mov     ax,[si]
+        mov     bp,[si]
         mov     [si],bx
-        cmp     [si],bx
-        jne     .bad
-        mov     [si],di
-        cmp     [si],di
-        jne     .bad
-        mov     [si],ax
-        cmp     [si],ax
-        jne     .bad
-        sti
+        mov     ax,[si]
+        xor     ax,bx
+        jnz     .bad1
+.two:   mov     [si],di
+        mov     ax,[si]
+        xor     ax,di
+        jnz     .bad2
+.old:   mov     [si],bp
+        mov     ax,[si]
+        xor     ax,bp
+        jnz     .bad3
+.good:  sti
         inc     si
         inc     si
         loop    .word
 .next:  add     dx,10h
         jmp     .block
-.bad:   mov     [si],ax
-        sti
-        mov     ax,si
-        pop     ds
-        stc
+.bad1:  call    .note
+        jmp     .two
+.bad2:  call    .note
+        jmp     .old
+.bad3:  call    .note
+        jmp     .good
+.end:   pop     ds
+        mov     dx,[bad_at+2]
+        mov     ax,[bad_at]
+        cmp     word [bad_words],1      ; carry = none
+        cmc
         ret
-.good:  pop     ds
-        clc
-        ret
+.note:  push    bx                      ; ax = the wrong bits of the word at dx:si
+        mov     bx,dx
+        shr     bx,11                   ; 32 KB bank
+        shl     bx,1
+        or      [cs:bad_bits+bx],ax
+        pop     bx
+        cmp     word [cs:bad_words],0
+        jne     .more
+        mov     [cs:bad_at],si
+        mov     [cs:bad_at+2],dx
+        mov     word [cs:bad_words],1
+.more:  ret
 skip_from: dw   0
 skip_to: dw     0
 
@@ -1190,6 +1271,10 @@ version:        db "Version "
 ram_text:       db 13,10,"Memory         ",0
 kb_text:        db " KB ",0
 at_text:        db " at ",0
+chips_text:     db 13,10,"  Bad:",0
+many_text:      db " over 4 chips. Bad contact?",0
+main_text:      db 13,10,"  Bad: chip on the main board",0
+first_chips:    db 86,67,48,35          ; bits 0-3, 4-7, 8-11, 12-15; minus the bank
 address_text:   db 13,10,"Address lines  ",0
 line_text:      db " line A",0
 skipped_text:   db "not tested",0
@@ -1302,6 +1387,10 @@ frames:         resw 1
 ticks:          resw 1
 video_kb:       resw 1
 video_at:       resw 2
+test_end:       resw 1
+bad_bits:       resw 32         ; for each 32 KB bank: bits that were wrong
+bad_words:      resw 1
+bad_at:         resw 2
 sectors:        resw 1
 bad_tracks:     resw 1
 old_parameters: resw 2

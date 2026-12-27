@@ -17,6 +17,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk |
 | [`basic.py`](basic.py) | Turn saved GW-BASIC programs into text and back |
 | [`cartspeed.py`](cartspeed.py) | A program that measures cartridges and finds chips that are too slow |
+| [`ramcart.py`](ramcart.py) | A program that copies cartridge files into a RAM cartridge, to try them without EPROMs |
 | [`transfer.py`](transfer.py) | Send files to and from a Mindset over a serial cable |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
@@ -217,6 +218,27 @@ For each cartridge it shows, with and without the wait state:
 
 Wrong reads only without the wait state mean that the chips are too slow. Use faster ones, or build the cartridge with `--wait-state`. Wrong reads with it as well point to a bad contact or chip. The results and the chip speed you need are in [Cartridge Speed](../docs/peripherals-and-storage.md#cartridge-speed).
 
+### RAM cartridge loader
+
+```bash
+./ramcart.py ramcart.com
+./makedisk.py create test.img ramcart.com game.bin
+```
+
+On the Mindset, under MS-DOS:
+
+| Command | |
+| :--- | :--- |
+| `RAMCART GAME.BIN` | Copy a file from `makecart.py` into the RAM cartridge in slot 1 (left) |
+| `RAMCART GAME.BIN 2` | The same for slot 2 (right) |
+| `RAMCART /E` | Make it stop starting. A slot can follow here too |
+
+- Before it changes anything, it checks the file, looks for memory it can write, checks that there is enough of it, and asks you. Whatever is in the cartridge is lost.
+- It writes only whole words, because [single bytes damage their neighbors](../docs/cartridge-guide.md#always-write-whole-words). Afterwards it compares everything. If something differs, it says so and makes sure the program does not start.
+- It needs about 128 KB of memory.
+
+The program is [`examples/ramcart.asm`](examples/ramcart.asm). How to use it while you develop: [Trying Out a Program Without EPROMs](../docs/cartridge-guide.md#trying-out-a-program-without-eproms).
+
 ## Serial file transfer
 
 `transfer.py` copies files both ways over the Mindset's RS-232 module, without floppies. Every block is checked and sent again if it was damaged. The other half is a small program for the Mindset:
@@ -312,13 +334,14 @@ It runs on the Mindset itself and shows a menu:
 | 6 | **Read a disk**: a dot for each good track, an `X` for a bad one. It never writes |
 | 7 | **Lights** on the front |
 
-- A memory fault is shown with its address, such as `FAIL at 2F124`, and an address fault with its line, such as `A17`.
+- A memory fault is shown with its address, such as `FAIL at 2F124`, and below it the bad chips, such as `Bad: U43`. An address fault is shown with its line, such as `A17`.
+- The chip names are for a Mindset with up to 256 KB, where they are in the Expansion Unit. With more memory, such as in a Mindset II, only the address appears.
 - The memory test puts everything back, so MS-DOS keeps working afterwards. It skips the 512 bytes that hold the test itself.
 - The program needs working memory, BIOS and display to start at all. A machine that shows nothing is beyond its help, and a serious memory fault can stop it partway.
 
 The program is [`examples/hwtest.asm`](examples/hwtest.asm).
 
-What to do when something fails: see the [Repair Guide](../docs/repair-guide.md), which also tells you which memory chip belongs to an address.
+What to do when something fails: see the [Repair Guide](../docs/repair-guide.md), which also shows where the memory chips are.
 
 For modules you build yourself, see [`examples/modtest.asm`](examples/modtest.asm) and the [Module Maker's Guide](../docs/module-guide.md).
 
@@ -461,11 +484,12 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.
 - `basic.py` was compared with Mindset GW-BASIC 2.01 itself in Mindset_Rust: 390 lines, among them many odd ones, went through both. The results were the same except for the last digit of 7 numbers out of 1,560, where BASIC rounds less exactly. When showing numbers it also rounds better: `97.228` where `LIST` says `97.22799`. Thirteen old programs came out unchanged after going to text and back, apart from one such number.
 - `cartspeed.py` was run in Mindset_Rust on both BIOS versions, in both slots and from MS-DOS. A modified emulator that sometimes gave wrong data without the wait state stood in for slow chips: the program reported wrong reads there, none with the wait state, and did not crash.
+- `ramcart.py` was run in Mindset_Rust under MS-DOS on BIOS 1.07, with files of 16 and 64 KB, one of them with the wait state, and once on 2.10. The cartridge then held the same bytes as the file, also in a modified emulator where a single byte destroys its neighbor. The 16 KB program started from both slots on 1.07, and the 64 KB one from slot 1 on both versions. A damaged, empty, too big or missing file, a different kind of file, ROM, an empty slot and a cartridge that is too small were all refused. The message about a failed comparison was never provoked. It has **not** been used with a real RAM cartridge.
 - `transfer.py` was run in Mindset_Rust over its TCP connection. A 60,000-byte file and others went there and back unchanged: on BIOS 1.07 at 19200 and 93750 baud, and on 2.10 at 9600 and 46875. So did a file over a line that damaged or lost bytes, and `install` worked on both. A full disk, an empty drive and existing files gave the right message. It has **not** been used with a real serial port, cable or Mindset. The unit tests use a pretend port on Mac and Linux; the Windows part and unusual baud rates on real ports were never run.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.
 - `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.
-- `hwtest.py`: every test was run in Mindset_Rust on both BIOS versions, and the automatic one also from MS-DOS and with 32 to 512 KB of memory. A modified emulator and damaged ROM files supplied faults: wrong BIOS and cartridge checksums, a stuck bit in memory and in display memory, two joined address lines, stopped interrupts and a disk taken out halfway. All were reported. With an address line stuck low, the program hung during the memory test. It has **not** been run on a real Mindset, so treat a failure as a hint, not as proof.
+- `hwtest.py`: every test was run in Mindset_Rust on both BIOS versions, and the automatic one also from MS-DOS and with 32 to 512 KB of memory. A modified emulator and damaged ROM files supplied faults: wrong BIOS and cartridge checksums, a stuck bit in memory and in display memory, two joined address lines, stopped interrupts and a disk taken out halfway. All were reported. For stuck bits and dead chips at `08000` to `3FFFF` it named the right chips in all the cases tried, except that a dead chip at `08000`, where the program itself runs, stopped it. The chip names come from [Mindset's own diagnostic program](../docs/repair-guide.md#finding-a-bad-memory-chip). With an address line stuck low, the program hung during the memory test. It has **not** been run on a real Mindset, so treat a failure as a hint, not as proof.
 - `gameloader.py`: Flight Simulator 2.1 and 2.12 (Tandy) reached the runway in Mindset_Rust on both BIOS versions, from a changed disk, the start-up disk and the cartridge. With 2.1 we also took off. No other game was tried.
 - `pccheck.py` went through about 300 programs from Mindset and PC disks without failing. Of about 100 that were also run, it warned about 24 of the 30 that failed and about 1 of the 71 that worked ([details](../docs/tested-programs.md#how-well-the-checker-did)). Its rules were improved with those same programs, so expect worse with others.
 - `bootrom.py` was tested with made-up data, not real ROMs.
