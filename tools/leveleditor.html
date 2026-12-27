@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Level Editor</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0; }
+p { margin: 0; } .soft { color: var(--soft); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 66px; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+#work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+@media (max-width: 820px) { #work { grid-template-columns: minmax(0, 1fr); } }
+#scroll { background: var(--screen); border-radius: 8px; overflow: auto; height: min(66vh, 640px); margin-top: 10px; }
+canvas { display: block; image-rendering: pixelated; }
+#map, #pixels { cursor: crosshair; touch-action: none; }
+#pixels { width: min(100%, 256px); aspect-ratio: 1; border-radius: 4px; }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 12px 14px 14px; margin-bottom: 14px; }
+.panel .row { margin-top: 10px; }
+#tiles { display: flex; flex-wrap: wrap; gap: 4px; max-height: 210px; overflow: auto; margin-top: 10px; padding: 3px; }
+#tiles button { padding: 2px; border-radius: 4px; border-width: 2px; background: var(--screen); }
+#tiles button[aria-pressed=true] { border-color: var(--accent); }
+#tiles canvas { width: 32px; height: 32px; }
+#colors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; }
+#colors button { height: 30px; padding: 0; border-radius: 4px; }
+#colors button[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.knob { display: grid; grid-template-columns: 50px minmax(0, 1fr) 16px; gap: 10px; align-items: center; margin-top: 6px; }
+.knob input { width: 100%; accent-color: var(--accent); }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+dialog .row { margin-top: 12px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mindset Level Editor</h1>
+  <p class="soft">Draw tiles and build levels for games on the 1984 Mindset, in its 320 x 200 mode with 16 colors.</p>
+  <div class="row bar">
+    <button id="new">New</button>
+    <button id="open">Open</button>
+    <button id="picture">Import picture</button>
+    <button id="undo" title="Ctrl+Z or Cmd+Z">Undo</button>
+    <button id="redo" title="Shift+Ctrl+Z or Shift+Cmd+Z">Redo</button>
+    <span class="gap"></span>
+    <label>Name <input type="text" id="name" size="9" maxlength="8" value="level"></label>
+    <button class="main" data-save="com" title="Program that shows the level on the Mindset">Save .COM</button>
+    <button data-save="asm" title="Data for yasm or nasm">Save .ASM</button>
+    <button data-save="h" title="Data for C programs">Save .H</button>
+    <button data-save="json" title="Open this file again later">Save project</button>
+  </div>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <input type="file" id="image" accept="image/*" hidden>
+
+  <div id="work">
+    <div>
+      <div class="row">
+        <div class="row" id="tools" role="group" aria-label="Tool">
+          <button data-tool="paint" title="B">Paint</button>
+          <button data-tool="box" title="R">Rectangle</button>
+          <button data-tool="fill" title="F">Fill</button>
+          <button data-tool="pick" title="I, or the right mouse button">Pick</button>
+        </div>
+        <span class="gap"></span>
+        <label><input type="checkbox" id="grid" checked> Grid</label>
+        <label>Zoom <select id="zoom"><option value="1">1x<option value="2" selected>2x<option value="3">3x<option value="4">4x</select></label>
+      </div>
+      <div id="scroll"><canvas id="map" tabindex="0" role="application"
+        aria-label="Level map. Arrow keys move, Space paints."></canvas></div>
+      <div class="row" style="margin-top:10px">
+        <label>Width <input type="number" id="width" min="1" max="256"></label>
+        <label>Height <input type="number" id="height" min="1" max="256"></label>
+        <button id="resize">Change size</button>
+        <span class="gap"></span>
+        <span class="soft" id="where"></span>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>Tiles</h2>
+        <div id="tiles" role="group" aria-label="Tiles"></div>
+        <div class="row">
+          <button id="add">New tile</button><button id="copy">Copy</button><button id="delete">Delete</button>
+        </div>
+        <div class="row">
+          <label title="A number from 0 to 255 for your game">Type <input type="number" id="type" min="0" max="255"></label>
+          <span class="soft">What it means is up to your game, such as 1 for solid.</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h2 id="tile-title">Draw the tile</h2>
+        <canvas id="pixels" style="margin-top:10px" aria-label="Pixels of the tile. Draw with the mouse." role="img"></canvas>
+        <div class="row">
+          <button id="flip-x">Flip sideways</button><button id="flip-y">Flip over</button><button id="turn">Turn</button>
+          <button id="flood" aria-pressed="false">Fill</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2 id="color-title">Color</h2>
+        <div id="colors" role="group" aria-label="Colors"></div>
+        <div id="mix"></div>
+      </div>
+    </div>
+  </div>
+  <p class="soft">With the grid on, the brighter lines mark every 320 x 200 screen. Your work is kept in this browser; save the project to keep a copy.</p>
+  <dialog id="ask-new">
+    <h2>New level</h2>
+    <div class="row"><label>Tiles of <select id="new-tile"><option value="16">16 x 16<option value="8">8 x 8</select> pixels</label></div>
+    <div class="row"><label>Width <input type="number" id="new-width" min="1" max="256" value="40"></label>
+      <label>Height <input type="number" id="new-height" min="1" max="256" value="12"></label></div>
+    <div class="row"><button class="main" id="make">Make it</button><button id="cancel-new">Cancel</button></div>
+  </dialog>
+  <dialog id="ask-picture">
+    <h2>Import picture</h2>
+    <p class="soft" id="picture-info"></p>
+    <div class="row"><button class="main" id="as-tiles">Add its tiles</button><button id="as-level">Make a level from it</button>
+      <button id="cancel-picture">Cancel</button></div>
+    <p class="soft" style="max-width:420px;margin-top:12px">Adding tiles keeps your colors. Making a level takes the picture's colors
+      and replaces the level.</p>
+  </dialog>
+</main>
+
+<!-- The level engine: matches makelevel.py. tools/tests checks the two agree. -->
+<script id="core">
+"use strict";
+var Mindset = (function () {
+  const MAX_COM = 0xFE00 - 1024;            // leaves room for what the viewer builds at run time
+  // The sample level, which is also tools/examples/level.json.
+  const SAMPLE = '{"tile":16,"width":60,"height":14,"palette":[0,4432,8289,12504,16387,20675,24660,28891,32779,37346,41074,45560,49159,53703,57407,61951],"types":[0,1,1,1,2,3,3,0,0,4,3],"tiles":["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999","aaaaaaaaaaaaaaaaaaa2aaa2aaaa2aaa2aa22a22aa2a2aa22a262a262a2262a2622662662262622862666288826666266666666666666666666666666666666666686666866666666666666868666866666666666666666666666668666666668668666666866666666666866666666666666666666666666666666866666666","6666668668666666666666666866666666866666866866666666666666666666666666666666666866666688866666666666666666666666666666666666666666686666866666666666666868666866666666666666666666666668666666668668666666866666666666866666666666666666666666666666666866666666","cccccccccccccc47cccccccccccccc47cccccccccccccc47cccccccccccccc47cccccccccccccc47cccccccccccccc4744444444444444477777777777777777cccccc47cccccccccccccc47cccccccccccccc47cccccccccccccc47cccccccccccccc47cccccccccccccc47cccccccc44444447444444447777777777777777","999999999999999999999999999999999999999999999999999999eeee99999999999effeee999999999efeeeee699999999efe6eee699999999efe6eee699999999efe6eee699999999efe6eee699999999eeeeeee6999999999eeeee6999999999996666999999999999999999999999999999999999999999999999999999","9999999999999999999999999999999999ffff9999ffff99ff1111ffff1111ff11111111111111111bbb11111111111111111111111111111111111111111111111111111111111111111bbb11111111111111111111111111111111111111111111111111111111111111111bbb111111111111111111111111111111111111","11111111111111111111111111111bbb1111111111111111111111111111111111111111111111111bbb11111111111111111111111111111111111111111111111111111111111111111bbb11111111111111111111111111111111111111111111111111111111111111111bbb111111111111111111111111111111111111","999999999999999999999999999999ff99999999999fffff9999999999ffffff999999999fffffff999999999fffffff999999ffffffffff99999fffffffffff9999ffffffffffff9999ffffffffffff9999ffffffffffff99997777777777779999777777777777999999999999999999999999999999999999999999999999","9999999999999999f999999999999999ffff999999999999fffff99999999999ffffff9999999999fffffffff9999999fffffffffff99999ffffffffffff9999fffffffffffff999fffffffffffff999fffffffffffff99977777777777779997777777777777999999999999999999999999999999999999999999999999999","99e699999999e69999e6eeeeeeeee69999e666666666e69999e699999999e69999e699999999e69999e699999999e69999e6eeeeeeeee69999e666666666e69999e699999999e69999e699999999e69999e699999999e69999e6eeeeeeeee69999e666666666e69999e699999999e69999e699999999e69999e699999999e699","99999999999999999999999999999999999f7999999f7999999f7999999f7999999f7999999f7999999f7999999f799999ff779999ff779999ff779999ff779999ff779999ff779999ff779999ff77999fff77799fff77799fff77799fff77799fff77799fff77799fff77799fff7779ffff7777ffff7777ffff7777ffff7777"],"map":["000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","000000000000000000000000070800000000000000000000000000000000000708000000000000000000000000000000000708000000000000000000","000000070800000000000000000000000000000007080000000000000000000000000000000000000708000000000000000000000000000007080000","000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","000000000000000000000000000000000000000000000000000404000000000000000000000000000000000000000000000000000000000000000000","000000000000000000000000000000000000000000000003090303030000000000000000000000000000000000000004000000000000040404040000","000000000404040000000000000000000000000000000000090000000000000000000000000004000400040000000303030000000000000000000000","000000000303030000000000000000000004040000000000090000000000000000000000030303030303030000000000000000000000000000000000","000000000000000000000000000000000303030300000000090000000000000000000000000000000000000000000000000000000101010101010101","000000000000000000000000000000000000000000000000090000000101010101010000000000000000000000000000000000000202020202020202","00000000000000000001010101010000000000000000000009000000020202020202000a0a0000000000000001010101010101010202020202020202","010101010101010101020202020201010505050505010101010101010202020202020101010105050505010102020202020202020202020202020202","020202020202020202020202020202020606060606020202020202020202020202020202020206060606020202020202020202020202020202020202","020202020202020202020202020202020606060606020202020202020202020202020202020206060606020202020202020202020202020202020202"]}';
+  // VIEWER from makelevel.py: the program in tools/examples/levelview.asm.
+  const VIEWER = "fcb80200cdefbb8802b9100031d2b8000acdef31dbb402cdefb8400131d2f736ac02a37902b8c80031d2f736ac02a37b02a1ac02f7e0d1e8a37d028b3eb4024783e7fe893e7f0231c0b94000f3ab893e810231db8c4d02a1ac0289450ed1e889450431c0894506894508895d0a89450cc74512ffff83c714031eac0281fb400172d2c70683020000a18302f726ac02a38502bbc80029c376723b1eac0276048b1eac0231eda17702030683023b06aa0273168b2ea8022b2e7502f726a802030675020306b20289c68b3e81028b0e7902a17f024d780bacb400f7267d020306ae028905895d1083c714e2e58b1e81028b0e790231d231f68b3e8502b80008cdefb418cdefff068302e97dffb400cd163c1b745880fc48743180fc50743a80fc4b741980fc4d75e4a17502030679023b06a80273d7ff067502e947ff833e75020074c9ff0e7502e939ff833e77020074bbff0e7702e92bffa1770203067b023b06aa0273a7ff067702e917ffb80300cd10b8004ccd2100000000000000000000000000000000000090";
+  const COLORS = [0x0000, 0x10C0, 0x2018, 0x30D8, 0x4003, 0x50C3, 0x601B, 0x70DB,
+                  0x8049, 0x91C0, 0xA038, 0xB1F8, 0xC007, 0xD1C7, 0xE03F, 0xF1FF];
+  const RGBI = [[0, 0, 0], [0, 0, 170], [0, 170, 0], [0, 170, 170], [170, 0, 0], [170, 0, 170], [170, 85, 0],
+                [170, 170, 170], [85, 85, 85], [85, 85, 255], [85, 255, 85], [85, 255, 255], [255, 85, 85],
+                [255, 85, 255], [255, 255, 85], [255, 255, 255]];
+
+  const hex = (v, n) => v.toString(16).padStart(n, "0");
+  const toHex = bytes => Array.from(bytes, v => hex(v, 2)).join("");
+  const range = (n, f) => Array.from({length: n}, (_, i) => f(i));
+  function fromHex(text) {
+    if (typeof text !== "string" || !/^([0-9a-f]{2})*$/i.test(text)) throw Error("bad data");
+    return Uint8Array.from({length: text.length / 2}, (_, i) => parseInt(text.substr(i * 2, 2), 16));
+  }
+
+  // ---- colors
+  const expand = c => c << 5 | c << 2 | c >> 1;
+  const to3 = v => Math.floor(v * 7 / 255 + .5);
+  const dist = (a, b) => 3 * (a[0] - b[0]) ** 2 + 6 * (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const parts = word => [word & 7, word >> 3 & 7, word >> 6 & 7];
+  const rgb = word => parts(word).map(expand);
+  function nearest(colors, c) {
+    let best = 0;
+    colors.forEach((p, i) => { if (dist(p, c) < dist(colors[best], c)) best = i; });
+    return best;
+  }
+  const word = (r, g, b) => nearest(RGBI, [r, g, b].map(expand)) << 12 | b << 6 | g << 3 | r;
+
+  // ---- levels: tiles hold one color number per pixel
+  const blank = tile => new Uint8Array(tile * tile);
+  function create(tile, width, height) {
+    return check({tile, palette: COLORS.slice(), tiles: [blank(tile)], types: [0], width, height,
+                  map: new Uint8Array(width * height)});
+  }
+  function check(v) {
+    const whole = (list, top, low = 0) => list.every(n => Number.isInteger(n) && n >= low && n <= top);
+    if (!whole([v.tile, v.width, v.height], 256, 1) || (v.tile !== 8 && v.tile !== 16))
+      throw Error("a level is 1 to 256 tiles wide and high, with tiles of 8 or 16 pixels");
+    if (v.palette.length !== 16 || !whole(v.palette, 0xFFFF)) throw Error("the palette needs 16 color words");
+    if (!v.tiles.length || v.tiles.length > 256 || v.tiles.some(t => t.length !== v.tile * v.tile))
+      throw Error("a level needs 1 to 256 tiles, all of the same size");
+    if (v.types.length !== v.tiles.length || !whole(v.types, 255)) throw Error("every tile needs a type from 0 to 255");
+    if (v.map.length !== v.width * v.height || v.map.some(n => n >= v.tiles.length))
+      throw Error("the map does not match the level's size and tiles");
+    return v;
+  }
+  const copy = v => ({...v, palette: v.palette.slice(), tiles: v.tiles.map(t => t.slice()), types: v.types.slice(),
+                      map: v.map.slice()});
+  const pack = t => Uint8Array.from({length: t.length / 2}, (_, i) => t[i * 2] << 4 | t[i * 2 + 1]);
+  const unpack = b => Uint8Array.from({length: b.length * 2}, (_, i) => i & 1 ? b[i >> 1] & 15 : b[i >> 1] >> 4);
+  const mapRows = v => range(v.height, y => v.map.subarray(y * v.width, (y + 1) * v.width));
+
+  function parse(text) {
+    let v;
+    try {
+      const d = JSON.parse(text);
+      v = {tile: d.tile, palette: d.palette.slice(), tiles: d.tiles.map(t => unpack(fromHex(t))), types: d.types.slice(),
+           width: d.width, height: d.height, map: fromHex(d.map.join(""))};
+    } catch (e) { throw Error("this is not a level saved by leveleditor.html"); }
+    return check(v);
+  }
+  function toJson(v) {
+    return JSON.stringify({tile: v.tile, width: v.width, height: v.height, palette: v.palette, types: v.types,
+                           tiles: v.tiles.map(t => toHex(pack(t))), map: mapRows(v).map(toHex)}, null, 1) + "\n";
+  }
+  function join(list) {
+    const out = new Uint8Array(list.reduce((n, a) => n + a.length, 0));
+    let at = 0;
+    for (const a of list) { out.set(a, at); at += a.length; }
+    return out;
+  }
+  function toCom(v) {
+    const code = fromHex(VIEWER), tiles = join(v.tiles.map(pack)), at = 0x100 + code.length + 46;
+    const types = at + tiles.length, map = types + v.types.length, end = map + v.map.length;
+    const size = end - 0x100;
+    if (size > MAX_COM) throw Error(`program would be ${size} bytes; it can have ${MAX_COM}. Use fewer tiles or a smaller map.`);
+    const words = [...v.palette, v.width, v.height, v.tile, at, types, map, end];
+    return join([code, words.flatMap(w => [w & 255, w >> 8]), tiles, v.types, v.map]);
+  }
+  function toAsm(v, name) {
+    const lines = (kind, data, per) => range(Math.ceil(data.length / per), i => `        ${kind}      `
+      + Array.from(data.slice(i * per, (i + 1) * per), n => "0x" + hex(n, kind === "dw" ? 4 : 2).toUpperCase()).join(",") + "\n").join("");
+    return `; Mindset level: ${v.width} x ${v.height} tiles of ${v.tile} x ${v.tile} pixels, 16 colors\n`
+      + `        align   2\n${name}_palette:\n` + lines("dw", v.palette, 8)
+      + `${name}_width: dw ${v.width}\n${name}_height: dw ${v.height}\n${name}_tile: dw ${v.tile}\n`
+      + ["tiles", "types", "map", "end"].map(p => `${name}_${p}_at: dw ${name}_${p}\n`).join("")
+      + `${name}_tiles:                 ; ${v.tile * v.tile / 2} bytes for each tile\n`
+      + lines("db", join(v.tiles.map(pack)), v.tile / 2)
+      + `${name}_types:                 ; one byte for each tile\n` + lines("db", v.types, 16)
+      + `${name}_map:                   ; one byte for each square, row by row\n`
+      + mapRows(v).map(r => lines("db", r, v.width)).join("") + `${name}_end:\n`;
+  }
+  function toHeader(v, name) {
+    const up = name.toUpperCase();
+    const array = (part, data, type, per, digits) => {
+      const items = Array.from(data, n => "0x" + hex(n, digits).toUpperCase());
+      const rows = range(Math.ceil(items.length / per), i => items.slice(i * per, (i + 1) * per).join(", "));
+      return `static const ${type} ${name}_${part}[${items.length}] = {\n    ${rows.join(",\n    ")}\n};\n`;
+    };
+    return `/* Mindset level: ${v.width} x ${v.height} tiles of ${v.tile} x ${v.tile} pixels, `
+      + "16 colors. BLT COPY needs the tiles word-aligned. */\n"
+      + `#define ${up}_WIDTH ${v.width}\n#define ${up}_HEIGHT ${v.height}\n`
+      + `#define ${up}_TILE ${v.tile}\n#define ${up}_TILES ${v.tiles.length}\n`
+      + array("palette", v.palette, "unsigned short", 8, 4) + array("tiles", join(v.tiles.map(pack)), "unsigned char", 12, 2)
+      + array("types", v.types, "unsigned char", 12, 2) + array("map", v.map, "unsigned char", 12, 2);
+  }
+
+  // ---- changes
+  function resize(v, width, height) {
+    const old = v.map, w = v.width, h = v.height;
+    const next = {...v, width, height};
+    if (![width, height].every(n => Number.isInteger(n) && n >= 1 && n <= 256)) return check(next);
+    next.map = Uint8Array.from({length: width * height}, (_, i) => {
+      const x = i % width, y = Math.floor(i / width);
+      return x < w && y < h ? old[y * w + x] : 0;
+    });
+    return check(next);
+  }
+  function removeTile(v, n) {               // its squares become tile 0
+    if (v.tiles.length === 1) throw Error("a level needs at least one tile");
+    v.tiles.splice(n, 1);
+    v.types.splice(n, 1);
+    v.map = v.map.map(t => t === n ? 0 : t > n ? t - 1 : t);
+  }
+  function flood(cells, width, at, value) { // fills the area around `at`, without corners
+    const from = cells[at], todo = [at];
+    if (from === value) return;
+    while (todo.length) {
+      const i = todo.pop();
+      if (cells[i] !== from) continue;
+      cells[i] = value;
+      if (i % width) todo.push(i - 1);
+      if ((i + 1) % width) todo.push(i + 1);
+      if (i >= width) todo.push(i - width);
+      if (i + width < cells.length) todo.push(i + width);
+    }
+  }
+  const redraw = (t, size, f) => t.map((_, i) => t[f(i % size, Math.floor(i / size))]);
+  const flipX = (t, n) => redraw(t, n, (x, y) => y * n + n - 1 - x);
+  const flipY = (t, n) => redraw(t, n, (x, y) => (n - 1 - y) * n + x);
+  const turn = (t, n) => redraw(t, n, (x, y) => (n - 1 - x) * n + y);     // clockwise
+
+  // ---- pictures: data is red, green, blue, alpha for each pixel. Clear pixels become color 0.
+  function choosePalette(data) {
+    const count = new Map();
+    let clear = false;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) { clear = true; continue; }
+      const key = to3(data[i]) | to3(data[i + 1]) << 3 | to3(data[i + 2]) << 6;
+      count.set(key, (count.get(key) || 0) + 1);
+    }
+    const list = [...count].map(([key, n]) => ({key, n: Math.sqrt(n), c: rgb(key), far: Infinity}));
+    const picks = clear ? [0] : [];
+    if (picks.length) for (const p of list) p.far = dist(p.c, [0, 0, 0]) || 1;
+    while (picks.length < 16) {             // common colors that differ from those chosen already
+      let best = null;
+      for (const p of list) if (p.far > 0 && (!best || p.n * Math.min(p.far, 1e6) > best.n * Math.min(best.far, 1e6))) best = p;
+      if (!best) break;
+      picks.push(best.key);
+      for (const p of list) p.far = p === best ? 0 : Math.min(p.far, dist(p.c, best.c));
+    }
+    while (picks.length < 16) picks.push(0);
+    return picks.map(k => word(...parts(k)));
+  }
+  function cut(data, width, height, tile, palette) { // -> distinct tiles, and the map that rebuilds the picture
+    const w = Math.ceil(width / tile), h = Math.ceil(height / tile), colors = palette.map(rgb), cache = new Map();
+    const tiles = [], seen = new Map(), map = [];
+    for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+      const t = blank(tile);
+      for (let i = 0; i < t.length; i++) {
+        const x = tx * tile + i % tile, y = ty * tile + Math.floor(i / tile), at = (y * width + x) * 4;
+        if (x >= width || y >= height || data[at + 3] < 128) continue;
+        const key = data[at] << 16 | data[at + 1] << 8 | data[at + 2];
+        if (!cache.has(key)) cache.set(key, nearest(colors, [data[at], data[at + 1], data[at + 2]]));
+        t[i] = cache.get(key);
+      }
+      const id = toHex(t);
+      if (!seen.has(id)) { seen.set(id, tiles.length); tiles.push(t); }
+      map.push(seen.get(id));
+    }
+    return {tiles, map, width: w, height: h};
+  }
+  function levelFromPicture(data, width, height, tile) {
+    const palette = choosePalette(data), c = cut(data, width, height, tile, palette);
+    if (c.tiles.length > 256) throw Error(`the picture needs ${c.tiles.length} different tiles; a level can have 256`);
+    return check({tile, palette, tiles: c.tiles, types: c.tiles.map(() => 0), width: c.width, height: c.height,
+                  map: Uint8Array.from(c.map)});
+  }
+  function addPicture(v, data, width, height) {      // returns how many tiles were new
+    const have = new Set(v.tiles.map(toHex));
+    const fresh = cut(data, width, height, v.tile, v.palette).tiles.filter(t => !have.has(toHex(t)));
+    if (v.tiles.length + fresh.length > 256)
+      throw Error(`the picture has ${fresh.length} new tiles, but there is room for ${256 - v.tiles.length}`);
+    v.tiles.push(...fresh);
+    v.types.push(...fresh.map(() => 0));
+    return fresh.length;
+  }
+  return {SAMPLE, VIEWER, create, copy, blank, parse, toJson, toCom, toAsm, toHeader, resize, removeTile, flood, flipX, flipY, turn,
+          rgb, parts, word, choosePalette, levelFromPicture, addPicture};
+})();
+</script>
+
+<script>
+"use strict";
+const M = Mindset, $ = id => document.getElementById(id), KEEP = "mindset-level";
+let level, tile = 1, color = 15, tool = "paint", past = [], future = [], picture = null, cursor = null, box = null;
+let tileCanvas = [], keepTimer = 0;
+const zoom = () => Number($("zoom").value);
+const css = word => `rgb(${M.rgb(word).join()})`;
+function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : "soft"; }
+function attempt(f) { try { return f(); } catch (e) { say(e.message[0].toUpperCase() + e.message.slice(1), true); } }
+
+// ---- undo: call before() ahead of every change
+function before() {
+  past.push(M.copy(level));
+  if (past.length > 100) past.shift();
+  future = [];
+}
+function step(from, to) {
+  if (!from.length) return;
+  to.push(level);
+  level = from.pop();
+  say("");
+  all();
+}
+
+// ---- drawing
+function paintTile(n) {
+  const c = tileCanvas[n] || (tileCanvas[n] = document.createElement("canvas")), size = level.tile;
+  c.width = c.height = size;
+  const g = c.getContext("2d"), img = g.createImageData(size, size), colors = level.palette.map(M.rgb);
+  level.tiles[n].forEach((v, i) => img.data.set([...colors[v], 255], i * 4));
+  g.putImageData(img, 0, 0);
+}
+function drawSquare(g, x, y) {
+  const s = level.tile * zoom();
+  g.drawImage(tileCanvas[level.map[y * level.width + x]], x * s, y * s, s, s);
+  if (!$("grid").checked) return;
+  g.fillStyle = "rgba(255,255,255,.22)";
+  g.fillRect(x * s, y * s, s, 1);
+  g.fillRect(x * s, y * s, 1, s);
+  g.fillStyle = "rgba(255,255,255,.85)";
+  const at = level.tile;                    // the edges of each 320 x 200 screen
+  if (x && x * at % 320 === 0) g.fillRect(x * s, y * s, 1, s);
+  const line = Math.ceil(y * at / 200) * 200;
+  if (line && line < (y + 1) * at) g.fillRect(x * s, line * zoom(), s, 1);
+}
+function drawMap() {
+  const c = $("map"), s = level.tile * zoom();
+  if (c.width !== level.width * s || c.height !== level.height * s) {
+    c.width = level.width * s;
+    c.height = level.height * s;
+  }
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  for (let y = 0; y < level.height; y++) for (let x = 0; x < level.width; x++) drawSquare(g, x, y);
+  const mark = box || cursor && {x: cursor.x, y: cursor.y, x2: cursor.x, y2: cursor.y};
+  if (mark) {
+    const x = Math.min(mark.x, mark.x2), y = Math.min(mark.y, mark.y2);
+    g.strokeStyle = "#ff55ff";
+    g.lineWidth = 2;
+    g.strokeRect(x * s + 1, y * s + 1, (Math.abs(mark.x - mark.x2) + 1) * s - 2, (Math.abs(mark.y - mark.y2) + 1) * s - 2);
+  }
+}
+function drawPixels() {
+  const c = $("pixels"), n = level.tile, s = 320 / n, g = c.getContext("2d");
+  c.width = c.height = 320;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(tileCanvas[tile], 0, 0, 320, 320);
+  g.fillStyle = "rgba(128,128,128,.5)";
+  for (let i = 1; i < n; i++) { g.fillRect(i * s, 0, 1, 320); g.fillRect(0, i * s, 320, 1); }
+}
+function drawTiles() {
+  tileCanvas.length = level.tiles.length;
+  level.tiles.forEach((_, n) => paintTile(n));
+  const old = $("tiles").querySelectorAll("button"), held = document.activeElement;
+  const again = [...old].indexOf(held);
+  $("tiles").replaceChildren(...level.tiles.map((_, n) => {
+    const b = document.createElement("button");
+    b.setAttribute("aria-label", `Tile ${n}`);
+    b.title = `Tile ${n}, type ${level.types[n]}`;
+    b.setAttribute("aria-pressed", n === tile);
+    b.append(tileCanvas[n]);
+    b.onclick = () => { tile = n; side(); };
+    return b;
+  }));
+  if (again >= 0) $("tiles").children[Math.min(again, level.tiles.length - 1)].focus();
+}
+function drawColors() {
+  [...$("colors").children].forEach((b, i) => {
+    b.style.background = css(level.palette[i]);
+    b.setAttribute("aria-pressed", i === color);
+  });
+  $("color-title").textContent = `Color ${color}`;
+  M.parts(level.palette[color]).forEach((v, i) => {
+    $("mix").children[i].querySelector("input").value = v;
+    $("mix").children[i].querySelector("output").textContent = v;
+  });
+}
+function side() {
+  tile = Math.min(tile, level.tiles.length - 1);
+  drawTiles();
+  $("tile-title").textContent = `Draw tile ${tile}`;
+  $("type").value = level.types[tile];
+  $("delete").disabled = level.tiles.length === 1;
+  $("add").disabled = $("copy").disabled = level.tiles.length === 256;
+  drawPixels();
+  drawColors();
+  $("undo").disabled = !past.length;
+  $("redo").disabled = !future.length;
+  clearTimeout(keepTimer);
+  keepTimer = setTimeout(keep, 400);
+}
+function keep() {
+  try { localStorage.setItem(KEEP, M.toJson(level)); } catch (e) { /* private window or no space */ }
+}
+addEventListener("pagehide", keep);
+function all() {
+  $("width").value = level.width;
+  $("height").value = level.height;
+  if (cursor && (cursor.x >= level.width || cursor.y >= level.height)) cursor = null;
+  side();
+  drawMap();
+}
+
+// ---- the map
+function choose(t) {
+  tool = t;
+  document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === t));
+}
+document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => choose(b.dataset.tool));
+function square(e) {
+  const r = $("map").getBoundingClientRect(), s = level.tile * zoom();
+  const inside = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v / s)));
+  return {x: inside(e.clientX - r.left, level.width), y: inside(e.clientY - r.top, level.height)};
+}
+function tell(p) { $("where").textContent = `Column ${p.x}, row ${p.y}: tile ${level.map[p.y * level.width + p.x]}`; }
+function line(a, b, f) {                    // every square between two mouse positions
+  const n = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), 1);
+  for (let i = 0; i <= n; i++) f(Math.round(a.x + (b.x - a.x) * i / n), Math.round(a.y + (b.y - a.y) * i / n));
+}
+let drag = null;
+function use(p, which) {                    // a click with a tool; true if a drag may follow
+  if (which === "pick") { tile = level.map[p.y * level.width + p.x]; side(); return false; }
+  if (which === "box") { box = {...p, x2: p.x, y2: p.y}; drawMap(); return true; }
+  before();
+  if (which === "fill") M.flood(level.map, level.width, p.y * level.width + p.x, tile);
+  else level.map[p.y * level.width + p.x] = tile;
+  side();
+  drawMap();
+  return which === "paint";
+}
+function endBox() {
+  before();
+  for (let y = Math.min(box.y, box.y2); y <= Math.max(box.y, box.y2); y++)
+    level.map.fill(tile, y * level.width + Math.min(box.x, box.x2), y * level.width + Math.max(box.x, box.x2) + 1);
+  box = null;
+  side();
+  drawMap();
+}
+$("map").onpointerdown = e => {
+  if (e.button !== 0 && e.button !== 2) return;
+  const p = square(e);
+  cursor = null;
+  if (use(p, e.button === 2 ? "pick" : tool)) { drag = p; $("map").setPointerCapture(e.pointerId); }
+  tell(p);
+};
+$("map").onpointermove = e => {
+  const p = square(e);
+  if (drag && (p.x !== drag.x || p.y !== drag.y)) {
+    if (box) { box.x2 = p.x; box.y2 = p.y; drawMap(); }
+    else {
+      const g = $("map").getContext("2d");
+      line(drag, p, (x, y) => { level.map[y * level.width + x] = tile; drawSquare(g, x, y); });
+    }
+    drag = p;
+  }
+  tell(p);
+};
+$("map").onpointerup = () => { if (box) endBox(); if (drag) { side(); tell(drag); } drag = null; };
+$("map").onpointercancel = () => { box = drag = null; all(); };
+$("map").oncontextmenu = e => e.preventDefault();
+$("map").onkeydown = e => {
+  const move = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (move) {
+    cursor = cursor ? {x: Math.min(level.width - 1, Math.max(0, cursor.x + move[0])),
+                       y: Math.min(level.height - 1, Math.max(0, cursor.y + move[1]))} : {x: 0, y: 0};
+    if (box) { box.x2 = cursor.x; box.y2 = cursor.y; }
+    const s = level.tile * zoom(), view = $("scroll");
+    view.scrollLeft = Math.min(cursor.x * s, Math.max(view.scrollLeft, (cursor.x + 1) * s - view.clientWidth));
+    view.scrollTop = Math.min(cursor.y * s, Math.max(view.scrollTop, (cursor.y + 1) * s - view.clientHeight));
+    drawMap();
+  } else if (e.key === " " || e.key === "Enter") {
+    if (box) endBox(); else use(cursor = cursor || {x: 0, y: 0}, tool);
+  } else if (e.key === "Escape" && box) { box = null; drawMap(); } else return;
+  if (cursor) tell(cursor);
+  e.preventDefault();
+};
+$("grid").onchange = $("zoom").onchange = drawMap;
+$("resize").onclick = () => attempt(() => {
+  const next = M.resize(level, Number($("width").value), Number($("height").value));
+  before();
+  level = next;
+  say(`The level is now ${next.width} x ${next.height}`);
+  all();
+});
+
+// ---- tiles
+function addTile(pixels, type) {
+  before();
+  level.tiles.push(pixels);
+  level.types.push(type);
+  tile = level.tiles.length - 1;
+  side();
+}
+$("add").onclick = () => addTile(M.blank(level.tile), 0);
+$("copy").onclick = () => addTile(level.tiles[tile].slice(), level.types[tile]);
+$("delete").onclick = () => { before(); M.removeTile(level, tile); say("Its squares are now tile 0"); all(); };
+$("type").onchange = () => {
+  const v = Math.min(255, Math.max(0, Math.round(Number($("type").value)) || 0));
+  if (v !== level.types[tile]) { before(); level.types[tile] = v; }
+  side();
+};
+const change = f => () => { before(); level.tiles[tile] = f(level.tiles[tile], level.tile); side(); drawMap(); };
+$("flip-x").onclick = change(M.flipX);
+$("flip-y").onclick = change(M.flipY);
+$("turn").onclick = change(M.turn);
+$("flood").onclick = () => $("flood").setAttribute("aria-pressed", $("flood").getAttribute("aria-pressed") !== "true");
+let pen = null;
+function pixel(e) {
+  const r = $("pixels").getBoundingClientRect(), n = level.tile;
+  const at = (v, size) => Math.min(n - 1, Math.max(0, Math.floor(v / size * n)));
+  return {x: at(e.clientX - r.left, r.width), y: at(e.clientY - r.top, r.height)};
+}
+function dot(a, b) {
+  line(a, b, (x, y) => { level.tiles[tile][y * level.tile + x] = color; });
+  paintTile(tile);
+  drawPixels();
+}
+$("pixels").onpointerdown = e => {
+  const p = pixel(e), at = p.y * level.tile + p.x;
+  if (e.button === 2) { color = level.tiles[tile][at]; drawColors(); return; }
+  if (e.button) return;
+  before();
+  if ($("flood").getAttribute("aria-pressed") === "true") {
+    M.flood(level.tiles[tile], level.tile, at, color);
+    side();
+    drawMap();
+    return;
+  }
+  pen = p;
+  $("pixels").setPointerCapture(e.pointerId);
+  dot(p, p);
+};
+$("pixels").onpointermove = e => { if (pen) { const p = pixel(e); dot(pen, p); pen = p; } };
+$("pixels").onpointerup = $("pixels").onpointercancel = () => { if (pen) { pen = null; side(); drawMap(); } };
+$("pixels").oncontextmenu = e => e.preventDefault();
+
+// ---- colors
+for (let i = 0; i < 16; i++) {
+  const b = document.createElement("button");
+  b.setAttribute("aria-label", `Color ${i}`);
+  b.title = i ? `Color ${i}` : "Color 0: the border, and see-through when a game draws sprites";
+  b.onclick = () => { color = i; drawColors(); };
+  $("colors").append(b);
+}
+["Red", "Green", "Blue"].forEach((name, i) => {
+  const label = document.createElement("label"), input = document.createElement("input");
+  label.className = "knob";
+  Object.assign(input, {type: "range", min: 0, max: 7});
+  let fresh = true;                         // one undo step for each drag
+  input.oninput = () => {
+    if (fresh) before();
+    fresh = false;
+    const mix = M.parts(level.palette[color]);
+    mix[i] = Number(input.value);
+    level.palette[color] = M.word(...mix);
+    side();
+    drawMap();
+  };
+  input.onchange = () => { fresh = true; };
+  label.append(name, input, document.createElement("output"));
+  $("mix").append(label);
+});
+
+// ---- files
+$("new").onclick = () => $("ask-new").showModal();
+$("cancel-new").onclick = () => $("ask-new").close();
+$("make").onclick = () => {
+  attempt(() => {
+    const next = M.create(Number($("new-tile").value), Number($("new-width").value), Number($("new-height").value));
+    next.palette = level.palette.slice();
+    before();
+    level = next;
+    say("New level. Undo brings the old one back.");
+    all();
+  });
+  $("ask-new").close();
+};
+$("open").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  $("file").value = "";
+  if (!f) return;
+  const text = await f.text();
+  attempt(() => {
+    const next = M.parse(text);
+    before();
+    level = next;
+    $("name").value = f.name.replace(/\.json$/i, "").slice(0, 8);
+    say(`Opened ${f.name}`);
+    all();
+  });
+};
+$("picture").onclick = () => $("image").click();
+$("image").onchange = async () => {
+  const f = $("image").files[0];
+  $("image").value = "";
+  if (!f) return;
+  try {
+    const bitmap = await createImageBitmap(f), c = document.createElement("canvas");
+    if (bitmap.width > 4096 || bitmap.height > 4096) { say("The picture can be at most 4096 pixels wide and high", true); return; }
+    c.width = bitmap.width;
+    c.height = bitmap.height;
+    const g = c.getContext("2d");
+    g.drawImage(bitmap, 0, 0);
+    picture = g.getImageData(0, 0, c.width, c.height);
+  } catch (e) { say(`Cannot read ${f.name} as a picture`, true); return; }
+  $("picture-info").textContent = `${f.name}: ${picture.width} x ${picture.height} pixels, cut into ${level.tile} x ${level.tile} tiles.`;
+  $("ask-picture").showModal();
+};
+$("cancel-picture").onclick = () => $("ask-picture").close();
+$("as-tiles").onclick = () => {
+  attempt(() => {
+    const next = M.copy(level), first = next.tiles.length;
+    const n = M.addPicture(next, picture.data, picture.width, picture.height);
+    if (!n) { say("The level already has all of those tiles"); return; }
+    before();
+    level = next;
+    tile = first;
+    say(`Added ${n} tile${n > 1 ? "s" : ""}`);
+    all();
+  });
+  $("ask-picture").close();
+};
+$("as-level").onclick = () => {
+  attempt(() => {
+    const next = M.levelFromPicture(picture.data, picture.width, picture.height, level.tile);
+    before();
+    level = next;
+    say(`Made a level of ${next.width} x ${next.height} squares from ${next.tiles.length} different tiles`);
+    all();
+  });
+  $("ask-picture").close();
+};
+document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => attempt(() => {
+  const kind = b.dataset.save, base = ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "level").slice(0, 8);
+  const name = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
+  const body = {com: M.toCom, asm: M.toAsm, h: M.toHeader, json: M.toJson}[kind](level, name);
+  const url = URL.createObjectURL(new Blob([body])), a = document.createElement("a");
+  a.href = url; a.download = `${base}.${kind}`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  say(`Saved ${base}.${kind}`);
+}));
+$("undo").onclick = () => step(past, future);
+$("redo").onclick = () => step(future, past);
+addEventListener("keydown", e => {
+  if (e.target.matches("input[type=text], input[type=number]") || document.querySelector("dialog[open]")) return;
+  const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
+    if (e.shiftKey || key === "y") step(future, past); else step(past, future);
+    e.preventDefault();
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+    const t = {b: "paint", r: "box", f: "fill", i: "pick"}[key];
+    if (t) choose(t);
+  }
+});
+
+choose("paint");
+try { level = M.parse(localStorage.getItem(KEEP)); } catch (e) { level = M.parse(M.SAMPLE); }
+all();
+</script>
+</body>
+</html>

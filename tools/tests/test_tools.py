@@ -12,9 +12,30 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, biospatch, blitinfo, bootrom, disasm, gif, makecart, makedisk, makefont, makeimage, makesound, midi, palette  # noqa: E401,E402
+import animate, biospatch, blitinfo, bootrom, disasm, gif, imd, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
+
+
+def page_core(name):
+    """The part of a web page that does not need a browser."""
+    with open(os.path.join(TOOLS, name), encoding="utf-8") as f:
+        return re.search(r'<script id="core">(.*?)</script>', f.read(), re.S).group(1)
+
+
+def run_js(case, core, body):
+    """Run JavaScript after a page's core and return its JSON result."""
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "t.js")
+        if shutil.which("node"):
+            cmd, wrap = ["node", path], "console.log(JSON.stringify(go()));"
+        elif shutil.which("osascript"):        # part of macOS
+            cmd, wrap = ["osascript", "-l", "JavaScript", path], "JSON.stringify(go());"
+        else:
+            case.skipTest("needs node or macOS to run JavaScript")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(core + "\nfunction go() {" + body + "}\n" + wrap)
+        return json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True).stdout)
 
 
 def crossings_hz(samples):
@@ -146,22 +167,10 @@ class Playground(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with open(os.path.join(TOOLS, "playground.html"), encoding="utf-8") as f:
-            cls.core = re.search(r'<script id="core">(.*?)</script>', f.read(), re.S).group(1)
+        cls.core = page_core("playground.html")
 
     def js(self, body):
-        """Run JavaScript after the engine and return its JSON result."""
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "t.js")
-            if shutil.which("node"):
-                cmd, wrap = ["node", path], "console.log(JSON.stringify(go()));"
-            elif shutil.which("osascript"):        # part of macOS
-                cmd, wrap = ["osascript", "-l", "JavaScript", path], "JSON.stringify(go());"
-            else:
-                self.skipTest("needs node or macOS to run JavaScript")
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(self.core + "\nfunction go() {" + body + "}\n" + wrap)
-            return json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True).stdout)
+        return run_js(self, self.core, body)
 
     def test_program_template_is_current(self):
         want = makesound.sound_com(makesound.Sound(1, [], 0), "Mindset sound")[:-4]
@@ -586,6 +595,187 @@ class Cartridge(unittest.TestCase):
                 data = f.read()
                 self.assertEqual(g.read(), data)
                 self.assertEqual(h.read(), data[0::2])
+
+
+class Disks(unittest.TestCase):
+    IMG = makedisk.create([("a.com", b"A" * 3000, 0), ("b.txt", b"hello", 0)])
+
+    def imd(self, change):
+        """An .IMD file whose tracks were altered by change(tracks)."""
+        out = [[5, c, h, list(range(1, 10)), [bytes([c + h]) * 512] * 9, [1] * 9] for c in range(40) for h in (0, 1)]
+        change(out)
+        blob = imd.header("test") + b"\x1A"
+        for mode, c, h, ids, data, kinds in out:
+            blob += bytes((mode, c, h, len(ids), 2)) + bytes(ids)
+            blob += b"".join(bytes([k]) + (d if k else b"") for k, d in zip(kinds, data))
+        return blob
+
+    def test_imd_round_trip(self):
+        for size in imd.FORMATS:
+            img = bytearray(os.urandom(size))
+            img[1024:1536] = b"\x07" * 512
+            blob = imd.encode(img, imd.header("x"))
+            self.assertLess(len(blob), size + 20 * size // 512)
+            self.assertEqual(imd.decode(blob), (bytes(img), []))
+        with self.assertRaises(ToolError):
+            imd.encode(bytes(1000), b"")
+
+    def test_unusual_disks(self):
+        def odd(tracks):
+            tracks[0][3] = tracks[0][3][::-1]                  # order on the track must not matter
+            tracks[0][4] = [bytes([n]) * 512 for n in tracks[0][3]]
+            tracks[3][5][4] = 0                                # an unreadable sector
+            tracks[5][3][8] = 131                              # protection
+            tracks.append([5, 40, 0, [144], [bytes(512)], [1]])
+            del tracks[79]
+        img, notes = imd.decode(self.imd(odd))
+        self.assertEqual(len(img), 368640)
+        self.assertEqual([img[i * 512] for i in range(9)], list(range(1, 10)))
+        self.assertEqual(img[(3 * 9 + 4) * 512], imd.FILL)
+        text = "\n".join(notes)
+        for part in ("cylinder 1 side 1: sector(s) 5", "cylinder 2 side 1: 1 extra", "cylinder 2 side 1: 1 sector(s) missing",
+                     "cylinder 40 side 0", "1 track(s) were not recorded, from cylinder 39"):
+            self.assertIn(part, text)
+        self.assertEqual(imd.decode(self.imd(lambda t: None))[1], [])
+        good = self.imd(lambda t: None)
+        for bad in (b"IMD 1.18", good[:-5], good.replace(b"\x1A\x05", b"\x1A\x05\x00\x00\x09\x09", 1)):
+            with self.assertRaises(ToolError):
+                imd.decode(bad)
+
+    def test_change_files(self):
+        disk = makedisk.Disk(self.IMG)
+        free = len(disk.free())
+        with self.assertRaises(ToolError):
+            disk.add("A.COM", b"new", 0)
+        disk.add("A.COM", b"new", 0, replace=True)
+        disk.add("c", os.urandom(1024), 0)
+        self.assertEqual(len(disk.free()), free + 3 - 1 - 1)
+        before = disk.image()
+        for call in (lambda: disk.add("big", bytes(400000), 0), lambda: disk.delete("NO.COM"),
+                     lambda: disk.add("b.txt", bytes(400000), 0, replace=True), lambda: disk.add("d", b"", 0, "GAMES")):
+            self.assertRaises(ToolError, call)
+        self.assertEqual(disk.image(), before)
+        disk.delete("c")
+        disk.delete("a.com")
+        self.assertEqual([e[0] for e in makedisk.read(disk.image())], ["B.TXT"])
+        self.assertEqual(len(disk.free()), free + 3)
+
+    def test_folders(self):
+        disk = makedisk.Disk(self.IMG)
+        folder = disk.free()[0]                                # make one by hand
+        disk.link([folder])
+        disk.img[disk.where(folder):disk.where(folder) + disk.per] = bytes(disk.per)
+        disk.img[disk.root_at + 64:disk.root_at + 96] = b"GAMES      \x10".ljust(26, b"\0") + struct.pack("<HI", folder, 0)
+        want = {f"GAMES/F{i}": bytes([i]) * i for i in range(70)}   # more than one cluster of names
+        for path, data in want.items():
+            disk.add(path.split("/")[1], data, 0, "games")
+        self.assertEqual({p: d for p, _, is_dir, d in makedisk.read(disk.image()) if "/" in p}, want)
+        disk.delete("games/f3")
+        self.assertRaises(ToolError, disk.delete, "GAMES")
+        self.assertEqual(len(list(makedisk.read(disk.image()))), 2 + 1 + 69)
+
+    def test_commands(self):
+        def go(*args, ok=True):
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, "makedisk.py"), *args], cwd=d,
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode == 0, ok, r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+            return r.stdout
+        with tempfile.TemporaryDirectory() as d:
+            for name, data in (("a.img", self.IMG), ("new.com", b"xyz")):
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(data)
+            go("convert", "a.img", "b.imd")
+            go("convert", "a.img", "b.imd", ok=False)
+            go("convert", "a.img", "a.img", "--force", ok=False)
+            go("add", "b.imd", "new.com", ok=False)            # must say where the result goes
+            go("add", "b.imd", "new.com", "--in-place")
+            go("convert", "b.imd", "c.img")
+            self.assertIn("NEW.COM", go("list", "c.img"))
+            go("extract", "c.img", "-d", "out")
+            with open(os.path.join(d, "out", "NEW.COM"), "rb") as f:
+                self.assertEqual(f.read(), b"xyz")
+            go("extract", "c.img", "-d", "out", ok=False)
+            self.assertIn("nothing unusual", go("check", "b.imd"))
+            self.assertEqual(sorted(os.listdir(d)), ["a.img", "b.imd", "c.img", "new.com", "out"])
+
+
+class Levels(unittest.TestCase):
+    """leveleditor.html has its own copy of the level code; it must match makelevel.py."""
+    @classmethod
+    def setUpClass(cls):
+        cls.core = page_core("leveleditor.html")
+        with open(os.path.join(TOOLS, "examples", "level.json"), encoding="utf-8") as f:
+            cls.text = f.read()
+        cls.level = makelevel.load(cls.text)
+
+    def test_same_files(self):
+        small = json.dumps(dict(tile=8, width=3, height=2, palette=list(range(0, 1600, 100)), types=[0, 255],
+                                tiles=[os.urandom(32).hex() for _ in range(2)], map=["000100", "010001"]))
+        got = run_js(self, self.core, """return [Mindset.SAMPLE, %s].map(t => { const v = Mindset.parse(t);
+            return [Array.from(Mindset.toCom(v)), Mindset.toAsm(v, "a_b"), Mindset.toHeader(v, "a_b"), Mindset.toJson(v)]; });"""
+                     % json.dumps(small))
+        self.assertEqual(got[0][3], self.text)                 # the sample is the example file
+        for level, (com, asm, header, project) in zip((self.level, makelevel.load(small)), got):
+            self.assertEqual(bytes(com), makelevel.level_com(level))
+            self.assertEqual(asm, makelevel.level_asm(level, "a_b"))
+            self.assertEqual(header, makelevel.level_header(level, "a_b"))
+            self.assertEqual(vars(makelevel.load(project)), vars(level))
+
+    @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
+    def test_viewer_is_current(self):
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(os.path.join(TOOLS, "examples", "levelview.asm"), d)
+            with open(os.path.join(d, "level.asm"), "w", encoding="ascii") as f:
+                f.write(makelevel.level_asm(self.level))
+            subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin", "levelview.asm", "-o", "v.com"],
+                           cwd=d, check=True)
+            with open(os.path.join(d, "v.com"), "rb") as f:
+                self.assertEqual(f.read(), makelevel.level_com(self.level))
+
+    def test_picture_becomes_the_same_level(self):
+        rows, colors = makelevel.picture(self.level), [word_rgb(w) for w in self.level.palette]
+        self.assertEqual((len(rows[0]), len(rows)), (960, 224))
+        got = run_js(self, self.core, """const v = Mindset.parse(Mindset.SAMPLE), w = 960, h = 224, data = [];
+            const at = (l, x, y) => Mindset.rgb(l.palette[l.tiles[l.map[(y >> 4) * l.width + (x >> 4)]][(y & 15) * 16 + (x & 15)]]);
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.push(...at(v, x, y), 255);
+            const l = Mindset.levelFromPicture(data, w, h, 16);
+            let wrong = 0;
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (String(at(l, x, y)) !== String(at(v, x, y))) wrong++;
+            const row = Array.from({length: w}, (_, x) => at(v, x, 200));
+            return [wrong, l.tiles.length, l.width, l.height, Mindset.addPicture(v, data, w, h), row];""")
+        self.assertEqual(got[:5], [0, 11, 60, 14, 0])
+        self.assertEqual([tuple(c) for c in got[5]], [colors[i] for i in rows[200]])
+
+    def test_changes(self):
+        got = run_js(self, self.core, """const M = Mindset, v = M.create(8, 4, 3), out = [];
+            const fails = f => { try { f(); return false; } catch (e) { return true; } };
+            v.map.set([1, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0]);
+            v.tiles.push(M.blank(8), M.blank(8)); v.types.push(5, 6);
+            const big = M.resize(v, 5, 4), cells = v.map.slice();
+            M.flood(cells, 4, 0, 2);
+            const t = M.blank(8); t[1] = 7;
+            out.push(Array.from(big.map), Array.from(cells), M.turn(t, 8).indexOf(7), M.flipX(t, 8).indexOf(7), M.flipY(t, 8).indexOf(7));
+            v.map[3] = 2;
+            M.removeTile(v, 1);
+            out.push(Array.from(v.map), v.types);
+            out.push([() => M.resize(v, 257, 1), () => M.resize(v, 1.5, 1), () => M.parse("{}"), () => M.create(9, 1, 1),
+                      () => M.toCom(M.create(8, 256, 256)), () => M.parse(M.SAMPLE.replace('"width":60', '"width":61'))].map(fails));
+            return out;""")
+        self.assertEqual(got[0], [1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        self.assertEqual(got[1], [2, 2, 0, 0, 0, 2, 0, 0, 1, 0, 0, 0])
+        self.assertEqual(got[2:5], [15, 6, 57])
+        self.assertEqual(got[5:7], [[0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 6]])
+        self.assertEqual(got[7], [True] * 6)
+
+    def test_bad_levels(self):
+        good = json.loads(self.text)
+        for change in ({"tile": 9}, {"width": 0}, {"palette": [0]}, {"types": []}, {"tiles": ["00"]}, {"map": ["ff" * 840]},
+                       {"map": 3}, {"tiles": ["zz"]}):
+            with self.assertRaises(ToolError, msg=change):
+                makelevel.load(json.dumps({**good, **change}))
+        with self.assertRaises(ToolError):
+            makelevel.level_com(makelevel.Level(8, [0] * 16, [bytes(32)], [0], 256, 256, bytes(65536)))
 
 
 class Tutorial(unittest.TestCase):

@@ -300,6 +300,7 @@ See [Cartridge header](peripherals-and-storage.md#cartridge-header) for what the
 ## Ideas to Try
 
 - Give the basket a different picture. `tools/makeimage.py sprite` converts a PNG.
+- Draw a background from tiles with the [level editor](../tools/README.md#levels).
 - Add a bad star that costs a life when caught.
 - Make the catch sound rise with the score.
 - Use three voices to play a tune on the title screen.

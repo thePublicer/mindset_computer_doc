@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Tools for making sound, pictures, animations and disks for the 1984 Mindset. The command-line ones need **Python 3** and nothing else; the playground needs only a web browser. Most preview on your computer and also write `.COM` programs for the Mindset itself.
+Tools for making sound, pictures, animations, levels and disks for the 1984 Mindset. The command-line ones need **Python 3** and nothing else; the sound playground and level editor need only a web browser. Most preview on your computer and also write `.COM` programs for the Mindset itself.
 
 | Tool | What it does |
 | :--- | :--- |
@@ -11,7 +11,9 @@ Tools for making sound, pictures, animations and disks for the 1984 Mindset. The
 | [`animate.py`](animate.py) | PNG frames, sprite sheets and GIFs to moving sprites drawn by the graphics chip |
 | [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
 | [`makefont.py`](makefont.py) | A picture of letters to a font for `BLT STRING` |
-| [`makedisk.py`](makedisk.py) | Create, list and extract 360 KB MS-DOS floppy images |
+| [`leveleditor.html`](leveleditor.html) | Draw tiles and build game levels in a web browser |
+| [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
+| [`makedisk.py`](makedisk.py) | Make floppy images, copy files in and out, and convert between `.IMD` and `.IMG` |
 | [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
@@ -129,6 +131,49 @@ Draw the characters in a grid of equal cells, reading left to right and then dow
 - The sprite and the background share one palette. With a background picture, the sprite gets up to 7 of the 16 colors.
 - Very large sprites can tear while moving, because copying them takes longer than the screen's blank period.
 
+## Levels
+
+Open `leveleditor.html` in a web browser. It works offline, straight from your copy of this folder, and starts with a sample level.
+
+- **Draw** tiles of 16x16 or 8x8 pixels, up to 256 of them, with 16 colors of your choice.
+- **Paint** the level with single tiles, rectangles or fills. The right mouse button picks up the tile under it.
+- **Import a picture** to add its tiles, or to make a whole level from it. Repeated tiles are stored once.
+- **Type** is a number from 0 to 255 for each tile. Your game decides what it means, such as 1 for solid ground.
+
+| Button | What you get |
+| :--- | :--- |
+| Save .COM | A program that shows the level on the Mindset. The arrow keys scroll and Esc quits |
+| Save .ASM, Save .H | Colors, tiles, types and map, for assembly or C |
+| Save project | A `.json` file that the editor can open again |
+
+[`examples/levelview.asm`](examples/levelview.asm) is the source of that program, and shows how a game can draw a level with `BLT Copy`. `makelevel.py` makes the same files from a project, plus a picture of the whole level:
+
+```bash
+./makelevel.py examples/level.json -o level.com
+./makelevel.py examples/level.json -o level.png
+```
+
+One project holds one level. Tiles and map must fit in about 63 KB.
+
+## Disks
+
+```bash
+./makedisk.py create demo.img ode.com card.com      # a new 360 KB disk
+./makedisk.py list dos.imd
+./makedisk.py extract dos.imd -d files
+./makedisk.py add dos.imd ode.com -o new.imd        # or --in-place to change dos.imd itself
+./makedisk.py delete new.imd ODE.COM --in-place
+./makedisk.py convert dos.imd dos.img               # and back, by file extension
+./makedisk.py check game.imd                        # what a plain image would lose
+```
+
+`.IMD` files come from [ImageDisk](http://dunfield.classiccmp.org/img/), which records a floppy track by track. `.IMG` files hold only the sectors, in order. Every command reads both, for MS-DOS floppies from 160 KB to 1.44 MB.
+
+- Mindset_Rust forgets changes to `.IMD` disks when it closes. Convert the disk to `.IMG` and start it with `--save-disks` to keep them.
+- Copy-protected disks lose their protection as an `.IMG`, so they may not run. `convert` lists everything it left out, and `add` and `delete` refuse such disks.
+- Disks that mix sector sizes cannot become an `.IMG`, and are refused.
+- `add --to FOLDER` copies into a folder that is already on the disk. It cannot make new folders.
+
 ## Cartridges
 
 ```bash
@@ -196,6 +241,8 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - The `joystick` patch was run on both BIOS versions in Mindset_Rust with its NMI for PC port reads ([why](../docs/bios-reference.md#emulated-ibm-pc-ports)); in versions without it, PC keyboard handlers read 0. Normal startup, typing and a song were also run in an older version. It has **not** been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.
+- `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
+- Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:
