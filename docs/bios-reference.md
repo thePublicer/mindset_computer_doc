@@ -84,7 +84,7 @@ Accesses to ports `0000h–7FFFh` are trapped and the BIOS imitates the PC hardw
 | `3D8h`, `3D9h` | CGA mode, color | — | ✓ |
 | `3DAh` | CGA status | ✓ | — |
 
-Writes are serviced from `INT 0Ch`. **Reads appear to use the NMI (`INT 02h`)**: its BIOS handler clears the trap, imitates the port and returns the value in `AX`, while the `INT 0Ch` handler discards it. An NMI also works with interrupts off, which a read inside an interrupt handler needs. This is worked out from the BIOS code and has not been checked against the schematics or a real machine. Mindset_Rust and Mindset_MiSTer do not have this NMI as of December 2026, so PC port reads return 0 there.
+Writes are serviced from `INT 0Ch`. **Reads appear to use the NMI (`INT 02h`)**: its BIOS handler clears the trap, imitates the port and returns the value in `AX`, while the `INT 0Ch` handler discards it. An NMI also works with interrupts off, which a read inside an interrupt handler needs. This is worked out from the BIOS code and has not been checked against the schematics or a real machine. Mindset_Rust has this NMI since commit `031cf64` (December 2026). Older versions and Mindset_MiSTer do not, so PC port reads return 0 there.
 
 ---
 

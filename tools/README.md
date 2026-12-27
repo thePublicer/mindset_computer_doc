@@ -176,7 +176,7 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - Fonts, fixed and proportional, were compared pixel by pixel with their preview in all seven screen modes, with no differences.
 - Stereo was run with and without the module on the M1001 BIOS, and one song with it on the Mindset II BIOS.
 - `playground.html` has its own copy of the sound code. The unit tests check that it writes the same files as `makesound.py`; that check needs Node.js or a Mac.
-- The `joystick` patch was run on both BIOS versions in a copy of Mindset_Rust changed to raise an NMI for PC port reads ([why](../docs/bios-reference.md#emulated-ibm-pc-ports)); without that, PC keyboard handlers read 0. Normal startup, typing and a song were also run in the regular emulator. It has **not** been run on a real Mindset, so keep your original EPROMs.
+- The `joystick` patch was run on both BIOS versions in Mindset_Rust with its NMI for PC port reads ([why](../docs/bios-reference.md#emulated-ibm-pc-ports)); in versions without it, PC keyboard handlers read 0. Normal startup, typing and a song were also run in an older version. It has **not** been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
