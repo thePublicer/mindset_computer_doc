@@ -134,6 +134,8 @@ So a cartridge with number 3 is never started. The BIOS screen cannot set that, 
 
 If all three rounds find nothing, both versions show the turning MINDSET logo until you press `Alt+Reset` ([`tools/logo.py`](../tools/README.md#the-turning-logo) can extract or replace it). They do not look for a disk again. Version 2.10 adds `Can't boot. Press ALT-RESET to restart.`
 
+To choose what to start from at power-on, add a [boot menu](../tools/README.md#the-boot-menu) to your own ROM.
+
 ## Restarting
 
 `Alt+Reset` and `Ctrl+Alt+Del` store `1234h` at `0040:0072` and jump back to step 1. Unlike on a PC, **every test runs again**. Version 1.07 only uses the value while setting up the display, and 2.10 also waits less for the hard disk.

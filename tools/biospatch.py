@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Fix flaws in the Mindset BIOS, using your own ROM dump.
+"""Fix flaws in the Mindset BIOS or add a boot menu, using your own ROM dump.
 
   biospatch.py list boot.rom                      BIOS version, checksum and patches
-  biospatch.py apply boot.rom joystick -o new.rom
+  biospatch.py apply boot.rom joystick ports bootmenu -o new.rom
   biospatch.py checksum edited.rom -o new.rom     repair the checksum after your own changes
   biospatch.py split new.rom -d eproms            low (even) and high (odd) EPROM files
 
@@ -38,6 +38,7 @@ class Code:
 
     def __init__(self, origin):
         self.origin, self.out, self.labels, self.jumps = origin, bytearray(), {}, []
+        self.nears = []
 
     def b(self, text):
         self.out += bytes.fromhex(text)
@@ -47,9 +48,25 @@ class Code:
         self.out += b"\xE8" + struct.pack("<H", (target - self.origin - len(self.out) - 3) & 0xFFFF)
         return self
 
+    def jump(self, target):
+        self.call(target)
+        self.out[-3] = 0xE9
+        return self
+
     def short(self, opcode, label):
         self.jumps.append((len(self.out) + 1, label))
         return self.b(opcode + "00")
+
+    def near(self, opcode, label):
+        self.nears.append((len(self.out) + 1, label, 0))
+        return self.b(opcode + "0000")
+
+    def addr(self, opcode, label):
+        self.nears.append((len(self.out) + 1, label, 1))
+        return self.b(opcode + "0000")
+
+    def text(self, label):
+        return self.addr("BF", label).near("E8", "print")
 
     def label(self, name):
         self.labels[name] = len(self.out)
@@ -57,7 +74,10 @@ class Code:
 
     def done(self):
         for pos, label in self.jumps:
-            self.out[pos] = self.labels[label] - pos - 1
+            self.out[pos] = (self.labels[label] - pos - 1) & 0xFF
+        for pos, label, absolute in self.nears:
+            to = self.labels[label] + (self.origin if absolute else -pos - 2)
+            struct.pack_into("<H", self.out, pos, to & 0xFFFF)
         return bytes(self.out)
 
 
@@ -85,11 +105,85 @@ def packets(isr, mcu_read, int09, free):
             (free, b"\xFF" * len(code), code)]
 
 
+def ports(int0c, nmi_end, port_trap, free):
+    """Let nothing interrupt the BIOS with another PC port while it imitates one.
+
+    INT 0Ch imitates writes to PC ports, INT 02h reads. Both let other interrupts in meanwhile.
+    If the timer or keyboard handler of a program uses a port just then, the BIOS looks for the
+    request in the wrong place. Then INT 0Ch repeats forever, or PC ports stop working. So this holds back the timer, the
+    keyboard and INT 0Ch itself (mask register FF28h, bits 0, 7 and 4) until the BIOS is done.
+    It also reports INT 0Ch as finished at once (FF22h): BIOS 2.10 waits for a screen interrupt
+    when a program changes the video mode, and that has a lower priority.
+    """
+    c = Code(free)
+    c.b("52 50 BA28FF ED 50 0C91 EF")       # INT 0Ch: save the mask, add ours
+    c.b("BA22FF B80C00 EF 9C 0E E80800")    # finished; pushf / push cs / call "start" below
+    c.b("58 BA28FF EF 58 5A CF")            # the old mask / iret
+    start = "FB 1E 50 52 B84000"            # what the jump to here replaced
+    c.b(start).jump(int0c + 7)
+    read = free + len(c.out)
+    c.b("50 55 8BEC 52 50 BA28FF ED 894602 0C91 EF 58 5A FB")       # INT 02h: the same, but AX
+    c.call(port_trap)                                               # belongs to the program
+    c.b("FA 8BEC 52 50 BA28FF 8B4602 EF 58 5A 5D 83C402 CF")
+    code = c.done()
+    return [(int0c, bytes.fromhex(start), Code(int0c).jump(free).b("90909090").done()),
+            (nmi_end, Code(nmi_end).b("FB").call(port_trap).b("CF").done(),
+             Code(nmi_end).jump(read).b("9090").done()),
+            (free, b"\xFF" * len(code), code)]
+
+
+def boot_menu(config, print_string, free, hard_disk=0):
+    """Press Esc before the system starts to choose what to start it from.
+
+    The bootstrap (INT 19h) reads the order from the settings into BL: the round for cartridge 1
+    in bits 0-1, for cartridge 2 in bits 2-3; the disk gets the third. The menu changes only BL,
+    so the choice comes first, the rest is tried after it, and the settings stay as they are.
+    """
+    c = Code(free)
+    read = "F6C320 7502 B304"               # settings not valid? the usual order. BH = 0
+    c.b(read).b("53").text("prompt").b("33C9")
+    c.label("wait").b("B401 CD16").short("75", "pressed").short("E2", "wait")       # 65536 times
+    c.label("out").b("5B C3")
+    c.label("pressed").b("3C1B").short("75", "out").b("32E4 CD16")  # other keys: do not wait
+    c.text("title")
+    c.b("B000").addr("BF", "cart1").near("E8", "cart")
+    c.b("B001").addr("BF", "cart2").near("E8", "cart").text("disk")
+    if hard_disk:
+        c.b("1E B84000 8ED8 833E7600FF 1F").short("74", "key").text("hard")
+    c.label("key").b("32E4 CD16 3C1B").short("74", "out")
+    c.b("2C31 3C04" if hard_disk else "2C31 3C03").short("73", "key")
+    if hard_disk:
+        c.b("3C03").short("74", "start")
+    c.addr("BB", "orders").b("2ED7 5B 8AD8 C3")
+    if hard_disk:                           # as if the diskette had failed; returns if this does
+        c.label("start").near("E8", "tries").short("EB", "key")
+        c.label("tries").b("50 53 51 52 1E 06 B84000 8ED8 33D2 8EC2 BB007C").jump(hard_disk)
+    # Print a cartridge's line if it is a ROM that starts by itself: what the bootstrap checks.
+    c.label("cart").b("B414 CDEE 0AC0").short("74", "no").b("80E111 80F911").short("75", "no")
+    c.label("print").b("0E 07").jump(print_string)
+    c.label("no").b("C3")
+    c.label("orders").b("04 01 09")
+    for name, text in (("prompt", "\r\nPress Esc for boot menu"), ("title", "\r\nStart from:"),
+                       ("cart1", "\r\n1 Cartridge 1"), ("cart2", "\r\n2 Cartridge 2"),
+                       ("disk", "\r\n3 Floppy disk\r\n"), ("hard", "4 Hard disk\r\n")):
+        if name != "hard" or hard_disk:
+            c.label(name).b(text.encode().hex() + "00")
+    code = c.done()
+    return [(config, bytes.fromhex(read), Code(config).call(free).b("90909090").done()),
+            (free, b"\xFF" * len(code), code)]
+
+
 # name: (description, {size of the BIOS it is for: edits})
 PATCHES = {
     "joystick": ("joystick and mouse movement no longer reaches PC programs as key presses",
                  {0x8000: packets(0x14D0, 0x1450, 0x0645, 0x7E70),
                   0x10000: packets(0x1450, 0x13C9, 0x0610, 0x8780)}),
+    "ports": ("PC programs whose interrupt handlers use PC ports no longer hang the machine",
+              {0x8000: ports(0x0E64, 0x656F, 0x6574, 0x7EB0),
+               0x10000: ports(0x0E76, 0x6CA3, 0x6CA8, 0x87C0)}),
+    "bootmenu": ("press Esc at power-on to choose what to start from",
+                 {0x8000: boot_menu(0x1044, 0x03C3, 0x7F01),
+                  0x10000: boot_menu(0x103A, 0x04CF, 0x8820, hard_disk=0x7F73)}),
 }
 
 

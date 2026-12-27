@@ -23,7 +23,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
 | [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
-| [`biospatch.py`](biospatch.py) | Fix a flaw in the BIOS and repair its checksum |
+| [`biospatch.py`](biospatch.py) | Fix flaws in the BIOS, add a boot menu, and repair the checksum |
 | [`logo.py`](logo.py) | Take the turning MINDSET logo out of your BIOS as a GIF or 3D model, or put in your own |
 
 Run any command-line tool with `--help` for its options.
@@ -304,14 +304,34 @@ It reads `.com` and `.exe` files, both BIOS versions, and raw memory with `--bas
 
 ```bash
 ./biospatch.py list boot.rom
-./biospatch.py apply boot.rom joystick -o fixed.rom
+./biospatch.py apply boot.rom joystick ports bootmenu -o fixed.rom
 ./biospatch.py split fixed.rom -d eproms            # low and high EPROM files
 ./biospatch.py checksum edited.rom -o good.rom      # after your own changes
 ```
 
-You need your own ROM dump, version 1.07 (M1001) or 2.10 (Mindset II). There is one patch so far:
+You need your own ROM dump, version 1.07 (M1001) or 2.10 (Mindset II). Choose any of these patches:
 
 - **`joystick`**: when a PC program takes over the keyboard interrupt, the BIOS passes it joystick and mouse movement as if they were key presses, and misses them itself. The patch sends them to the BIOS and leaves only keys for the program. A program that takes over `INT 09h` on purpose to read those packets would no longer see them.
+- **`ports`**: fixes [two flaws](../docs/bios-reference.md#emulated-ibm-pc-ports) in how the BIOS imitates PC ports. A program whose timer or keyboard handler uses a port can no longer hang the machine or make the ports stop working, and changing the video mode through a port no longer hangs version 2.10. Flight Simulator still needs the [game loader](#pc-game-loader), because it has other problems too.
+- **`bootmenu`**: adds a boot menu, like SeaBIOS has.
+
+### The boot menu
+
+```
+Press Esc for boot menu
+Start from:
+1 Cartridge 1
+2 Cartridge 2
+3 Floppy disk
+4 Hard disk
+```
+
+After the self-test you have three seconds to press `Esc`. Any other key skips the wait. The menu then stays until you press a number, or `Esc` for the usual order.
+
+- A cartridge is only listed if it can start by itself. `4 Hard disk` exists on version 2.10 and only with a drive. On 1.07 a hard disk starts through its own cartridge, so choose that slot.
+- If your choice does not start, the others are tried, cartridges first. Only `3` on version 2.10 goes on to the hard disk before them. After a failed `4` the menu waits for another number.
+- With a hard disk, 2.10 first shows its own `Press any key to continue...` for a few seconds. Wait for the menu's line before you press `Esc`.
+- The choice counts once. [`nvram.py`](#saved-settings) changes the order for good.
 
 ### The turning logo
 
@@ -326,7 +346,7 @@ The logo is not stored as a picture. The BIOS holds a small 3D model of each let
 
 - **Your own text** can have 7 characters: A–Z, 0–9 and `! - . +`. Letters with many edges, such as B, R and S, take more room; if seven of them do not fit, you get a message. `--front`, `--top`, `--sides`, `--bottom` and `--back` set the colors, for example `--front ff8000`.
 - **Your own shapes**: extract to `.json`, change the numbers, and give that file to `make` or `replace`. Each letter has a position and a list of four-cornered faces. Faces are drawn in the order listed, so put the front ones last.
-- The other BIOS functions stay as they are and the checksum is repaired. Apply the `joystick` patch *before* the logo; `biospatch.py` does not recognize a BIOS with another logo.
+- The other BIOS functions stay as they are and the checksum is repaired. Apply the patches *before* the logo; `biospatch.py` does not recognize a BIOS with another logo.
 - To see it, start the new ROM without a disk or cartridge. `biospatch.py split` makes the two EPROM files for a real machine.
 
 The original logo belongs to its owners, like the rest of the ROM. The letters for your own text are drawn by the tool.
@@ -354,6 +374,8 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - Stereo was run with and without the module on the M1001 BIOS, and one song with it on the Mindset II BIOS.
 - `playground.html` has its own copy of the sound code. The unit tests check that it writes the same files as `makesound.py`; that check needs Node.js or a Mac.
 - The `joystick` patch was run on both BIOS versions in Mindset_Rust with its NMI for PC port reads ([why](../docs/bios-reference.md#emulated-ibm-pc-ports)); in versions without it, PC keyboard handlers read 0. Normal startup, typing and a song were also run in an older version. It has **not** been run on a real Mindset, so keep your original EPROMs.
+- The `ports` patch was run on both BIOS versions in Mindset_Rust. A test disk whose timer handler uses ports made them stop working on the original 1.07, and ran to the end on both patched versions, also with a much faster timer. Flight Simulator 2.1, with its keyboard interrupt kept in place, no longer stopped at a black screen on 2.10. The game loader still works, and nine PC programs behaved the same as before on 1.07. It has **not** been run on a real Mindset.
+- The `bootmenu` patch was run on both BIOS versions in Mindset_Rust, together with the other two: each choice, no key, another key, `Esc` twice, nothing to start from, and a hard disk. It has **not** been run on a real Mindset.
 - `logo.py`: all 36 views were compared pixel by pixel with the screen in Mindset_Rust, with no differences: the original logo on BIOS 1.07 and 2.10, and six new ones, one of them on a patched BIOS. Putting the extracted logo back gives the identical ROM. No changed ROM has been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.

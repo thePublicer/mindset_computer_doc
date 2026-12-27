@@ -39,7 +39,7 @@ Period sources put it at about 80% of PC programs of the time ([Mindset II](mind
 4. **Keys go wrong when you touch the mouse or joystick**: unplug them, or use a BIOS with the [`joystick` patch](../tools/README.md#bios).
 5. **It wants a joystick**: use the keyboard. The PC joystick port is not imitated.
 6. **It wants a mouse driver**: `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two turn mouse movement into cursor keys.
-7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/README.md#pc-game-loader).
+7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/README.md#pc-game-loader). The [`ports` patch](../tools/README.md#bios) for the BIOS helps other programs that hang when they use PC ports.
 8. **"Incorrect DOS version", or a DOS command that hangs**: it belongs to another version of DOS. Use the one from your Mindset's DOS disk.
 9. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
 
@@ -224,4 +224,4 @@ From reading the BIOS code or the manual, not tested: the missing CRT controller
 - [ROM BIOS Reference](bios-reference.md): the PC and Mindset calls, and the list of imitated ports
 - [Hardware Architecture](hardware-architecture.md): the I/O trap itself
 - [Programming Guide](programming-guide.md)
-- [Tools](../tools/README.md): `biospatch.py` for the joystick patch, `makedisk.py` to put PC files on a disk image
+- [Tools](../tools/README.md): `biospatch.py` for the `joystick` and `ports` patches, `makedisk.py` to put PC files on a disk image

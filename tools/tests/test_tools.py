@@ -486,16 +486,51 @@ class BiosPatch(unittest.TestCase):
                 biospatch.apply(new, ["joystick"])
             with self.assertRaises(ToolError):
                 biospatch.apply(rom, ["nonsense"])
-            # The patch must be whole instructions whose jumps stay inside it or go to the BIOS.
-            at, _, code = biospatch.PATCHES["joystick"][1][size][-1]
-            starts, targets, pos = set(), set(), 0
-            while pos < len(code):
-                n = disasm.decode(code, pos, at + pos)
-                starts.add(at + pos)
-                if n.name.startswith("j"):
-                    targets.add(n.target)
-                pos += n.size
-            self.assertTrue(targets and targets <= starts)
+
+    def test_all_patches_together(self):
+        for size in (0x8000, 0x10000):
+            rom = self.fake(size)
+            new = biospatch.apply(rom, list(biospatch.PATCHES))
+            self.assertEqual((biospatch.word_sum(new), biospatch.version(new)), (0, "test"))
+            for name in biospatch.PATCHES:
+                self.assertEqual(biospatch.state(new, name), "applied")
+            used = [i for _, versions in biospatch.PATCHES.values()
+                    for at, old, _ in versions[size] for i in range(at, at + len(old))]
+            self.assertEqual(len(used), len(set(used)))         # no two patches share a byte
+
+    def test_code_is_whole_instructions(self):
+        for name, (_, versions) in biospatch.PATCHES.items():
+            for size, edits in versions.items():
+                for at, old, new in edits:
+                    self.assertEqual(len(old), len(new))
+                at, _, code = edits[-1]
+                end = code.find(b"\x04\x01\x09\r\n") if name == "bootmenu" else len(code)
+                starts, targets, pos = set(), set(), 0
+                while pos < end:
+                    n = disasm.decode(code, pos, at + pos)
+                    starts.add(at + pos)
+                    if n.target is not None:
+                        targets.add(n.target)
+                    pos += n.size
+                self.assertEqual(pos, end)
+                # The changed places lead to the start of an instruction too.
+                for place, _, jump in edits[:-1]:
+                    if jump[0] in (0xE8, 0xE9):
+                        targets.add(disasm.decode(jump, 0, place).target)
+                inside = {t for t in targets if at <= t < at + len(code)}
+                self.assertTrue(inside and inside <= starts, (name, hex(size)))
+
+    def test_menu_texts(self):
+        for size, edits in biospatch.PATCHES["bootmenu"][1].items():
+            at, _, code = edits[-1]
+            texts = ["Press Esc for boot menu", "Start from:", "1 Cartridge 1", "2 Cartridge 2",
+                     "3 Floppy disk"] + ["4 Hard disk"] * (size == 0x10000)
+            for text in texts:
+                start = code.rindex(b"\x09" if text[0] == "P" else b"\0", 0,
+                                    code.index(text.encode())) + 1
+                self.assertEqual(code[start:code.index(0, start)].strip().decode(), text)
+                self.assertIn(b"\xBF" + (at + start).to_bytes(2, "little"), code)  # mov di, text
+            self.assertEqual(code.count(0xBF), len(texts))
 
     def test_refuses_other_roms(self):
         rom = bytearray(self.fake(0x8000))

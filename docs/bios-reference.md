@@ -91,10 +91,12 @@ Writes are serviced from `INT 0Ch`. **Reads appear to use the NMI (`INT 02h`)**:
 
 Two flaws, found by reading the code and running [Flight Simulator](pc-compatibility.md#why-flight-simulator-does-not-run) in Mindset_Rust:
 
-- **Port accesses cannot be nested** (1.07 and 2.10). The handler runs with interrupts on. If another interrupt handler uses a PC port meanwhile, the BIOS neither finds nor clears the second request, and `INT 0Ch` repeats forever.
+- **Port accesses cannot be nested** (1.07 and 2.10). The handler runs with interrupts on. If another interrupt handler uses a PC port meanwhile, the BIOS neither finds nor clears the second request. Then `INT 0Ch` repeats forever, or PC ports simply stop working.
 - **Changing the mode through port `3D8h` can hang** (2.10). The BIOS waits for a screen interrupt from inside `INT 0Ch`, which keeps lower-priority interrupts such as the screen's waiting.
 
-A write to port `20h` during a floppy operation is lost, because the drive then uses the DMA channel that catches port writes. [`pcload.asm`](../tools/examples/pcload.asm) shows a way around all three.
+The [`ports` patch](../tools/README.md#bios) for your own ROM fixes both.
+
+A write to port `20h` during a floppy operation is lost, because the drive then uses the DMA channel that catches port writes. [`pcload.asm`](../tools/examples/pcload.asm) shows a way around all three problems.
 
 ---
 
