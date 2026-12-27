@@ -15,6 +15,8 @@ Tools for making sound, pictures, animations and disks for the 1984 Mindset. The
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
+| [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
+| [`biospatch.py`](biospatch.py) | Fix a flaw in the BIOS and repair its checksum |
 
 Run any command-line tool with `--help` for its options.
 
@@ -126,6 +128,32 @@ Draw the characters in a grid of equal cells, reading left to right and then dow
 - The sprite and the background share one palette. With a background picture, the sprite gets up to 7 of the 16 colors.
 - Very large sprites can tear while moving, because copying them takes longer than the screen's blank period.
 
+## Disassembler
+
+```bash
+./disasm.py game.com -o game.lst
+./disasm.py boot.rom --at F800:14D0 --lines 40      # part of the BIOS
+./disasm.py boot.rom --refs F800:1450               # what calls this routine
+./disasm.py cart.bin --base 8000:0 --entry 8000:0010
+```
+
+It reads `.com` and `.exe` files, both BIOS versions, and raw memory with `--base`. It follows the code from its starting point, including most jump tables, and lists the rest as data. Code that is only reached in other ways needs `--entry`.
+
+[`bios_notes/`](bios_notes) holds names and comments for BIOS 1.07 and 2.10, but no ROM contents. Use `--notes` for a file of your own in the same format.
+
+## BIOS
+
+```bash
+./biospatch.py list boot.rom
+./biospatch.py apply boot.rom joystick -o fixed.rom
+./biospatch.py split fixed.rom -d eproms            # low and high EPROM files
+./biospatch.py checksum edited.rom -o good.rom      # after your own changes
+```
+
+You need your own ROM dump, version 1.07 (M1001) or 2.10 (Mindset II). There is one patch so far:
+
+- **`joystick`**: when a PC program takes over the keyboard interrupt, the BIOS passes it joystick and mouse movement as if they were key presses, and misses them itself. The patch sends them to the BIOS and leaves only keys for the program. A program that takes over `INT 09h` on purpose to read those packets would no longer see them.
+
 ## Trying programs in an emulator
 
 [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust) runs these programs on the real BIOS and sound firmware. You need your own ROMs and MS-DOS disk:
@@ -148,6 +176,8 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - Fonts, fixed and proportional, were compared pixel by pixel with their preview in all seven screen modes, with no differences.
 - Stereo was run with and without the module on the M1001 BIOS, and one song with it on the Mindset II BIOS.
 - `playground.html` has its own copy of the sound code. The unit tests check that it writes the same files as `makesound.py`; that check needs Node.js or a Mac.
+- The `joystick` patch was run on both BIOS versions in a copy of Mindset_Rust changed to raise an NMI for PC port reads ([why](../docs/bios-reference.md#emulated-ibm-pc-ports)); without that, PC keyboard handlers read 0. Normal startup, typing and a song were also run in the regular emulator. It has **not** been run on a real Mindset, so keep your original EPROMs.
+- `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

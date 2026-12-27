@@ -1,0 +1,151 @@
+; Names and starting points for Mindset BIOS 1.07 (M1001), read by disasm.py.
+; Our own notes: no ROM contents. The file name is the CRC32 of the BIOS.
+F800:035F code ram_test
+F800:03DE code dummy_iret
+F800:03E0 data vector_table ; copied to 0000:0000 at startup
+F800:0570 code int17_printer
+F800:05F0 code int16_keyboard
+F800:0645 code int09_keyboard ; called from int0f_system_mcu for every byte from the keyboard
+F800:0AF7 table 5 packet_table ; joystick and mouse packets: a 6xh byte, then four more
+F800:0B10 code int13_disk
+F800:0E64 code int0c_module_irq ; floppy, RS-232, modules, and writes to PC ports
+F800:0ECA data disk_parameters
+F800:0EE0 code int0a_refresh
+F800:0F13 code int1a_time
+F800:0F4A code int08_timer
+F800:0F8D code int05_print_screen
+F800:1011 code int12_memory
+F800:101D code int11_equipment
+F800:1030 code int19_bootstrap
+F800:11A0 code int14_serial
+F800:12A0 code ee08_enable_wake_up_alarm
+F800:12AA code ee09_get_wake_up_alarm_status
+F800:12B2 code ee0a_set_clock_status
+F800:12BC code ee0b_get_clock_status
+F800:12C2 code ee0c_read_time
+F800:12CF code ee0d_set_time
+F800:12DC code ee0e_read_date
+F800:12E9 code ee0f_set_date
+F800:12F6 code ee10_read_alarm
+F800:1303 code ee11_set_alarm
+F800:1310 code ee12_set_alarm_int
+F800:13A0 code ee1f_joystick_mouse_i_o
+F800:13E0 code ee20_get_module_id_table
+F800:1400 code ee21_set_power_off
+F800:1420 code ee22_set_leds
+F800:1450 code mcu_read ; command AL to the System MCU, answer in AH
+F800:1491 code mcu_write ; command AL to the System MCU, then AH
+F800:14D0 code int0f_system_mcu ; keyboard, clock alarm and GCP
+F800:1550 code ee1d
+F800:1560 code ee24_set_sound_mode
+F800:15B5 code ee26_sound_data
+F800:15E0 code ee27_stereo_module_check
+F800:1600 code ee25_set_sound_registers
+F800:1803 table 16 sound_register_table
+F800:1830 code ee28_rs_232_send_character
+F800:1842 code ee29_rs_232_get_character
+F800:1884 code ee2a_rs_232_send_string
+F800:18A0 code ee2b_rs_232_get_buffer_status
+F800:18FE code ee2c_rs_232_set_input_buffer
+F800:192D code ee2d_rs_232_set_output_buffer
+F800:195D code ee2e_rs_232_set_comm_control
+F800:1987 code ee2f_rs_232_get_comm_control
+F800:199B code ee30_rs_232_get_modem_status
+F800:19E1 code ee31_rs_232_set_comm_break
+F800:27A0 code ee32_set_auxiliary_output_port
+F800:27C0 code ee33_set_module_int
+F800:2830 code ee23_print_string
+F800:2880 code intee_mindset
+F800:289D code ee_unused
+F800:289E table 57 intee_table
+F800:2910 table 39 intef_table
+F800:295E code intef_graphics
+F800:29C6 code ef00_set_screen_mode
+F800:2BC2 code ef01_get_screen_mode
+F800:2BE0 code ef02_set_transfer_mode
+F800:2C10 code ef03_get_transfer_mode
+F800:2C30 code ef04_set_destination_buffer
+F800:2C65 code ef05_get_destination_buffer
+F800:2C90 code ef06_set_write_mask
+F800:2CA8 code ef07_get_write_mask
+F800:2CCF code ef08_blt_copy
+F800:2EF0 code ef09_blt_copy_word
+F800:3000 code ef0a_set_palette
+F800:303F code ef0b_get_palette
+F800:3070 code ef0c_blt_polypoint
+F800:3160 code ef0d_blt_polyline
+F800:33F0 code ef19_blt_polygon
+F800:3680 code ef_unused
+F800:3C80 code ef1c_save_gcp
+F800:3CA0 code ef1d_restore_gcp
+F800:3CC0 code ef18_gcp_wait
+F800:3CE0 code ef14_set_clip_rectangle
+F800:3D29 code ef15_get_clip_rectangle
+F800:3D50 code ef12_set_collision_pattern
+F800:3D88 code ef13_get_collision_pattern
+F800:3DB0 code ef16_set_collision_clip_done_detect
+F800:3E14 code ef17_get_collision_clip_done_detect
+F800:3E50 code ef0f_set_display_int_address
+F800:3E62 code ef10_get_display_int_address
+F800:3E80 code ef0e_get_buffer_info
+F800:3E8D code ef25_get_char_bitmap_address
+F800:3E99 code ef11_switch_active_buffer
+F800:3EAE code ef24_get_gcp_status
+F800:3EBC code ef26_get_blt_memory_bounds
+F800:3F20 code ef1e_fill_dest_buffer
+F800:3F90 code ef1f_set_font_pointer
+F800:3FA0 code ef20_get_font_pointer
+F800:3FB0 code ef21_blt_string
+F800:4290 code ef22_set_param_block_mode
+F800:42A8 code ef23_get_param_block_mode
+F800:44FA code int10_video
+F800:54D5 code int0e_display
+F800:58A1 code ee03_set_screen_position
+F800:58CD code ee04_get_screen_position
+F800:58DA code ee06_set_display_sync_features
+F800:591A code ee07_set_display_interrupt
+F800:594E code ee02_set_display_device
+F800:5985 code ee05_set_cursor_shape
+F800:5BFF code int0d_late_vblank
+F800:5C33 code ee15_ram_cart_format
+F800:5CDD code ee14_rom_ram_cart_status
+F800:5E5A code ee19_ram_cart_write
+F800:5F4C code ee18_ram_cart_read
+F800:5FD3 code ee1a_ram_cart_delete_block
+F800:6088 code ee17_ram_cart_put_entry
+F800:60AF code ee16_ram_cart_get_entry
+F800:647C data port_read_table ; 24 pairs: PC port, handler
+F800:64DC data port_write_table ; 31 pairs: PC port, handler
+F800:6558 code int02_nmi ; answers reads of PC ports: the value goes back in AX
+F800:6574 code port_trap ; emulates the trapped PC port accesses
+F800:65BE code port_trap_arm
+F800:6609 code port_write
+F800:6636 code port_read
+F800:6652 code in_060h ; PC port 60h
+F800:665E code in_201h ; PC port 201h
+F800:6661 code out_3d4h ; PC port 3D4h
+F800:6670 code out_3d5h ; PC port 3D5h
+F800:66EF code in_3d5h ; PC port 3D5h
+F800:6703 code in_3dah ; PC port 3DAh
+F800:671A code out_3d8h ; PC port 3D8h
+F800:677B code out_3d9h ; PC port 3D9h
+F800:679F code out_043h ; PC port 43h
+F800:67B9 code out_040h ; PC port 40h
+F800:6803 code out_042h ; PC port 42h
+F800:6867 code out_061h ; PC port 61h
+F800:68D2 code in_061h ; PC port 61h
+F800:68D6 code out_278h ; PC ports 278h, 378h, 3BCh, 27Ah, 37Ah, 3BEh
+F800:68FA code in_279h ; PC ports 279h, 379h, 3BDh
+F800:6918 code out_020h ; PC port 20h
+F800:6928 code in_3f8h ; PC ports 3F8h, 3F9h, 3FAh, 3FBh, 3FCh, 3FDh, 3FEh, 3FFh, 2F8h, 2F9h, 2FAh, 2FBh, 2FCh, 2FDh, 2FEh, 2FFh
+F800:6951 code out_3f8h ; PC ports 3F8h, 3F9h, 3FAh, 3FBh, 3FCh, 3FDh, 3FEh, 3FFh, 2F8h, 2F9h, 2FAh, 2FBh, 2FCh, 2FDh, 2FEh, 2FFh
+F800:69F4 code ee00_write_tty_string
+F800:69FA code ee01_write_tty_string_w_attributes
+F800:6A27 code ee1b
+F800:6A4A code ee1c
+F800:6DF5 code system_configuration
+F800:7568 code ee34_set_system_timer_rate
+F800:7585 code ee35_get_system_timer_rate
+F800:7597 code ee36_enable_disable_beeper
+F800:75B0 code ee37_get_beeper_enabled
+F800:75BF code ee38_sound_beeper

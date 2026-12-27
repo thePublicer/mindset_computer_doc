@@ -17,14 +17,14 @@ From *Mindset Software Developers Guide* (Table 2-1 & Table 3-1):
 | :---: | :--- | :--- | :--- | :---: |
 | `00h` | CPU Exception | Divide Error | Dummy `IRET` | — |
 | `01h` | CPU Exception | Single Step | Dummy `IRET` | — |
-| `02h` | CPU Exception | NMI | Reserved | — |
+| `02h` | CPU Exception | NMI | **PC port reads** (I/O trap; see [Emulated IBM PC Ports](#emulated-ibm-pc-ports)) | — |
 | `03h` | CPU Exception | Breakpoint | Dummy `IRET` | — |
 | `04h` | CPU Exception | `INTO` Overflow | Dummy `IRET` | — |
 | `05h` | Exception / BIOS | 80186 `BOUND` Exception | **Print Screen** *(conflict if using `BOUND`!)* | — |
 | `06h` | CPU Exception | Unused Opcode | Dummy `IRET` | — |
 | `07h` | CPU Exception | `ESC` Opcode | Dummy `IRET` | — |
 | `08h` | Hardware IRQ | 80186 Timer 0 | **System Timer Interrupt** (default 2.5 ms ticks) | 4 |
-| `09h` | Reserved | — | Dummy `IRET` *(NOT keyboard IRQ as on IBM PC!)* | — |
+| `09h` | Software | Issued by the `INT 0Fh` handler | **Keyboard byte received** (the guide calls it reserved) | — |
 | `0Ah` | Hardware IRQ | 80186 DMA 0 | **Refresh Interrupt** | 1 |
 | `0Bh` | Hardware IRQ | 80186 DMA 1 | Dummy `IRET` | — |
 | `0Ch` | Hardware IRQ | 80186 `INT0` | **Module IRQ** (FDC, I/O Trap, RS-232, Expansion) | 3 |
@@ -56,11 +56,41 @@ From *Mindset Software Developers Guide* (Table 2-1 & Table 3-1):
 ## Key IBM PC Compatibility Differences
 
 1. **`INT 05h` vs. 80186 `BOUND`**: On the 80186, vector `05h` is triggered by an out-of-range `BOUND` instruction; programs using `BOUND` must replace the Print Screen vector.
-2. **No `INT 09h` Keyboard Hardware IRQ**: Keyboard events arrive through the System `i8042` MCU on **`INT 0Fh`** (`INT3`), not `INT 09h`. IBM PC games that hook `INT 09h` directly (e.g., *Microsoft Flight Simulator*) will not receive keystrokes.
+2. **Keyboard (`INT 09h`)**: The keyboard's hardware interrupt is **`INT 0Fh`** (`INT3`, System `i8042` MCU), but its BIOS handler then issues a software `INT 09h` for every byte received, so PC programs that hook `INT 09h` are called and can read the scan code from port `60h` ([emulated](#emulated-ibm-pc-ports)). Two differences: joystick and mouse movement arrives there too, as a `6xh` byte followed by four more (pass these on to the old handler, or use the [`joystick` patch](../tools/README.md#bios)), and a Mindset program should prefer `INT 16h`.
 3. **Character Modes (`INT 10h`)**: 2 colors only (foreground/background; blink and reverse video work, 16-color/intensity attributes do not); half the CGA page count (**4 pages** in 40-col, **2 pages** in 80-col); `WRITE TELETYPE` (`AH=0Eh`) honors the page in `BH` even if it is not the active page.
 4. **Interlaced Graphics Text**: In 400-line interlaced graphics modes, BIOS characters are **16 scanlines tall** instead of 8.
 5. **Vectors `0Ah–0Dh`**: Dedicated to 80186 DMA0, DMA1, `INT0`, and `INT1`.
 6. **User Callback Calling Convention (`FAR CALL` / `RETF`)**: All user-registered Mindset BIOS callbacks (Display Interrupt `EFh/0Fh`, Collision/Clip/Done `EFh/16h`, RTC Alarm `EEh/12h`, Module Interrupt `EEh/33h`) are invoked by the BIOS using a **`FAR CALL`** — user handlers **MUST terminate with `RETF` (not `IRET`)** and **MUST be cleared to `0000:0000` before program exit**.
+
+---
+
+## Emulated IBM PC Ports
+
+Accesses to ports `0000h–7FFFh` are trapped and the BIOS imitates the PC hardware in software ([I/O trap](hardware-architecture.md)). It handles only these ports:
+
+| Ports | PC device | Read | Write |
+| :--- | :--- | :---: | :---: |
+| `20h` | Interrupt controller | — | ✓ |
+| `40h`, `42h`, `43h` | Timer | — | ✓ |
+| `60h` | Keyboard scan code | ✓ | — |
+| `61h` | Speaker control | ✓ | ✓ |
+| `201h` | Joystick (always reads `F0h`) | ✓ | — |
+| `278h`, `378h`, `3BCh` | Printer data | — | ✓ |
+| `279h`, `379h`, `3BDh` | Printer status | ✓ | — |
+| `27Ah`, `37Ah`, `3BEh` | Printer control | — | ✓ |
+| `2F8h–2FFh`, `3F8h–3FFh` | Serial | ✓ | ✓ |
+| `3D4h` | CGA register select | — | ✓ |
+| `3D5h` | CGA register data | ✓ | ✓ |
+| `3D8h`, `3D9h` | CGA mode, color | — | ✓ |
+| `3DAh` | CGA status | ✓ | — |
+
+Writes are serviced from `INT 0Ch`. **Reads appear to use the NMI (`INT 02h`)**: its BIOS handler clears the trap, imitates the port and returns the value in `AX`, while the `INT 0Ch` handler discards it. An NMI also works with interrupts off, which a read inside an interrupt handler needs. This is worked out from the BIOS code and has not been checked against the schematics or a real machine. Mindset_Rust and Mindset_MiSTer do not have this NMI as of December 2026, so PC port reads return 0 there.
+
+---
+
+## BIOS Checksum
+
+At power-on the BIOS adds up all of its 16-bit words and stops with `System ROM Test Failed` unless the total is `0000h`. The last word of the ROM is unused and can be set to make the total right.
 
 ---
 
@@ -170,6 +200,8 @@ Select function in register `AH`:
 | `36h` | Beeper | **Enable/Disable Beeper** | `AL` = `1` enable, `0` disable |
 | `37h` | Beeper | **Check Beeper Enable** | Out: `AL` = `1` enabled, `0` disabled |
 | `38h` | Beeper | **Set Beeper** | `AL` = `1` on, `0` off (if enabled) |
+
+BIOS v2.10 (Mindset II) accepts functions up to `42h`. Of the new ones, `39h` returns the module interrupt handler in `ES:BX` (the counterpart of `33h`), and `3Ch`/`3Dh` appear to return the RS-232 input and output buffers. These functions were found by disassembly and have not been tried.
 
 ---
 

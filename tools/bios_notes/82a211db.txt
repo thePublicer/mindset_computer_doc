@@ -1,0 +1,157 @@
+; Names and starting points for Mindset BIOS 2.10 (Mindset II), read by disasm.py.
+; Our own notes: no ROM contents. The file name is the CRC32 of the BIOS.
+F000:03CC data vector_table ; copied to 0000:0000 at startup
+F000:04EA code dummy_iret
+F000:053C code int17_printer
+F000:05BB code int16_keyboard
+F000:0610 code int09_keyboard ; called from int0f_system_mcu for every byte from the keyboard
+F000:0ACB table 5 packet_table ; joystick and mouse packets: a 6xh byte, then four more
+F000:0AD5 code ee41
+F000:0B22 code int13_disk
+F000:0E76 code int0c_module_irq ; floppy, RS-232, modules, and writes to PC ports
+F000:0EDC data disk_parameters
+F000:0EE7 code int0a_refresh
+F000:0F1A code int1a_time
+F000:0F51 code int08_timer
+F000:0F94 code int05_print_screen
+F000:1018 code int12_memory
+F000:1024 code int11_equipment
+F000:1030 code int19_bootstrap
+F000:114B code int14_serial
+F000:1245 code ee08_enable_wake_up_alarm
+F000:124F code ee09_get_wake_up_alarm_status
+F000:1257 code ee0a_set_clock_status
+F000:1261 code ee0b_get_clock_status
+F000:1267 code ee0c_read_time
+F000:1274 code ee0d_set_time
+F000:1281 code ee0e_read_date
+F000:128E code ee0f_set_date
+F000:129B code ee10_read_alarm
+F000:12A8 code ee11_set_alarm
+F000:12B5 code ee12_set_alarm_int
+F000:133F code ee1f_joystick_mouse_i_o
+F000:1378 code ee20_get_module_id_table
+F000:1390 code ee21_set_power_off
+F000:13B0 code ee22_set_leds
+F000:13C9 code mcu_read ; command AL to the System MCU, answer in AH
+F000:140A code mcu_write ; command AL to the System MCU, then AH
+F000:1450 code int0f_system_mcu ; keyboard, clock alarm and GCP
+F000:14C3 code ee1d
+F000:14E0 code ee24_set_sound_mode
+F000:1535 code ee26_sound_data
+F000:1560 code ee27_stereo_module_check
+F000:1571 code ee25_set_sound_registers
+F000:1774 table 16 sound_register_table
+F000:1794 code ee28_rs_232_send_character
+F000:17A6 code ee29_rs_232_get_character
+F000:17E8 code ee2a_rs_232_send_string
+F000:1804 code ee2b_rs_232_get_buffer_status
+F000:1862 code ee2c_rs_232_set_input_buffer
+F000:1891 code ee3c
+F000:18B2 code ee2d_rs_232_set_output_buffer
+F000:18E2 code ee3d
+F000:1901 code ee2e_rs_232_set_comm_control
+F000:192B code ee2f_rs_232_get_comm_control
+F000:193F code ee30_rs_232_get_modem_status
+F000:1985 code ee31_rs_232_set_comm_break
+F000:2770 code ee42
+F000:27C1 code ee32_set_auxiliary_output_port
+F000:27DC code ee33_set_module_int
+F000:27EE code ee39
+F000:285D code ee23_print_string
+F000:28B0 code ee_unused
+F000:28B1 table 67 intee_table
+F000:2937 code intee_mindset
+F000:2954 table 41 intef_table
+F000:29A6 code intef_graphics
+F000:2A08 code ef00_set_screen_mode
+F000:2C0B code ef01_get_screen_mode
+F000:2C20 code ef28
+F000:2DD0 code ef02_set_transfer_mode
+F000:2E00 code ef03_get_transfer_mode
+F000:2E1C code ef04_set_destination_buffer
+F000:2E51 code ef05_get_destination_buffer
+F000:2E70 code ef06_set_write_mask
+F000:2E88 code ef07_get_write_mask
+F000:2EAF code ef08_blt_copy
+F000:30CE code ef09_blt_copy_word
+F000:31D8 code ef0a_set_palette
+F000:3217 code ef0b_get_palette
+F000:3246 code ef0c_blt_polypoint
+F000:332A code ef0d_blt_polyline
+F000:35AC code ef19_blt_polygon
+F000:3834 code ef_unused
+F000:3E2A code ef1c_save_gcp
+F000:3E4A code ef1d_restore_gcp
+F000:3E6A code ef18_gcp_wait
+F000:3E7E code ef14_set_clip_rectangle
+F000:3EC7 code ef15_get_clip_rectangle
+F000:3EE0 code ef12_set_collision_pattern
+F000:3F18 code ef13_get_collision_pattern
+F000:3F32 code ef16_set_collision_clip_done_detect
+F000:3F96 code ef17_get_collision_clip_done_detect
+F000:3FC4 code ef0f_set_display_int_address
+F000:3FD6 code ef10_get_display_int_address
+F000:3FE6 code ef0e_get_buffer_info
+F000:4004 code ef25_get_char_bitmap_address
+F000:400F code ef11_switch_active_buffer
+F000:4051 code ef27
+F000:4070 code ef24_get_gcp_status
+F000:407E code ef26_get_blt_memory_bounds
+F000:40CA code ef1e_fill_dest_buffer
+F000:413C code ef1f_set_font_pointer
+F000:414C code ef20_get_font_pointer
+F000:415C code ef21_blt_string
+F000:4432 code ef22_set_param_block_mode
+F000:444A code ef23_get_param_block_mode
+F000:4694 code int10_video
+F000:5B28 code int0e_display
+F000:5F1E code ee03_set_screen_position
+F000:5F4A code ee04_get_screen_position
+F000:5F57 code ee06_set_display_sync_features
+F000:5FA5 code ee07_set_display_interrupt
+F000:5FD9 code ee02_set_display_device
+F000:6010 code ee05_set_cursor_shape
+F000:6334 code int0d_late_vblank
+F000:6368 code ee15_ram_cart_format
+F000:6412 code ee14_rom_ram_cart_status
+F000:658F code ee19_ram_cart_write
+F000:6681 code ee18_ram_cart_read
+F000:6708 code ee1a_ram_cart_delete_block
+F000:67BD code ee17_ram_cart_put_entry
+F000:67E4 code ee16_ram_cart_get_entry
+F000:6BB0 data port_read_table ; 24 pairs: PC port, handler
+F000:6C10 data port_write_table ; 31 pairs: PC port, handler
+F000:6C8C code int02_nmi ; answers reads of PC ports: the value goes back in AX
+F000:6CA8 code port_trap ; emulates the trapped PC port accesses
+F000:6CF2 code port_trap_arm
+F000:6D3D code port_write
+F000:6D6A code port_read
+F000:6D86 code in_060h ; PC port 60h
+F000:6D92 code in_201h ; PC port 201h
+F000:6D95 code out_3d4h ; PC port 3D4h
+F000:6DA4 code out_3d5h ; PC port 3D5h
+F000:6E23 code in_3d5h ; PC port 3D5h
+F000:6E37 code in_3dah ; PC port 3DAh
+F000:6E4E code out_3d8h ; PC port 3D8h
+F000:6EAF code out_3d9h ; PC port 3D9h
+F000:6ED3 code out_043h ; PC port 43h
+F000:6EED code out_040h ; PC port 40h
+F000:6F37 code out_042h ; PC port 42h
+F000:6F9B code out_061h ; PC port 61h
+F000:7004 code in_061h ; PC port 61h
+F000:7008 code out_278h ; PC ports 278h, 378h, 3BCh, 27Ah, 37Ah, 3BEh
+F000:702C code in_279h ; PC ports 279h, 379h, 3BDh
+F000:704A code out_020h ; PC port 20h
+F000:705A code in_3f8h ; PC ports 3F8h, 3F9h, 3FAh, 3FBh, 3FCh, 3FDh, 3FEh, 3FFh, 2F8h, 2F9h, 2FAh, 2FBh, 2FCh, 2FDh, 2FEh, 2FFh
+F000:7083 code out_3f8h ; PC ports 3F8h, 3F9h, 3FAh, 3FBh, 3FCh, 3FDh, 3FEh, 3FFh, 2F8h, 2F9h, 2FAh, 2FBh, 2FCh, 2FDh, 2FEh, 2FFh
+F000:7151 code ee00_write_tty_string
+F000:7157 code ee01_write_tty_string_w_attributes
+F000:7184 code ee1b
+F000:71A5 code ee1c
+F000:7C31 code ee34_set_system_timer_rate
+F000:7C4E code ee35_get_system_timer_rate
+F000:7C60 code ee36_enable_disable_beeper
+F000:7C79 code ee37_get_beeper_enabled
+F000:7C88 code ee38_sound_beeper
+F000:7CC5 code ee40

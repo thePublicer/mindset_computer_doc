@@ -8,10 +8,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, blitinfo, bootrom, gif, makedisk, makefont, makeimage, makesound, midi, palette  # noqa: E401,E402
+import animate, biospatch, blitinfo, bootrom, disasm, gif, makedisk, makefont, makeimage, makesound, midi, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -396,6 +397,123 @@ class Files(unittest.TestCase):
         self.assertIn("XOR, source is bitmap", text)
         self.assertIn("16 x 16 pixels at 4 bpp", text)
         self.assertIn("B8000h bit 4  (video RAM)", text)
+
+
+class Disassembler(unittest.TestCase):
+    def text(self, code, ip=0x100):
+        n = disasm.decode(bytes.fromhex(code), 0, ip)
+        return n and (n.size, n.text)
+
+    def test_instructions(self):
+        for code, want in {
+            "B83412": "mov ax,0x1234", "268B4702": "mov ax,[es:bx+2]", "8B1E3412": "mov bx,[0x1234]",
+            "83C6FE": "add si,-2", "EBFE": "jmp 0x100", "7502": "jnz 0x104", "F3A5": "rep movsw",
+            "F2AE": "repne scasb", "C1E004": "shl ax,4", "EA000000F8": "jmp 0xf800:0x0",
+            "2EFFA7F70A": "jmp word [cs:bx+0xaf7]", "FF1E2400": "call far [0x24]", "CDEF": "int 0xef",
+            "6A10": "push byte 16", "C8040001": "enter 4,1", "F7061E000100": "test word [0x1e],1",
+        }.items():
+            self.assertEqual(self.text(code), (len(code) // 2, want), code)
+        for bad in ("0F", "63C0", "F1", "FFFF", "8EC8", "B8", "26"):
+            self.assertIsNone(self.text(bad), bad)
+
+    def test_listing_follows_code_and_names_calls(self):
+        # mov ax,1F00h / int EEh / mov bx,2 / jmp [cs:bx+table] / table: a, b / a: ret / b: ret
+        prog = disasm.load(bytes.fromhex("B8001FCDEEBB02002EFFA70D01 1101 1201 C3 C3") + b"Hello there",
+                           "x.com")
+        prog.trace()
+        out = "\n".join(prog.listing())
+        self.assertIn("Mindset 1Fh: Joystick/Mouse I/O", out)
+        self.assertIn("sub_0111:", out)
+        self.assertIn("sub_0112:", out)
+        self.assertIn('db "Hello there"', out)
+
+    def test_function_names_match_the_reference(self):
+        path = os.path.join(TOOLS, "..", "docs", "bios-reference.md")
+        with open(path, encoding="utf-8") as f:
+            graphics, general = f.read().split("## `INT EFh`")[1].split("## `INT EEh`")
+        for text, names in ((graphics, disasm.GRAPHICS), (general, disasm.GENERAL)):
+            rows = re.findall(r"^\| `(\w\w)h` \|", text, re.M)
+            self.assertEqual([int(r, 16) for r in rows], [i for i, n in enumerate(names) if n])
+
+    def test_our_com_files_decode_completely(self):
+        code = makesound.sound_com(makesound.SFX["laser"][1](), "laser")
+        prog = disasm.load(code, "laser.com")
+        prog.trace()
+        self.assertIn("Mindset 25h: Set Sound Registers", "\n".join(prog.listing()))
+
+    def test_bios_notes_parse(self):
+        notes = os.listdir(disasm.NOTES)
+        self.assertEqual(sorted(notes), sorted(f"{crc:08x}.txt" for crc in biospatch.VERSIONS))
+        for name in notes:
+            size = 0x8000 if name.startswith("3d84") else 0x10000
+            prog = disasm.Program(bytes(size), 0x100000 - size, (0x100000 - size) >> 4, [])
+            disasm.read_notes(prog, os.path.join(disasm.NOTES, name))
+            self.assertGreater(len(prog.entries), 100)
+            self.assertTrue(all(prog.inside(prog.linear(*e)) for e in prog.entries))
+
+
+class BiosPatch(unittest.TestCase):
+    def fake(self, size):
+        """A made-up BIOS that has the bytes the patches expect."""
+        rom = bytearray(size)
+        rom[-16:] = bytes.fromhex("BAA0FFB83CE0EFEA000000F8FFFFFFFF")
+        for _, versions in biospatch.PATCHES.values():
+            for at, old, _ in versions[size]:
+                rom[at:at + len(old)] = old
+        rom = biospatch.fix_checksum(rom)
+        crc = zlib.crc32(rom)
+        biospatch.VERSIONS[crc] = "test"
+        self.addCleanup(biospatch.VERSIONS.pop, crc)
+        return rom
+
+    def test_apply(self):
+        for size in (0x8000, 0x10000):
+            rom = self.fake(size)
+            new = biospatch.apply(rom, ["joystick"])
+            self.assertEqual((len(new), biospatch.word_sum(new)), (size, 0))
+            self.assertEqual(biospatch.version(new), "test")
+            self.assertEqual(biospatch.state(new, "joystick"), "applied")
+            with self.assertRaises(ToolError):
+                biospatch.apply(new, ["joystick"])
+            with self.assertRaises(ToolError):
+                biospatch.apply(rom, ["nonsense"])
+            # The patch must be whole instructions whose jumps stay inside it or go to the BIOS.
+            at, _, code = biospatch.PATCHES["joystick"][1][size][-1]
+            starts, targets, pos = set(), set(), 0
+            while pos < len(code):
+                n = disasm.decode(code, pos, at + pos)
+                starts.add(at + pos)
+                if n.name.startswith("j"):
+                    targets.add(n.target)
+                pos += n.size
+            self.assertTrue(targets and targets <= starts)
+
+    def test_refuses_other_roms(self):
+        rom = bytearray(self.fake(0x8000))
+        rom[0x100] ^= 1
+        with self.assertRaises(ToolError):
+            biospatch.apply(bytes(rom), ["joystick"])
+        self.assertIsNone(biospatch.bios_of(bytes(0x8000)))
+
+    def test_command_line_keeps_the_rest_of_boot_rom(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, "boot.rom"), os.path.join(d, "new.rom")
+            tail = bytes(range(256)) * 24
+            edited = bytearray(self.fake(0x8000) + tail)
+            edited[0x200] ^= 0x55
+            with open(src, "wb") as f:
+                f.write(edited)
+            tool = [sys.executable, os.path.join(TOOLS, "biospatch.py")]
+            subprocess.run(tool + ["checksum", src, "-o", dst], check=True, capture_output=True)
+            with open(dst, "rb") as f:
+                new = f.read()
+            self.assertEqual(biospatch.word_sum(new[:0x8000]), 0)
+            self.assertEqual((new[0x200], new[0x8000:]), (0x55, tail))
+            self.assertNotEqual(subprocess.run(tool + ["checksum", src, "-o", src],
+                                               capture_output=True).returncode, 0)
+            subprocess.run(tool + ["split", dst, "-d", d], check=True, capture_output=True)
+            with open(os.path.join(d, "bios_hi.bin"), "rb") as f:
+                self.assertEqual(f.read(), new[1:0x8000:2])
 
 
 if __name__ == "__main__":
