@@ -267,7 +267,7 @@ It reads the program without running it and ends up with one of these:
 
 Below that come the reasons, with addresses that [`disasm.py`](#disassembler) understands. The [PC Compatibility Guide](../docs/pc-compatibility.md) explains them.
 
-**Take the answer as a hint.** Packed programs hide most of their code; the checker names five common packers. A program may also contain code for hardware that it never uses on your machine, or work out an address in a way the checker cannot follow. It does not check for copy protection or for how much memory a program needs.
+**Take the answer as a hint.** Packed programs hide most of their code; the checker names five common packers. A program may also contain code for hardware that it never uses on your machine, or work out an address in a way the checker cannot follow. It sees only some of the programs that insist on a newer DOS. It does not check for copy protection or for how much memory a program needs.
 
 ## PC game loader
 
@@ -362,7 +362,7 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.
 - `hwtest.py`: every test was run in Mindset_Rust on both BIOS versions, and the automatic one also from MS-DOS and with 32 to 512 KB of memory. A modified emulator and damaged ROM files supplied faults: wrong BIOS and cartridge checksums, a stuck bit in memory and in display memory, two joined address lines, stopped interrupts and a disk taken out halfway. All were reported. With an address line stuck low, the program hung during the memory test. It has **not** been run on a real Mindset, so treat a failure as a hint, not as proof.
 - `gameloader.py`: Flight Simulator 2.1 and 2.12 (Tandy) reached the runway in Mindset_Rust on both BIOS versions, from a changed disk, the start-up disk and the cartridge. With 2.1 we also took off. No other game was tried.
-- `pccheck.py` went through about 300 programs from Mindset and PC disks without failing. Its answers fit the few programs that were also run: Flight Simulator and GW-BASIC. How often it is wrong about others is not known.
+- `pccheck.py` went through about 300 programs from Mindset and PC disks without failing. Of about 100 that were also run, it warned about 24 of the 30 that failed and about 1 of the 71 that worked ([details](../docs/tested-programs.md#how-well-the-checker-did)). Its rules were improved with those same programs, so expect worse with others.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

@@ -1,0 +1,128 @@
+# Tested PC Programs
+
+[← Back to README](../README.md)
+
+IBM PC programs that were started on an emulated Mindset, and what happened. For the reasons behind the failures, see the [PC Compatibility Guide](pc-compatibility.md).
+
+**Everything here ran in [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust), not on a real Mindset.** "Works" means that the program started and did the first useful thing named in the table. It does not mean that every function was tried.
+
+---
+
+## The Short Version
+
+| | Programs |
+| :--- | ---: |
+| Work | 71 |
+| Work only with the [game loader](../tools/README.md#pc-game-loader) | 2 |
+| Do not work, or only on one BIOS version | 30 |
+
+**Do not read this as a percentage of all PC software.** Most of the programs come from the hard disk and floppies of Mindset owners, who will have kept what worked. Of the 30 failures, 28 are parts of MS-DOS 3 and 4 or IBM's own BASIC. Games that drive the PC's hardware directly are hardly represented.
+
+What the results show:
+
+- Ordinary business programs and utilities run well, even those from 1988 and 1989.
+- The commands of **another DOS version** do not run, just as on a PC. Use the ones that came with your Mindset's DOS.
+- **Set 80 columns first.** The Mindset can start in 40, and programs such as WordStar then draw a jumbled screen. Type `MODE 80` or `IBM80`, then `SETEQUIP`.
+
+## How They Were Run
+
+- **BIOS 1.07**: a Mindset M1001 with 256 KB of memory, MS-DOS 2.11 and a hard disk, in 80 columns with `SETEQUIP`. A few directory and archive tools were run in 40 columns only.
+- **BIOS 2.10**: a Mindset II with 512 KB, from floppy disks. Only a selection was run, marked in the last column.
+
+## Programs That Work
+
+### Office and Editing
+
+| Program | What was tried | 2.10 |
+| :--- | :--- | :---: |
+| Lotus 1-2-3 Release 2.01 | Empty sheet, status screen, menus. It has 49 KB free for sheets with 256 KB of memory | ✓ |
+| Lotus Access menu (`LOTUS`) | Started 1-2-3 from it | |
+| WordStar Professional Release 4 | Opened a new document and typed in it | ✓ |
+| WordStar's `WSCHANGE` | First question only | |
+| Word count `WC` | Counted an 80 KB file | |
+| Editor `VI` (Manx) | Opened a file and typed in it | ✓ |
+| ARC's text viewer `BROWSE` | Showed a file | ✓ |
+
+### BASIC and Programming
+
+| Program | What was tried | 2.10 |
+| :--- | :--- | :---: |
+| GW-BASIC 3.23 | A sum, a circle in `SCREEN 1`, a tune. `STICK(0)` gives 0 | ✓ |
+| GW-BASIC 3.22 (MS-DOS 3.30) | A sum | |
+| GW-BASIC 2.01 (Mindset's own) | A sum | |
+| Microsoft Linker 3.05 | First question only | |
+| `DEBUG` of PC-DOS 1.00 | Showed memory | |
+
+### Games and Pictures
+
+| Program | What was tried | 2.10 |
+| :--- | :--- | :---: |
+| Rogue | Walked and fought | ✓ |
+| Looper (pinball) | The table appears and `Esc` leaves the game. We did not find the key that starts the ball | ✓ |
+| Star3D | The moving stars | ✓ |
+| Children's memory game: `PICTURE`, `SAME`, `WORDS`, `BELONG` | Showed the menu and the first question of each | `PICTURE`, `SAME` |
+| AllMac (MacPaint viewer) | Showed a picture on 1.07 | Main screen only |
+| Flight Simulator 2.1 and 2.12 (Tandy) | **Only with the [game loader](../tools/README.md#pc-game-loader)**: reached the runway. Took off in 2.1 | ✓ |
+
+### Disk and File Utilities
+
+| Program | What was tried | 2.10 |
+| :--- | :--- | :---: |
+| Norton Utilities Advanced Edition 4.50, 16 programs | Information, sorting, finding and listing ran to the end. `NU`, `NDD`, `NI` and `SD` only up to their menus, `DT` through a third of the disk | `NU`, `NDD`, `NI`, `SD`, `SI` |
+| Norton Utilities 3.00: `NORTON`, `DIRSORT` | Main menu, usage text | `NORTON` |
+| XTree 2.00 | Showed the disk | ✓ |
+| Automenu and Automake 4.5 | Showed their menus. Automake stopped with an error in 40 columns | `AUTOMENU` |
+| PKZIP and PKUNZIP 1.02 | Packed files and tested the archive | `PKZIP` |
+| ARC 5.21, PKUNPAK | Usage text | |
+| Ultra-Zap and Ultra-File 4 | Main menus | |
+| CopyWrite, February 1985 | Main menu. **Copying was not tried** | |
+| `VTREE`, `SDIR`, `D`, `LS`, `ZDIR`, `WHERE` | Listed files or folders | |
+| Fastcopy, Dback, Epson's `DU` | Usage text or menu. Copying was not tried | |
+
+### Tests and Information
+
+| Program | What was tried | 2.10 |
+| :--- | :--- | :---: |
+| Chips and Technologies MIPS 1.20 | Ran to the end: 1.26 times an IBM PC on 1.07, 1.29 on 2.10 | ✓ |
+| CORE Disk Performance Test 2.7 | Ran to the end | |
+| Joan Riff's Diagnostics 4.4 (`PDIAGS`, `DIAGS`) | Main menu | `PDIAGS` |
+| `MAP`, `MEM`, `PC-STAT`, `VSI`, `STATUS`, `VIDMODES`, `CPUID` | Showed their report. They see a PC with a CGA card, and no useful BIOS date | |
+| `MEMWALK`, `DRIVTST2`, `SPINTIME` | First screen, or started measuring | |
+
+Norton's `SI` 4.50 calls the machine 2.5 times as fast as an IBM XT. The speeds are the emulator's and only as good as its timing.
+
+## Programs That Do Not Work
+
+| Program | What happens | Why |
+| :--- | :--- | :--- |
+| MS-DOS 3.30: `ATTRIB`, `CHKDSK`, `DEBUG`, `FIND`, `JOIN`, `SORT`, `XCOPY` | "Incorrect DOS version" | They want a newer DOS, most of them exactly their own |
+| MS-DOS 3.20: `ASSIGN`, `CHKDSK`, `FC` | "Incorrect DOS version" | The same |
+| PC-DOS 3.00: `BASICA`, `COMP`, `SHARE` | "Incorrect DOS version" | The same |
+| MS-DOS 4: `FC` | "Incorrect DOS version" | The same |
+| MS-DOS 4: `ATTRIB`, `CHKDSK`, `COMMAND`, `DEBUG`, `EDLIN`, `MEM`, `MODE`, `SORT`, `TREE`, `XCOPY` | **Hang** | Probably `INT 2Fh`: they check the version too, but then call it, and DOS 2.11 has nothing there |
+| `KEYB` of MS-DOS 3.30, `KEYBUK` of 3.20 | **Hang** | Not known for certain, probably `INT 2Fh` as well |
+| `BASIC` and `BASICA` of PC-DOS 1.00 | **Hang** | Most of IBM's BASIC sits in the PC's own ROM. Use GW-BASIC |
+| `LIST` 5 | Garbled text on BIOS 1.07, **fine on 2.10** | Not known. It waits for port `3DAh` before every character |
+| `OPTIMIZE` | Shows nothing for a minute | Not known |
+
+The reasons come from reading parts of the code, not from following each program to the place where it hangs. Of the MS-DOS 4 programs, only `MEM` was tried on 2.10 as well, where it also hung.
+
+## How Well the Checker Did
+
+These programs were also a test for [`pccheck.py`](../tools/README.md#pc-program-checker). At first it was poor: it said "runs with limits" about 13 of the 30 failures and found nothing against the other 17, because it did not look at DOS versions. It now looks for DOS version checks, for `INT 2Fh` and for IBM's ROM BASIC:
+
+| | Before | Now |
+| :--- | ---: | ---: |
+| Failing programs it warns about ("does not run" or "may not run") | 0 of 30 | 24 of 30 |
+| Working programs it wrongly warns about | 1 of 71 | 1 of 71 |
+
+The false alarm is CopyWrite, which drives the floppy controller, so its copying may well fail. The six it still misses are `LIST` and five DOS commands that check the version in a way the checker cannot follow.
+
+The new rules were written with these same programs in view, so expect somewhat worse results with others.
+
+---
+
+## See Also
+
+- [PC Compatibility Guide](pc-compatibility.md)
+- [PC program checker and game loader](../tools/README.md#pc-program-checker)

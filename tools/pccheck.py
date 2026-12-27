@@ -25,6 +25,9 @@ HARDWARE = {0x0A: "the memory refresh", 0x0D: "the screen", 0x0E: "the screen"}
 RULES = {
     "keyboard": (STOP, "takes over interrupt 0Fh, which brings the Mindset's keyboard"),
     "hardware": (STOP, "takes over interrupts that the Mindset's own hardware uses"),
+    "version": (STOP, "asks for one version of DOS, 3 or later; on 2.11 it stops or hangs"),
+    "int2f": (STOP, "calls INT 2Fh, which DOS 2.11 leaves empty; such programs hang"),
+    "rombasic": (STOP, "needs the BASIC in the IBM PC's ROM, which the Mindset does not have"),
     "serial": (LIMIT, "takes over interrupts 0Bh or 0Ch for a serial port; the Mindset needs these itself"),
     "timer": (LIMIT, "ends its own timer interrupt at port 20h; a disk read can then stop the timer"),
     "floppy": (STOP, "drives the PC's floppy or DMA controller directly"),
@@ -33,8 +36,7 @@ RULES = {
     "joystick": (LIMIT, "reads the PC joystick port; use the keyboard instead"),
     "crtc": (LIMIT, "sets up the CGA's screen controller; special modes and scrolling will not work"),
     "mode": (LIMIT, "sets a screen mode that the Mindset does not have"),
-    "int2f": (LIMIT, "calls INT 2Fh, which DOS 2.11 does not have"),
-    "retrace": (NOTE, "watches port 3DAh; it may crawl, or run too fast"),
+    "retrace": (NOTE, "watches port 3DAh; it may crawl, run too fast or, on BIOS 1.07, garble its text"),
     "mask": (NOTE, "uses the PC's interrupt mask, which has no effect"),
     "mono": (NOTE, "knows monochrome cards; choose CGA if it asks"),
     "ega": (NOTE, "knows EGA or VGA cards; choose CGA if it asks"),
@@ -52,6 +54,13 @@ CLOBBER = {"mul": "ax dx", "imul": "ax dx", "div": "ax dx", "idiv": "ax dx", "cb
            "lodsb": "al si", "lodsw": "ax si", "stosb": "di", "stosw": "di", "xlatb": "al",
            "aam": "ax", "aad": "ax", "aaa": "ax", "aas": "ax", "daa": "al", "das": "al", "lahf": "ah",
            "popa": "ax bx cx dx si di bp", "loop": "cx", "movsb": "si di", "movsw": "si di"}
+
+
+def late_dos(ax):
+    """Is this a version 3 to 6 of DOS, as INT 21h gives it or with its bytes swapped?"""
+    minors = (0, 1, 10, 20, 21, 22, 30, 31, 40)
+    low, high = ax & 0xFF, ax >> 8
+    return 3 <= low <= 6 and high in minors or 3 <= high <= 6 and low in minors
 
 
 class State:
@@ -139,6 +148,7 @@ class Scan:
     def __init__(self):
         self.sure, self.maybe = collections.defaultdict(list), collections.defaultdict(list)
         self.vectors, self.eoi, self.latched = {False: {}, True: {}}, {False: [], True: []}, None
+        self.asked, self.empty_2f, self.basic = 0, True, {False: [], True: []}
         self.dma, self.calls, self.packer = {False: {}, True: {}}, {False: 0, True: 0}, None
 
     def add(self, rule, at, sure):
@@ -168,11 +178,15 @@ class Scan:
                 hows = {how for _, how in prog.refs.get(lin, ())}
                 if lin != end or hows & {"call", "table"}:
                     state = State()
-                    self.latched = None
+                    self.latched, self.asked = None, 0
                 self.look(n, state, prog.addr(lin), part or trust, exact=part)
                 state.step(n)
                 end = lin + n.size
+        if not self.empty_2f:
+            self.sure.pop("int2f", None)
         for sure in (True, False):
+            if len(self.basic[sure]) > 2:
+                self.add("rombasic", self.basic[sure][0], sure)
             if 8 in self.vectors[sure] and self.eoi[sure]:
                 self.add("timer", self.eoi[sure][0], sure)
             if len(self.dma[sure]) == 3:            # mask, mode and flip-flop: a real DMA setup
@@ -182,14 +196,25 @@ class Scan:
         """exact: this is certainly code. Elsewhere, believe only what data rarely looks like."""
         name = n.name.split()[-1]
         ah, al = s.get("ah"), s.get("al")
+        if self.asked:
+            self.asked -= 1
+            if name == "cmp" and n.args.startswith("ax,") and n.imm is not None and late_dos(n.imm):
+                self.add("version", at, sure)
+        if 0xF600 in (n.imm, n.far and n.target[0]) and name in ("mov", "jmp", "call"):
+            self.basic[sure].append(at)
         if name == "int":
             if ah is None and not exact:
                 return
             v = n.imm
             if v in (0xEE, 0xEF):
                 self.calls[exact] += exact or ah < 0x40
-            elif v == 0x21 and ah == 0x25 and al is not None:
-                self.vector(al, at, sure)
+            elif v == 0x21 and ah in (0x25, 0x35) and al is not None:
+                if al == 0x2F:
+                    self.empty_2f = False       # it looks first, or answers the calls itself
+                elif ah == 0x25:
+                    self.vector(al, at, sure)
+            elif v == 0x21 and ah == 0x30:
+                self.asked = 12                 # the version is looked at soon after
             elif v == 0x21 and ah is not None and 0x59 <= ah <= 0x6C:
                 self.add("dos3", at, sure)
             elif v == 0x10 and ah == 0 and al is not None and al & 0x7F > 7:
@@ -281,6 +306,8 @@ class Scan:
 
 def check_program(data, name):
     scan = Scan()
+    if data[3:12] == b"Converted" and data[16:18] == b"MZ":
+        data, name = data[16:], "inside " + name    # Microsoft made this .COM out of an .EXE
     prog = disasm.load(data, name)
     scan.packer = next((who for mark, who in PACKERS if mark in data[:0x400] or
                         (who == "EXEPACK" and mark in data)), None)

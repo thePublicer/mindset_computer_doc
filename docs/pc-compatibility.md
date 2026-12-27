@@ -27,7 +27,7 @@ A Mindset runs MS-DOS, has the PC's BIOS calls and even answers many of the PC's
 | Monochrome (MDA, Hercules), EGA, VGA | **No** | Needs the CGA version of a program |
 | Copy protection | It depends | Not tested |
 
-Period sources put it at about 80% of PC programs of the time ([Mindset II](mindset-ii.md)).
+Period sources put it at about 80% of PC programs of the time ([Mindset II](mindset-ii.md)). The [list of tested programs](tested-programs.md) shows what about 100 of them did.
 
 ## If a PC Program Will Not Run
 
@@ -40,7 +40,8 @@ Period sources put it at about 80% of PC programs of the time ([Mindset II](mind
 5. **It wants a joystick**: use the keyboard. The PC joystick port is not imitated.
 6. **It wants a mouse driver**: `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two turn mouse movement into cursor keys.
 7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/README.md#pc-game-loader).
-8. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
+8. **"Incorrect DOS version", or a DOS command that hangs**: it belongs to another version of DOS. Use the one from your Mindset's DOS disk.
+9. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
 
 A Mindset without the Expansion Unit does not imitate PC ports at all: the BIOS turns that on only if it finds a floppy drive.
 
@@ -207,10 +208,9 @@ For the native graphics after that, see [Your First Game](first-game.md) and the
 
 In Mindset_Rust, with both BIOS versions unless noted:
 
-- **PC programs under MS-DOS 2.11**: The Norton Utilities 3.00 (main program menus, and `SI`), the directory tool SDIR 5.1 and the editor `VI` all ran. They are too few to say anything about the 80% figure.
-- **Flight Simulator 2.1 and 2.12**: loaded from their disk images in Mindset_Rust, on both BIOS versions, up to the first question. This needs a Mindset_Rust that supports 1024-byte sectors. What happens with the keyboard vector put back was tried with a small test program around the emulator. These are the only PC games tried, and 2.12 only in its Tandy version.
+- **PC programs under MS-DOS 2.11**: about 100, listed with their results in [Tested PC Programs](tested-programs.md). They were not chosen at random, so they say nothing about the 80% figure.
+- **Flight Simulator 2.1 and 2.12**: loaded from their disk images in Mindset_Rust, on both BIOS versions, up to the first question. This needs a Mindset_Rust that supports 1024-byte sectors. What happens with the keyboard vector put back was tried with a small test program around the emulator. 2.12 was tried only in its Tandy version.
 - **The same two with the game loader**, on both BIOS versions: from a changed copy of the disk, from the start-up disk and from the cartridge. Random keys during loading and flight did not hang them. The take-off was flown with 2.1 only.
-- **GW-BASIC 3.23** started on BIOS 1.07 and did a sum.
 - **Test programs of our own**: the text attributes, CGA pictures written straight to memory, palettes and modes set by port, the ports named above, the timer rates, a keyboard handler that never calls the BIOS, the speaker, the shift by 33, and `is_mindset`.
 - The time for a port read was measured on 1.07; on 2.10 it was about a third longer. It is only as good as the emulator's timing.
 
@@ -220,6 +220,7 @@ From reading the BIOS code or the manual, not tested: the missing CRT controller
 
 ## See Also
 
+- [Tested PC Programs](tested-programs.md)
 - [ROM BIOS Reference](bios-reference.md): the PC and Mindset calls, and the list of imitated ports
 - [Hardware Architecture](hardware-architecture.md): the I/O trap itself
 - [Programming Guide](programming-guide.md)

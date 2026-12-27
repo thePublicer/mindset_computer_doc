@@ -1023,6 +1023,14 @@ class PcChecker(unittest.TestCase):
                 ("BAF203 B01C EE" + end, "probably does not run", {"floppy"}),
                 ("B80825 BA0002 CD21 B020 E620" + end, "runs with limits", {"timer"}),
                 ("B81300 CD10" + end, "runs with limits", {"mode"}),
+                ("B430 CD21 3D031E" + end, "probably does not run", {"version"}),
+                ("B430 CD21 86C4 3D0A03" + end, "probably does not run", {"version"}),
+                ("B430 CD21 3D0400" + end, "probably does not run", {"version"}),
+                ("B430 CD21 86C4 3D0002" + end, "nothing found against it", set()),
+                ("B430 CD21 3C03" + end, "nothing found against it", set()),
+                ("B80012 CD2F" + end, "probably does not run", {"int2f"}),
+                ("B82F35 CD21 B80012 CD2F" + end, "nothing found against it", set()),
+                ("BE00F6 B800F6 EA000000F6", "probably does not run", {"rombasic"}),
                 ("B003 B400 CDEF" + end, "made for the Mindset, or knows it", set())):
             with self.subTest(code=code):
                 self.assertEqual(self.check(code), (verdict, rules))
@@ -1030,6 +1038,13 @@ class PcChecker(unittest.TestCase):
     def test_unknown_registers_are_not_guessed(self):
         self.assertEqual(self.check("B80F25 E80000 CD21 C3")[1], set())
         self.assertEqual(self.check("8B160002 EC C3")[1], set())
+
+    def test_com_made_from_an_exe(self):
+        exe = bytearray(32) + bytes.fromhex("B430 CD21 3D031E B8004C CD21")
+        struct.pack_into("<12H", exe, 2, len(exe), 1, 0, 2, 0, 0xFFFF, 0, 256, 0, 0, 0, 28)
+        exe[:2] = b"MZ"
+        scan = pccheck.check_program(b"\xE9\0\0Converted\0\0\0\0" + bytes(exe), "T.COM")
+        self.assertEqual(set(scan.sure), {"version"})
 
     def test_our_programs_know_the_mindset(self):
         self.assertTrue(pccheck.check_program(hwtest.PROGRAM, "H.COM").mindset)

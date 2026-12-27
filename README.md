@@ -25,6 +25,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | [**ROM BIOS Reference**](docs/bios-reference.md) | Interrupt Vector Table, IBM PC compatibility & incompatibilities, complete `INT EFh` (`0x00–0x26`) Graphics API, complete `INT EEh` (`0x00–0x38`) System/RTC/Cart/Sound/RS-232/Misc API, System Configuration screen, and POST errors |
 | [**BIOS Walkthrough**](docs/bios-walkthrough.md) | What happens from power-on to the DOS prompt, step by step: self-tests, module detection, boot order, and how BIOS 1.07 and 2.10 differ |
 | [**PC Compatibility Guide**](docs/pc-compatibility.md) | Which IBM PC programs run and why others fail, what to try, and how to write a program that works on both |
+| [**Tested PC Programs**](docs/tested-programs.md) | About 100 IBM PC programs started on an emulated Mindset: which work, which do not, and why |
 | [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
 | [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
 | [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
