@@ -10,6 +10,7 @@ Tools for making sound, pictures, animations and disks for the 1984 Mindset. The
 | [`playground.html`](playground.html) | Design sound effects and songs in a web browser, and hear them as you adjust |
 | [`animate.py`](animate.py) | PNG frames, sprite sheets and GIFs to moving sprites drawn by the graphics chip |
 | [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
+| [`makefont.py`](makefont.py) | A picture of letters to a font for `BLT STRING` |
 | [`makedisk.py`](makedisk.py) | Create, list and extract 360 KB MS-DOS floppy images |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
@@ -63,6 +64,18 @@ It saves the same `.COM`, `.WAV` and `.H` files as `makesound.py`, plus `.TXT` s
 
 The Mindset has four sine voices (`--mode 1`) or six harsher ones without individual volume (`--mode 3`). When a song needs more, the highest and lowest notes are kept, and the tool reports how many others were left out or cut short. Picking the important `--channels` often sounds better. Drums (channel 10), instruments and pitch bends are ignored.
 
+### Stereo
+
+The optional Stereo Sound Module is a second sound chip that plays on the right, so stereo songs have eight voices, or twelve in mode 3.
+
+```bash
+./makesound.py song tune.mid --stereo -o tune.com          # follows the MIDI file's panning
+./makesound.py pcm music.wav --stereo --rate 10000 -o music.com
+./makesound.py sfx siren --side both -o siren.com          # left, right or both
+```
+
+In a song file, add a line saying `stereo`; voices 5-8 (7-12 in mode 3) are then on the right. Programs check for the module and play only the left side without it. Stereo digitized sound takes twice the space and reaches 10000 samples per second. The browser playground is mono.
+
 ### Song files
 
 ```
@@ -87,6 +100,16 @@ A note is `NAME/BEATS`; the length defaults to 1 beat and `R` is a rest. Bars (`
 ```
 
 `--mode` is the `INT EFh` screen mode, 0-6. Input must be PNG; on a Mac, `sips -s format png in.jpg --out in.png` converts other formats. Sprites keep color 0 for transparent pixels, as a transparent `BLT COPY` expects.
+
+## Fonts
+
+```bash
+./makefont.py examples/font.png --size 8x8 --proportional --text "Hello, Mindset!" -o hello.png
+./makefont.py examples/font.png --size 8x8 --proportional --text "Hello, Mindset!" -o hello.com
+./makefont.py digits.png --size 16x24 --chars 0123456789 -o digits.h
+```
+
+Draw the characters in a grid of equal cells, reading left to right and then down. They are taken as ASCII starting with the space unless you list them with `--chars`. The most common color is the paper. `--proportional` trims each character to its own width. A font only suits screen modes with the same number of colors as its `--mode`; the default is mode 2.
 
 ## Animations
 
@@ -122,6 +145,8 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - The songs, effects, digitized sound and test cards were run under MS-DOS 2.11 in Mindset_Rust with the M1001 BIOS; one song and one digitized sound were also run with the Mindset II BIOS. None have been run on a **real Mindset**.
 - The `.wav` preview models the firmware's pitch, envelopes and voice levels as measured in that emulator. It leaves out the small clicks the chip makes when registers change, and noise is only similar.
 - Animations were compared pixel by pixel with their preview in the same emulator, in all seven screen modes, and one was run with the Mindset II BIOS. Most screens matched exactly. In the interlaced modes (5 and 6), three of six differed by 78 pixels, probably because the two halves of the picture were caught a moment apart.
+- Fonts, fixed and proportional, were compared pixel by pixel with their preview in all seven screen modes, with no differences.
+- Stereo was run with and without the module on the M1001 BIOS, and one song with it on the Mindset II BIOS.
 - `playground.html` has its own copy of the sound code. The unit tests check that it writes the same files as `makesound.py`; that check needs Node.js or a Mac.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 

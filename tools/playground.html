@@ -202,6 +202,7 @@ var Mindset = (function () {
         else if (key === "mode") mode = num(args[0], true);
         else if (key === "volume") volume = num(args[0], true);
         else if (key === "decay") decay[num(args[0], true)] = num(args[1]);
+        else if (key === "stereo") throw Error(`line ${n}: this page is mono; play stereo songs with makesound.py`);
         else throw Error(`line ${n}: unknown setting "${key}"`);
       } catch (e) { throw e || Error(`line ${n}: cannot read "${line}"`); }
     });

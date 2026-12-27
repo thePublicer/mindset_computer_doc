@@ -101,13 +101,13 @@ Select function in register `AH`:
 | `1Ch` | 28 | **Save GCP** | `AL` = `1` to save state to `ES:BX`, `0` to query required byte size; Out: `CX` = state size in bytes |
 | `1Dh` | 29 | **Restore GCP** | `ES:BX` = saved GCP state buffer |
 | `1Eh` | 30 | **Fill Dest Buffer** | `BX` = 16-bit fill word (fills entire dest buffer fast, ignoring transfer mode & clip rect) |
-| `1Fh` | 31 | **Set Font Pointer** | `ES:BX` → Font descriptor (fixed or proportional, nominal W/H, bitmap width/ptr, first/last ASCII) |
+| `1Fh` | 31 | **Set Font Pointer** | `ES:BX` → [Font descriptor](graphics-vdp-gcp.md#font-descriptor) (fixed or proportional, nominal W/H, bitmap width/ptr, first/last ASCII) |
 | `20h` | 32 | **Get Font Pointer** | Out: `ES:BX` → current font descriptor |
-| `21h` | 33 | **BLT String** | `AL` = BLT ID, `CX` = string count, `DL` = color, `DH` = direction (`0` L→R, `1` R→L, `2` T→B, `3` B→T), `SI`/`DI` = origin, `ES:BX` → 10-byte string descriptor blocks |
+| `21h` | 33 | **BLT String** | `AL` = BLT ID, `CH` = string count, `CL` = characters to skip at the start of each string, `DL` = color (repeated through the byte, e.g. `0xEE`), `DH` = direction (`0` L→R, `1` R→L, `2` T→B, `3` B→T), `SI`/`DI` = origin, `ES:BX` → 10-byte string descriptor blocks |
 | `22h` | 34 | **Set Param Block Mode** | `AL` = `0` contiguous array, `1` linked list (terminated by `0xFFFF` next-offset word) |
 | `23h` | 35 | **Get Param Block Mode** | Out: `AL` = `0` contiguous, `1` linked list |
 | `24h` | 36 | **Get GCP Status** | Out: `AL` = status (bit 0=GCP idle, bit 1=system, bit 2=collision detected) |
-| `25h` | 37 | **Get Char Bitmap Address** | Out: `ES` = segment, `BX` = offset of ASCII `0–127`, `DX` = offset of ASCII `128–255` |
+| `25h` | 37 | **Get Char Bitmap Address** | Out: `ES` = segment, `SI` = offset of ASCII `0–127`, `DI` = offset of ASCII `128–255` |
 | `26h` | 38 | **Get BLT Memory Bounds** | Out: `AL` = all-memory flag, `BX` = first segment, `DX` = last segment available to GCP |
 
 ---

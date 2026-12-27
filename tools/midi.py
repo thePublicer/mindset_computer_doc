@@ -49,9 +49,9 @@ def _track_events(data):
 
 
 def read_notes(data, channels=None):
-    """MIDI file bytes -> ([(start, stop, pitch, loudness)], drum note count).
+    """MIDI file bytes -> ([(start, stop, pitch, loudness, channel, pan)], drum note count).
 
-    Times are in seconds. channels is a set of 1-16, or None for all but drums."""
+    Times are in seconds. Pan runs from 0 (left) to 127 (right). channels is a set of 1-16, or None for all but drums."""
     try:
         if data[:4] != b"MThd":
             raise ToolError("not a MIDI file")
@@ -80,8 +80,8 @@ def read_notes(data, channels=None):
     control = {}                           # (channel, controller) -> value
 
     def release(key, when):
-        for start, loud in held.pop(key, []):
-            notes.append((start, when, key[1], loud))
+        for start, loud, pan in held.pop(key, []):
+            notes.append((start, when, key[1], loud, key[0] + 1, pan))
 
     for tick, _, _, status, args in events:
         now += (tick - last) * per_tick
@@ -100,7 +100,7 @@ def read_notes(data, channels=None):
                     release(key, now)
                     pedal.get(ch, set()).discard(key)
                     loud = args[1] * control.get((ch, 7), 100) * control.get((ch, 11), 127)
-                    held[key] = [(now, loud)]
+                    held[key] = [(now, loud, control.get((ch, 10), 64))]
             elif control.get((ch, 64), 0) >= 64:
                 pedal.setdefault(ch, set()).add(key)   # sounds until the pedal lifts
             else:
@@ -118,21 +118,48 @@ def read_notes(data, channels=None):
     return sorted(notes), drums
 
 
-def fit_voices(notes, order):
+def pick_sides(notes):
+    """Notes from read_notes() -> 0 (left) or 1 (right) for each.
+
+    Panned channels go where they belong, and the others are shared out so that both
+    sides are busy. A channel never wanders, unless it is the only one: then low
+    notes go left and high ones right, as on a piano."""
+    count, pan = {}, {}
+    for _, _, _, _, ch, p in notes:
+        count[ch] = count.get(ch, 0) + 1
+        pan[ch] = pan.get(ch, 0) + p - 64
+    if len(count) == 1:
+        middle = sorted(n[2] for n in notes)[len(notes) // 2]
+        return [int(n[2] >= middle) for n in notes]
+    side, load = {}, [0, 0]
+    for ch in sorted(count, key=lambda c: (abs(pan[c]) <= 8 * count[c], -count[c], c)):
+        lean = pan[ch] / count[ch]
+        side[ch] = int(lean > 0) if abs(lean) > 8 else int(load[1] < load[0])
+        load[side[ch]] += count[ch]
+    return [side[n[4]] for n in notes]
+
+
+def fit_voices(notes, order, sides=None):
     """Share [(start, stop, pitch, loudness)] among voices, listed by preference.
+
+    With sides, order is a pair of lists: each note's own side is tried first.
 
     When there are too many, the highest and lowest notes (usually the melody and
     bass) win, and the oldest note between them gives way.
     Returns ([(voice, start, stop, pitch, loudness)], dropped, shortened)."""
     out, active = [], {}                   # active: voice -> its note, as a list
     dropped = shortened = 0
-    for start, stop, pitch, loud in sorted(notes, key=lambda n: (n[0], -n[2], -n[3])):
+    if sides is None:
+        order, sides = (order,), [0] * len(notes)
+    for (start, stop, pitch, loud), side in sorted(zip(notes, sides),
+                                                   key=lambda n: (n[0][0], -n[0][2], -n[0][3])):
         active = {v: n for v, n in active.items() if n[2] > start}
         same = next((v for v, n in active.items() if n[3] == pitch), None)
         if same is not None and active[same][1] == start:
             active[same][2] = max(active[same][2], stop)   # two parts in unison
             continue
-        voice = same if same is not None else next((v for v in order if v not in active), None)
+        voice = same if same is not None else next(
+            (v for part in (order[side:] + order[:side]) for v in part if v not in active), None)
         if voice is None:
             pitches = sorted(n[3] for n in active.values())
             inner = [v for v, n in active.items() if pitches[0] < n[3] < pitches[-1]]

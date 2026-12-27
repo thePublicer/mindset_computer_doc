@@ -11,7 +11,7 @@ import unittest
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, blitinfo, bootrom, gif, makedisk, makeimage, makesound, midi, palette  # noqa: E401,E402
+import animate, blitinfo, bootrom, gif, makedisk, makefont, makeimage, makesound, midi, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -89,7 +89,7 @@ def smf(*tracks, division=96, fmt=1):
 
 class Midi(unittest.TestCase):
     def notes(self, *tracks, **kw):
-        return [(round(a, 3), round(b, 3), p) for a, b, p, _ in midi.read_notes(smf(*tracks, **kw))[0]]
+        return [(round(a, 3), round(b, 3), p) for a, b, p, *_ in midi.read_notes(smf(*tracks, **kw))[0]]
 
     def test_running_status_and_tempo_from_another_track(self):
         # 60 bpm for one beat, then 120. Second note is ended by velocity 0.
@@ -220,6 +220,97 @@ class Graphics(unittest.TestCase):
         self.assertEqual(index[0][1], 0)
         self.assertTrue(index[0][0] and index[0][2])           # opaque black stays opaque
         self.assertEqual(len(pack_rows(index, 4, even=True)), 2)
+
+
+class Stereo(unittest.TestCase):
+    SONG = "stereo\ntempo 60\n1: A4 R A4\n5: R E5/2"
+
+    def test_sides(self):
+        left, right = makesound.preview(makesound.parse_song(self.SONG))
+        second = makesound.RATE
+        self.assertAlmostEqual(crossings_hz(left[1000:second // 2]), 440, delta=2)
+        self.assertEqual(max(map(abs, right[:second // 2])), 0)
+        self.assertEqual(max(map(abs, left[second * 5 // 4:second * 7 // 4])), 0)
+        self.assertAlmostEqual(crossings_hz(right[second * 5 // 4:second * 7 // 4]), 659.3, delta=3)
+        with self.assertRaises(ToolError):
+            makesound.parse_song("stereo\n9: A4")
+        makesound.parse_song("stereo\nmode 3\n12: A4")
+
+    def test_program_events_rebuild_both_tables(self):
+        sound = makesound.parse_song(self.SONG)
+        table = bytearray(52)
+        for (frame, left, right, want), blob in zip(makesound.merged(sound), makesound.pack_events(sound)):
+            self.assertEqual(struct.unpack_from("<HHHB", blob)[:3], (frame, left, right))
+            self.assertTrue(left | right)                  # two empty masks would end the song
+            for i in range(7, len(blob), 2):
+                table[blob[i]] = blob[i + 1]
+            self.assertEqual(bytes(table), want)
+        self.assertEqual((table[10:14], table[36:40]), (bytes(4), bytes(4)))
+        self.assertIn(b"\xB4\x27\xCD\xEE", makesound.sound_com(sound, "t"))
+
+    def test_midi_panning(self):
+        def note(ch, key, pan):
+            return bytes([0, 0xB0 | ch, 10, pan, 0, 0x90 | ch, key, 64, 0x60, 0x80 | ch, key, 0])
+        data = smf(note(0, 60, 127) + note(1, 62, 0) + note(2, 64, 64) + note(3, 65, 64))
+        sides = midi.pick_sides(midi.read_notes(data)[0])
+        self.assertEqual(sides[:2], [1, 0])
+        self.assertEqual(sorted(sides[2:]), [0, 1])
+        one = [(0, 1, key, 1, 1, 64) for key in (40, 45, 70, 75)]
+        self.assertEqual(midi.pick_sides(one), [0, 0, 1, 1])
+        chord = [(0, 60, key, 1) for key in range(40, 48)]
+        fitted, dropped, _ = midi.fit_voices(chord, [(1, 2, 3, 4), (5, 6, 7, 8)], [0] * 8)
+        self.assertEqual((dropped, {n[0] for n in fitted}), (0, set(range(1, 9))))   # spills over
+
+    def test_sides_of_effects_and_wavs(self):
+        tone = makesound.tone(440, 0.1, 200)
+        self.assertIs(tone.on("left"), tone)
+        self.assertEqual((tone.on("right").events, tone.on("right").right), ([], tone.events))
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a.wav")
+            makesound.write_wav(path, ([1000 * 256 // 10] * 100, [-25600] * 100), 8000)
+            data = makesound.load_wav(path, 8000, True)
+            self.assertEqual((len(data), data[:2]), (200, bytes([228, 28])))
+            makesound.write_wav(path, [0] * 100, 8000)
+            with self.assertRaises(ToolError):
+                makesound.load_wav(path, 8000, True)
+
+
+class Fonts(unittest.TestCase):
+    #        A    B    (blank)
+    PICTURE = ["#.  ##  ....",
+               "#.  .#  ....",
+               "##  ##  ...."]
+
+    def cut(self, **kw):
+        rows = [[(0, 0, 0, 255) if c == "#" else (255, 255, 255, 255) for c in row] for row in self.PICTURE]
+        return makefont.cut(rows, 4, 3, kw.pop("chars", "AC "), **kw)
+
+    def test_fixed(self):
+        head, tail, bits = makefont.descriptor(self.cut(), 4)
+        self.assertEqual(struct.unpack("<BbHHH", head), (0, 0, 4, 3, len(bits) // 3))
+        self.assertEqual(tail, b" C")
+        self.assertEqual(len(bits) // 3, (ord("C") - ord(" ") + 1) * 2)
+
+    def test_proportional_entries_are_four_bytes(self):
+        """The Developers Guide calls the offset a doubleword, but the BIOS reads a word."""
+        head, tail, _ = makefont.descriptor(self.cut(proportional=True), 1)
+        self.assertEqual(head[:2], bytes([1, 1]))
+        self.assertEqual(len(tail), 2 + 4 * (ord("C") - ord(" ") + 1))
+        at = 2 + 4 * (ord("A") - ord(" "))
+        self.assertEqual(struct.unpack_from("<HBB", tail, at), (2, 2, 3))         # after the space
+        self.assertEqual(struct.unpack_from("<HBB", tail, at + 4), (0xFFFF, 4, 3))    # no B
+
+    def test_text(self):
+        font = self.cut(proportional=True)
+        lines = makefont.layout(font, "AC\nA", 320, 200)
+        self.assertEqual([(x, y, bytes(c)) for x, y, c in lines], [(0, 0, b"AC"), (0, 5, b"A")])
+        self.assertEqual(makefont.draw(font, lines, 2, 7)[0][:7], [7, 0, 0, 7, 7, 0, 0])
+        for text in ("AB", "A\n" * 60):
+            with self.assertRaises(ToolError):
+                makefont.layout(font, text, 320, 200)
+        for bad in (dict(chars="AAC"), dict(chars="ABCD"), dict(chars="\u2603")):
+            with self.assertRaises(ToolError):
+                self.cut(**bad)
 
 
 class Animate(unittest.TestCase):

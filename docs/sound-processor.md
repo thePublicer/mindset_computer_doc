@@ -81,7 +81,7 @@ These come from running the real firmware (`253006-001.u16`) in the [Mindset_Rus
 | **3** | 80 | 8 | 14 | 12 | 12 | 12 | 22 |
 
 - **Register writes click**, so update only the registers that change. In mode 3, raise and lower the volume gradually: idle voices rest at one end of the DAC's range.
-- **See-Through playback needs a graphics mode.** In character modes the BIOS redraws the screen every frame, which interrupts the samples. `SOUND DATA` then keeps up to about 11,000 samples per second.
+- **See-Through playback needs a graphics mode.** In character modes the BIOS redraws the screen every frame, which interrupts the samples. `SOUND DATA` then keeps up to about 11,000 samples per second, or 10,000 with separate left and right samples.
 
 ---
 

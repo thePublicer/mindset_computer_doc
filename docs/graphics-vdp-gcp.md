@@ -196,6 +196,26 @@ On top of the raw GCP blitter, the 32 KB BIOS ROM provides hardware-accelerated 
 - **Collision & Clip Detection**: Hardware/BIOS clipping rectangle (`14h`), destination pixel collision pattern + don't-care mask (`12h`), and either polling (`GCP WAIT`, `18h`) or interrupt callback (`16h`).
 - **Reentrant Interrupt Safety**: `SAVE GCP` (`1Ch`) and `RESTORE GCP` (`1Dh`) allow an ISR (like a Display Interrupt handler) to save and restore GCP state on the stack.
 
+### Font Descriptor
+
+`SET FONT POINTER` (`INT EFh / AH=1Fh`) takes `ES:BX` → this block. [`tools/makefont.py`](../tools/makefont.py) builds it from a picture.
+
+| Offset | Size | Field |
+| :---: | :---: | :--- |
+| `0` | byte | Type: `0` fixed, `1` proportional |
+| `1` | signed byte | Extra pixels between characters |
+| `2` | word | Character width in pixels (unused if proportional) |
+| `4` | word | Character height in pixels, which is also the bitmap's height |
+| `6` | word | Bitmap row width in bytes (must be even) |
+| `8` | far pointer | Bitmap address (must be word-aligned) |
+| `12` | byte | First character code |
+| `13` | byte | Last character code |
+| `14` | 4 bytes per character | Proportional only: **word** pixel offset into the bitmap (`0xFFFF` = no picture), then width and height as signed bytes |
+
+All the characters sit side by side in one bitmap, at the screen's bits per pixel, with every bit of an ink pixel set: the color in `DL` is ANDed with it.
+
+> The *Developers Guide* calls the pixel offset a doubleword, but also says each entry is 4 bytes long. On the real BIOS in [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust) it is a word.
+
 ---
 
 ## See Also
