@@ -182,17 +182,20 @@ Some things are left out because the documents do not cover them, for example `A
 | | Passed | Failed |
 | :--- | :--- | :--- |
 | [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust), BIOS 1.07 and 2.10 | 64 | 0 |
-| MiSTer core in its simulator, BIOS 1.07 | 59 | 5 |
+| [MiSTer core](https://github.com/thePublicer/Mindset_MiSTer) in its simulator, BIOS 1.07 and 2.10 | 64 | 0 |
 | Real Mindset | – | – |
 
-Mindset_Rust failed four tests at first. They were repaired in [e8f3303](https://github.com/thePublicer/Mindset_Rust/commit/e8f3303fb29f2363dfd8b1d6d5fbc2fcf14fdcb2). Older versions still give 60 passed and 4 failed. For "Directions" the repair is our own guess at how the chip works.
+Mindset_Rust failed four tests at first. They were repaired in [e8f3303](https://github.com/thePublicer/Mindset_Rust/commit/e8f3303fb29f2363dfd8b1d6d5fbc2fcf14fdcb2). Older versions still give 60 passed and 4 failed.
+The MiSTer core failed five tests at first, in its version `de1e647`. The next version, `fa71fcc`, had already repaired "Collisions" and "Interrupt after drawing". We repaired the other three in [82563c8](https://github.com/thePublicer/Mindset_MiSTer/commit/82563c8401e383228f0d69372d9aa1ba45df3ad9), so expect three failures on `fa71fcc` itself. We ran only pages 1 and 3 on it.
 
-| Failed test | Mindset_Rust before the repair | MiSTer core | What happens |
+For "Directions" both repairs are our own guess at how the chip works.
+
+| Failed test | Mindset_Rust before the repair | MiSTer core `de1e647` | What happened |
 | :--- | :--- | :--- | :--- |
-| Words at the end of a segment | FAIL 1 | pass | The second byte goes to the start of the segment |
-| Coprocessor instructions | FAIL 2 | FAIL 2 | Nothing happens. In Mindset_Rust the reason was that it looked at bit 14 and not at bit 15 |
-| DMA interrupt | FAIL 4 | FAIL 4 | It comes without the "stop at 0" bit |
-| Directions | FAIL 3 | FAIL 3 | A copy to the right onto itself destroys the source. The chip's bit for "from right to left" is ignored |
+| Words at the end of a segment | FAIL 1 | pass | The second byte went to the start of the segment |
+| Coprocessor instructions | FAIL 2 | FAIL 2 | Nothing happened. In Mindset_Rust the reason was that it looked at bit 14 and not at bit 15 |
+| DMA interrupt | FAIL 4 | FAIL 4 | It came without the "stop at 0" bit |
+| Directions | FAIL 3 | FAIL 3 | A copy to the right onto itself destroyed the source. The chip's bit for "from right to left" was ignored |
 | Collisions | pass | FAIL 1 | Never reported |
 | Interrupt after drawing | pass | FAIL 1 | Never called |
 
@@ -206,7 +209,7 @@ Measured values that differ:
 | Clocks for 100 words of DMA | 880–900 | about 110 |
 | Box 160 × 100, µs | 8,900–9,500 | 1,534 |
 | Until the call returns, µs | 273 | 1,495 |
-| Line 199 to flyback, in 2/3 µs | 2,052 | 2,297 |
+| Line 199 to flyback, in 2/3 µs | 2,052 | 2,287–2,297 |
 
 **We do not know which is right.** This is where one evening with a real Mindset would help most.
 
@@ -234,7 +237,7 @@ Run it from a cartridge or from plain MS-DOS, without programs that stay in memo
 | :--- | :--- |
 | **In Mindset_Rust** | All four pages, on BIOS 1.07 and 2.10, from both cartridge slots and from MS-DOS |
 | **Repeated** | 38 single pages, started at different moments, on both BIOS versions in a corrected copy of Mindset_Rust (see below). Every one passed |
-| **In the simulator of the MiSTer core** | All four pages, on BIOS 1.07. Not on a real MiSTer |
+| **In the simulator of the MiSTer core** | All four pages, on BIOS 1.07 and 2.10, with the three repairs. Not on a real MiSTer |
 | **With 32 KB of memory** | All four pages, in the same corrected copy |
 | **After the repair** | We first repaired the four faults in a copy of Mindset_Rust, then in Mindset_Rust itself. All 64 tests passed in both, on BIOS 1.07 and 2.10 |
 | **In emulators broken on purpose** | 51 faults, one at a time, in all four areas. 46 gave a `FAIL`, nearly always in the test meant for it. Two stopped the machine during that test: interrupts that leave the single-step flag on, and an unknown opcode that is ignored. Three went unnoticed: `AAM` with a number other than 10, the order of two timer interrupts at once, and the "all but this color" mode of collisions |
