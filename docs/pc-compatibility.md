@@ -21,6 +21,7 @@ A Mindset runs MS-DOS, has the PC's BIOS calls and even answers many of the PC's
 | The timer interrupt at a faster rate | Mostly | The first tick can be up to a second late |
 | The speaker | Yes | About 1.5% flat |
 | Waiting for the screen's retrace on port `3DAh` | **Misleading** | Returns at once, so games may run too fast |
+| Its own handlers on interrupts `0Ah`–`0Fh` | **No** | The Mindset needs these itself, `0Fh` for the keyboard ([example](#why-flight-simulator-does-not-run)) |
 | The PC joystick port `201h` | **No** | Always reads the same |
 | Reading the timer (`40h`), interrupt mask (`21h`) | **No** | Reads 0; the mask does nothing |
 | Monochrome (MDA, Hercules), EGA, VGA | **No** | Needs the CGA version of a program |
@@ -107,10 +108,36 @@ The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. N
 
 - `shl ax,cl` uses only the lowest 5 bits of `CL`: a shift by 33 is a shift by 1. The 8088 does all 33.
 - `INT 05h` is Print Screen, but a failing `BOUND` instruction calls it as well.
-- `INT 0Ah` to `0Dh` belong to the 80186's own DMA and interrupts. A PC program that takes over `0Bh` or `0Ch` for a serial port disturbs the machine: `0Ch` is what answers PC ports.
+- `INT 0Ah` to `0Fh` belong to the Mindset's own hardware: `0Ah` refreshes the memory, `0Ch` answers PC ports, `0Dh` and `0Eh` come from the screen, and `0Fh` brings the keyboard. A PC program that takes over one of them, for a serial port or just to be tidy, disturbs the machine.
 - The PC's DMA controller, interrupt controller mask and real timer chip do not exist.
 - The byte at `FFFF:000E` that tells PC models apart is `FFh`, "original PC", in BIOS 1.07. In 2.10 it is `08h`, which no PC used.
 - The 8×8 font is at `F000:FA6E`, as on a PC.
+
+## Why Flight Simulator Does Not Run
+
+*Microsoft Flight Simulator* was a well-known test for PC clones in the 1980s, and the Mindset failed it: [Wikipedia](https://en.wikipedia.org/wiki/Mindset_(computer)) names it among the roughly 20% of PC software that was shut out. We looked at version 2.1 (1984) to see why.
+
+**It takes the keyboard away from the Mindset.** The game starts from its own disk, without MS-DOS, and sets up the machine for itself. Among other things it puts an empty handler on interrupt `0Fh`:
+
+| Interrupt `0Fh` | IBM PC | Mindset |
+| :--- | :--- | :--- |
+| What it is for | The printer line, almost never used | The System MCU, which delivers every key |
+| After the game replaces it | Nothing changes | No key arrives any more |
+
+On a PC this is harmless tidying up. On a Mindset the title screen appears, with the cockpit below it, and asks `WHAT DISPLAY ARE YOU USING?` Then it waits forever for an answer. The first key press even stops the clock, because the empty handler never tells the interrupt controller that it is finished.
+
+To make sure, we ran the game again and put back only that one vector. Now the keys worked, the menus went by, and on BIOS 1.07 the game drew the runway and Chicago's skyline.
+
+**It then hung anyway.** After about a second on the runway (on 2.10, before it got that far) the machine did nothing but serve interrupt `0Ch`, the one that imitates PC ports. The game uses those ports heavily: its timer handler alone reads and writes the speaker port and finishes with port `20h`, on every tick. We do not know if a real Mindset would hang in the same place, since how it signals port reads is [partly a guess](bios-reference.md#emulated-ibm-pc-ports).
+
+What was *not* the problem:
+
+- **Graphics.** It writes CGA pictures straight to memory, and they came out right.
+- **The unusual disk.** After the first track it uses 1024-byte sectors numbered from 101, which MS-DOS cannot read. But it loads them through `INT 13h` with its own disk table, and the Mindset's BIOS uses that table as a PC does.
+
+Other games fail for the same kind of reason. Those that start from their own disk are the most likely to, because they treat the whole machine as theirs. A program that leaves interrupts `0Ah` to `0Fh` alone and goes easy on the ports has a much better chance.
+
+Making it work would take a changed copy of the game, or a small program that loads it and protects the vectors, and a cure for the second problem. Neither exists yet.
 
 ## Writing for Both
 
@@ -119,6 +146,7 @@ The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. N
 - Keep time with `INT 1Ch` or the count at `0040:006C`. Do not use `3DAh` or a counted loop.
 - Offer the keyboard as an alternative to the joystick.
 - Set a mode with `INT 10h` rather than by port.
+- Leave interrupts `0Ah` to `0Fh` alone.
 
 To use the Mindset's own graphics when they are there, look for its BIOS first. `INT EFh` and `INT EEh` point into the ROM on a Mindset, at `F800h` or `F000h`, and nowhere useful on a PC:
 
@@ -154,7 +182,8 @@ For the native graphics after that, see [Your First Game](first-game.md) and the
 
 In Mindset_Rust, with both BIOS versions unless noted:
 
-- **PC programs under MS-DOS 2.11**: The Norton Utilities 3.00 (main program menus, and `SI`), the directory tool SDIR 5.1 and the editor `VI` all ran. They are too few to say anything about the 80% figure, and there was no PC game among them.
+- **PC programs under MS-DOS 2.11**: The Norton Utilities 3.00 (main program menus, and `SI`), the directory tool SDIR 5.1 and the editor `VI` all ran. They are too few to say anything about the 80% figure.
+- **Flight Simulator 2.1**: run from a disk image in a modified copy of the emulator, on both BIOS versions. The emulator cannot hold 1024-byte sectors, so the modified copy handed them to the game when it called `INT 13h`; that a Mindset can read them comes from reading the BIOS. Other versions of the game were not run. It is the only PC game tried.
 - **Test programs of our own**: the text attributes, CGA pictures written straight to memory, palettes and modes set by port, the ports named above, the timer rates, a keyboard handler that never calls the BIOS, the speaker, the shift by 33, and `is_mindset`.
 - The time for a port read was measured on 1.07; on 2.10 it was about a third longer. It is only as good as the emulator's timing.
 
