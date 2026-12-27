@@ -16,7 +16,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, biospatch, blitinfo, bootrom, cartspeed, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, transfer  # noqa: E401,E402
+import animate, basic, biospatch, blitinfo, bootrom, cartspeed, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, transfer  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -1253,6 +1253,86 @@ class CStarterKit(unittest.TestCase):
             with open(os.path.join(kit, "bricks.com"), "rb") as f:
                 program = f.read()
             self.assertEqual(makecart.missing_calls(program), [])
+
+
+class Basic(unittest.TestCase):
+    # typed text and the bytes that Mindset GW-BASIC 2.01 itself saved for it
+    REAL = {
+        "IF A=5 THEN 100 ELSE PRINT 10": "8b2041e71620cd200e6400203aa12091200f0a",
+        "OPTION BASE 1:WAIT 5,5": "b820424153452031 3a9620162c16",
+        "A=+5:B=- 5:C=5-3:D=5 5:E=1 000": "41e7e9163a42e7ea20163a43e716ea143a44e70f373a45e71ce803",
+        "AUTO 10,20:AUTO .,5:DELETE .-5": "aa200e0a002c0e14003aaa202e2c0e05003aa9202eea0e0500",
+        "IF ERL=100 THEN PRINT ERL": "8b20d4e70e640020cd209120d4",
+        "A=.:C=1.5.5:G=1E 5": "41e71d000000003a43e71d000040811d000000803a47e71d00504391",
+        "E=1E5#": "45e71d0050439123",
+        'PRINT A$ B$ 5 "X" 6': "9120412420422420162022582220 17",
+        "A=7098.4228730811E11": "41e71f80536b58426621b2",
+        "OBJECT 1,3=300": "fa8120122c14e71c2c01",
+    }
+
+    def test_same_bytes_as_basic(self):
+        for text, data in self.REAL.items():
+            self.assertEqual(basic.pack_line(text.encode()), bytes.fromhex(data), text)
+            self.assertEqual(basic.pack_line(basic.list_line(bytes.fromhex(data))),
+                             bytes.fromhex(data), text)
+
+    def test_listing(self):
+        for typed, shown in {"?a;1.50": "PRINT A;1.5", "x=1'Hi": "X=1'Hi", "while a:wend": "WHILE A:WEND",
+                             "a=&hff:b=&17": "A=&HFF:B=&O17", "a=1e-5:b=1d5:c=5!": "A=.00001:B=100000#:C=5!",
+                             "go to 10": "GOTO 10", 'print "aB":rem cD': 'PRINT "aB":REM cD',
+                             "data x, y:score=1": "DATA x, y:SCORE=1", "a=1e10:b=0!": "A=1E+10:B=0!",
+                             "on collision(1) gosub 5": "ON COLLISION(1) GOSUB 5"}.items():
+            self.assertEqual(basic.list_line(basic.pack_line(typed.encode())).decode(), shown)
+
+    def test_numbers(self):
+        values = random.Random(3)
+        for _ in range(500):
+            text = f"{values.randrange(1, 10 ** 6)}E{values.randrange(-30, 30)}".encode()
+            data = basic.pack_line(text)
+            self.assertEqual(basic.pack_line(basic.list_line(data)), data, text)
+
+    def test_programs(self):
+        data, warnings = basic.to_program(b"20 GOTO 30\r\n10 CLS\n")
+        self.assertEqual(basic.to_text(data), [b"10 CLS", b"20 GOTO 30"])
+        self.assertEqual(warnings, ["line 20 uses line 30, which does not exist"])
+        self.assertEqual((data[:1], data[-4:]), (b"\xFF", b"\0\0\0\x1A"))
+        self.assertEqual(basic.to_program(b"10 ON ERROR GOTO 0:REM GOTO 5")[1], [])
+
+    def test_mistakes(self):
+        for text in (b"PRINT", b"10 CLS\n10 CLS", b"65530 CLS", b"10 GOTO 70000", b"10 A=&8",
+                     b"10 A=&H12345", b"10 A=1E99", b"", b"10 " + b"A" * 300):
+            with self.assertRaises(ToolError, msg=text):
+                basic.to_program(text)
+        whole = basic.to_program(b"10 A=1.5")[0]
+        for data in (b"\xFE12", b"MZ", whole[:-5], whole[:8], whole.replace(b"A", b"\x80")):
+            with self.assertRaises(ToolError, msg=data):
+                basic.to_text(data)
+
+    def test_examples_and_guide(self):
+        with open(os.path.join(TOOLS, "examples", "catch.txt"), "rb") as f:
+            programs = [f.read()]
+        with open(os.path.join(TOOLS, "..", "docs", "basic-guide.md"), "rb") as f:
+            programs += re.findall(rb"```basic\n(.*?)```", f.read(), re.S)
+        self.assertGreater(len(programs), 6)
+        for text in programs:
+            data, warnings = basic.to_program(text)
+            self.assertEqual(warnings, [])
+            self.assertEqual(basic.to_text(data), text.strip().splitlines())
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
+            a, b, c = (os.path.join(d, n) for n in ("a.txt", "b.bas", "c.txt"))
+            with open(a, "w", encoding="utf-8", newline="") as f:
+                f.write('10 PRINT "\u00e9\u2591"\r\n')
+            for args in ([a, "-o", b], [b, "-o", c], [b], [a]):
+                with mock.patch("sys.argv", ["basic.py", *args]):
+                    basic.main()
+            with open(b, "rb") as f:
+                self.assertIn(b'"\x82\xB0"', f.read())
+            with open(c, encoding="utf-8") as f:
+                self.assertEqual(f.read(), '10 PRINT "\u00e9\u2591"\n')
+            with mock.patch("sys.argv", ["basic.py", a, "-o", b]), self.assertRaises(ToolError):
+                basic.main()
 
 
 class GameLoader(unittest.TestCase):

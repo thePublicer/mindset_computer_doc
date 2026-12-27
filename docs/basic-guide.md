@@ -1,0 +1,273 @@
+# Mindset BASIC Guide
+
+[← Back to README](../README.md)
+
+The Mindset had its own GW-BASIC, with commands that no other GW-BASIC has: it moves sprites by itself, notices when they touch, and plays four voices. This guide shows those parts with short programs to type in. You do not need C or assembly.
+
+It covers what is special about the Mindset. For the rest of the language, see the [manual](#see-also) or any GW-BASIC book.
+
+---
+
+## Starting
+
+BASIC came on its own disk, "GW-BASIC 2.01, Version V1.01". Start MS-DOS, put the BASIC disk in a drive and type `BASIC`. It answers `Ok`.
+
+- **"Please insert GW BASIC master diskette"**: BASIC looks for a special sector on track 40 of its original disk. Copies and disk images without that track do not start. An `.IMD` image that was made with all 41 tracks does.
+- **Another GW-BASIC**, such as 3.23, also runs on a Mindset, but it is made for the IBM PC: no `OBJECT` commands, no 16-color mode, and `STICK` always gives 0.
+
+| Type | To |
+| :--- | :--- |
+| `RUN` | Start the program in memory |
+| `LIST` | Show it |
+| `SAVE "BALL"`, `LOAD "BALL"` | Save and load it as `BALL.BAS` |
+| `NEW` | Clear the memory for the next program |
+| `FILES` | List the files on the disk |
+| `SYSTEM` | Go back to MS-DOS |
+
+`Ctrl`+`Break` stops a running program. If the screen is left in a strange mode, type `SCREEN 0`.
+
+You can also write programs [on a modern computer](#writing-on-a-modern-computer).
+
+---
+
+## Screens and Colors
+
+```basic
+10 KEY OFF:SCREEN 4:CLS
+20 FOR C=0 TO 15
+30 LINE (C*20,20)-(C*20+15,120),C,BF
+40 NEXT
+50 CIRCLE (160,160),30,14:PAINT (160,160),12,14
+60 LOCATE 1,1:PRINT "PRESS A KEY"
+70 A$=INPUT$(1):SCREEN 0
+```
+
+The numbers are **not** those of the BIOS, and modes 3 to 6 differ from other GW-BASICs:
+
+| `SCREEN` | Size | Colors | BIOS mode | |
+| :---: | :---: | :---: | :---: | :--- |
+| 0 | Text | | | |
+| 1 | 320×200 | 4 | 1 | |
+| 2 | 640×200 | 2 | 3 | |
+| 3 | 320×200 | 2 | 0 | |
+| **4** | **320×200** | **16** | **2** | Best for games on the first Mindset |
+| 5 | 640×200 | 4 | 4 | |
+| 6 | 320×400 | 4 | 5 | Interlaced, flickers |
+| 7 | 640×400 | 2 | 6 | Interlaced, flickers |
+
+A color number that is too high for the mode gives `Illegal function call`.
+
+`PALETTE 1,14` shows everything drawn in color 1 as color 14. `PALETTE` alone puts all colors back.
+
+---
+
+## Objects: Sprites That Move by Themselves
+
+You draw a picture, keep it in an array, and tell BASIC where it should go. It then moves while your program does something else, and the background stays intact.
+
+```basic
+10 KEY OFF:SCREEN 4:CLS
+20 CIRCLE (10,10),9,13:PAINT (10,10),13
+30 DIM OBJECT BALL%(21,21)
+40 GET (0,0)-(20,20),BALL%:CLS
+50 LINE (140,40)-(180,160),1,BF
+60 DEF OBJECT 1 AS BALL%
+70 OBJECT 1,1=20,2=100,3=300,4=100,10=100
+80 ON ARRIVAL(1) GOSUB 200:ARRIVAL ON
+90 ACTIVATE 1
+100 IF INKEY$="" THEN 100
+110 ARRIVAL OFF:DEACTIVATE:SCREEN 0:END
+200 OBJECT 1,3=320-OBJECT(1,3)
+210 RETURN
+```
+
+| Line | What it does |
+| :--- | :--- |
+| 20–40 | Draws a ball and keeps it in `BALL%`. `DIM OBJECT` takes the size in pixels. Set the `SCREEN` first: the array depends on it |
+| 60 | Object 1 will look like `BALL%`. There are objects 1 to 16; higher ones are drawn on top |
+| 70 | Starts at 20,100, goes to 300,100, at 100 pixels per second |
+| 80, 200 | When it arrives, line 200 sends it to the other side |
+| 90 | Shows it and lets it go |
+
+### The ten numbers of an object
+
+`OBJECT 1,3=300` sets number 3 of object 1, and `OBJECT(1,3)` reads it.
+
+| Number | Meaning | At the start |
+| :---: | :--- | :---: |
+| 1, 2 | Where it is now: X and Y of its center | 0, 0 |
+| 3, 4 | Where it is going | 0, 0 |
+| 5 | Seconds between two pictures, for [animation](#more-than-one-picture). 0 = never change | 0 |
+| 6, 7 | Moves the point that counts as its center | 0, 0 |
+| 8 | Which picture is shown, from 1 | 1 |
+| 9 | 0 = color 0 is see-through, 1 = it is not | 0 |
+| 10 | Speed, in pixels per second. 0 = stand still | 0 |
+
+### Commands
+
+| Command | What it does |
+| :--- | :--- |
+| `ACTIVATE 1,2` | Show objects and let them move. Without numbers: all |
+| `DEACTIVATE 1` | Take them off the screen |
+| `STOP OBJECT 1`, `START OBJECT 1` | Freeze them where they are, and go on |
+| `DEF OBJECT 1` | Forget the object. You must do this before defining it again |
+| `ON ARRIVAL(1) GOSUB 200` | Go to line 200 when object 1 gets there |
+| `ON CLIP(1) GOSUB 200` | The same when it touches the edge of the screen |
+| `ON COLLISION(1,2) GOSUB 200` | The same when objects 1 and 2 touch |
+
+The last three also need `ARRIVAL ON`, `CLIP ON` or `COLLISION ON`. Without the numbers in brackets they react to every object.
+
+`RUN`, `NEW` and `CLEAR` forget all objects.
+
+### More than one picture
+
+Give an object up to eight pictures, and set number 5:
+
+```basic
+10 KEY OFF:SCREEN 4:CLS
+20 DIM OBJECT A%(21,21),B%(21,21)
+30 CIRCLE (10,10),9,14:PAINT (10,10),14
+40 GET (0,0)-(20,20),A%
+50 LINE (10,10)-(20,4),0:LINE -(20,16),0:LINE -(10,10),0:PAINT (17,10),0,0
+60 GET (0,0)-(20,20),B%:CLS
+70 DEF OBJECT 1 AS A%,B%
+80 OBJECT 1,1=20,2=100,3=300,4=100,5=.15,10=60
+90 ACTIVATE 1
+100 IF INKEY$="" THEN 100
+110 DEACTIVATE:SCREEN 0
+```
+
+### Collisions
+
+```basic
+10 KEY OFF:SCREEN 4:CLS
+20 DIM OBJECT A%(21,21)
+30 LINE (0,0)-(20,20),9,BF
+40 GET (0,0)-(20,20),A%:CLS
+50 DEF OBJECT 1 AS A%:DEF OBJECT 2 AS A%
+60 OBJECT 1,1=50,2=100,3=270,4=100,10=60
+70 OBJECT 2,1=160,2=105
+80 ON COLLISION(1,2) GOSUB 200:COLLISION ON
+90 ACTIVATE
+100 IF INKEY$="" THEN 100
+110 COLLISION OFF:DEACTIVATE:SCREEN 0:END
+200 SOUND 880,2:LOCATE 20,1:PRINT "HIT AT";OBJECT(1,1)
+210 RETURN
+```
+
+> **Use odd colors.** BASIC only notices a collision where the object with the **lower number** has an odd color: 1, 3, 5, 7, 9, 11, 13 or 15. Two green (2) or red (12) objects pass through each other. We found no word about this in the parts of the manual we read. BASIC asks the graphics chip to look for pixels whose lowest bit is 1.
+
+### Things to know
+
+- **Handle one event at a time.** An object that has arrived keeps reporting it until it gets a new place to go, and one more report can come in just after that. In the handler, check first: `IF OBJECT(2,2)<150 THEN RETURN`.
+- **Turn the events off** (`ARRIVAL OFF`) before you end the game, or they still go to your handler.
+- **Do not draw or print where an object is.** BASIC keeps what is behind an object and puts it back, over your drawing.
+- **To steer an object, change where it is going** (3 and 4), not where it is. To stop it, send it to where it is now.
+- **Moving objects take time from your program.** Loops per second, with `STICK(0)` read in each:
+
+| Moving objects | `SCREEN 4`, BIOS 1.07 | `SCREEN 4`, BIOS 2.10 (Mindset II) | `SCREEN 1`, both |
+| :---: | :---: | :---: | :---: |
+| 0 | 162 | 161 | 162 |
+| 1 | 150 | **44** | 81 |
+| 2 | 139 | **6.5** | 49 |
+| 4 | 127 | **6.5** | 39 |
+
+On a Mindset II, use `SCREEN 1` for games with objects. We measured this in the emulator; a real Mindset II may differ.
+
+---
+
+## Sound
+
+```basic
+10 PLAY "T140 O3 L4 CEG>C","O2 L2 CG","O1 L1 C"
+20 SOUND 440,18,255,0:SOUND 660,18,128,1
+30 PLAY "MB O3 L8 CDEFGAB>C"
+40 PRINT "BASIC goes on while the music plays"
+```
+
+- **`PLAY`** takes up to **four** texts, one for each voice, which play together. Notes, `O`, `L`, `T`, `P`, `<`, `>`, `MF`, `MB` work as in other GW-BASICs. New are `V0` to `V255` for the volume and `QS0` to `QS7` for the kind of sound.
+- **`SOUND` hz, length, volume, voice.** 18.2 is one second. The volume goes from 0 to 255 and the voice from 0 to 3. The last two can be left out.
+
+---
+
+## Joystick and Mouse
+
+```basic
+10 KEY OFF:SCREEN 4:CLS
+20 LOCATE 1,1:PRINT "X";STICK(0);" Y";STICK(1);" BUTTONS";STRIG(1);STRIG(3);" "
+30 IF INKEY$="" THEN 20
+40 SCREEN 0
+```
+
+| Call | First joystick | Second |
+| :--- | :---: | :---: |
+| Left −1, right 1 | `STICK(0)` | `STICK(2)` |
+| Down −1, **up 1** | `STICK(1)` | `STICK(3)` |
+| Right button: −1 while pressed | `STRIG(1)` | `STRIG(5)` |
+| Left button | `STRIG(3)` | `STRIG(7)` |
+| Mouse instead of the joystick: movement since the last call, X and Y (down is positive) | `STICK(4)`, `STICK(5)` | `STICK(6)`, `STICK(7)` |
+
+Read `STICK(0)` first. It reads the joystick and the mouse, and the others give what it found. This differs from an IBM PC, where `STICK` gives numbers up to about 200.
+
+---
+
+## A Complete Game
+
+[`catch.txt`](../tools/examples/catch.txt) is a small game in about 70 lines: catch falling apples with a basket. It uses everything above. Turn it into a program with:
+
+```bash
+tools/basic.py tools/examples/catch.txt -o catch.bas
+```
+
+Copy it to a disk, and start it in BASIC with `RUN "CATCH"`. It is made for the first Mindset. On a Mindset II the basket reacts slowly, for the reason above.
+
+BASIC's own disk has two more examples from Mindset: `AT.BAS` and `SATURN.BAS`.
+
+---
+
+## Writing on a Modern Computer
+
+BASIC saves programs in a packed form that a text editor cannot read. [`basic.py`](../tools/README.md#basic-programs) turns them into text and back:
+
+```bash
+tools/basic.py saturn.bas -o saturn.txt
+tools/basic.py mygame.txt -o mygame.bas
+tools/makedisk.py create mygame.img mygame.bas
+```
+
+Or send them over a [serial cable](../tools/README.md#serial-file-transfer).
+
+BASIC can also load plain text, and saves it with `SAVE "NAME",A`. Lines must then end the MS-DOS way, with CR and LF. A file from a Mac or Linux without the CR gives `Line buffer overflow`.
+
+---
+
+## Calling the BIOS
+
+What BASIC cannot do, a few bytes of machine code can. This follows an example from Mindset, `GENLOCK.BAS`, and switches the display to interlaced (`INT EEh`, `AH`=06h):
+
+```basic
+10 SCREEN 2:CLS:PRINT "INTERLACED"
+20 DIM CODE%(3)
+30 CODE%(0)=&H4B8:CODE%(1)=&HCD06:CODE%(2)=&HCBEE
+40 ADR%=VARPTR(CODE%(0)):CALL ADR%
+50 A$=INPUT$(1):SCREEN 0
+```
+
+The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf`. Ask for `VARPTR` right before `CALL`, since new variables can move the array. The [BIOS Reference](bios-reference.md) lists all calls.
+
+---
+
+## What Has Been Tested
+
+- All programs on this page were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. The game was also tried by a copy that plays by itself.
+- We also checked in the emulator, on BIOS 1.07: all `SCREEN` modes, 16 objects, eight pictures, stopping and starting, arrivals, edges and collisions, four voices, both joysticks, and the mouse.
+- From the manual only: the kinds of sound `QS0` to `QS7`. They are accepted, but we did not compare how they sound.
+- **Nothing was run on a real Mindset.** The rule about odd colors fits BASIC's own code and the chip's description, but we only saw it in the emulator.
+
+---
+
+## See Also
+
+- The *Mindset GW-BASIC Reference Manual* (1984), `100213-001`, on [Bitsavers](resources-and-preservation.md) and in the [Internet Archive](https://archive.org/details/bitsavers_mindset100nceManual1984_12461824)
+- [Your First Game](first-game.md): the next step, in assembly
+- [C Starter Kit](c-starter-kit.md)

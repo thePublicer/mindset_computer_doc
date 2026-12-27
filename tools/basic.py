@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Turn saved GW-BASIC programs into text, and text into programs.
+
+  basic.py saturn.bas                   show a program
+  basic.py saturn.bas -o saturn.txt     save it as text to edit
+  basic.py game.txt -o game.bas         make a program for LOAD and RUN
+  basic.py game.txt                     only look for mistakes
+
+Knows the words of Mindset GW-BASIC, such as OBJECT and COLLISION, which other GW-BASICs lack.
+Text files are UTF-8. Every line starts with its line number, as in a listing.
+"""
+import argparse
+import os
+import re
+from fractions import Fraction
+
+from mindset import ToolError, run
+
+# Every word and its token. Two-byte tokens start with FA (Mindset's own), FD, FE or FF.
+WORDS = """
+81 END FOR NEXT DATA INPUT DIM READ LET GOTO RUN IF RESTORE GOSUB RETURN REM STOP PRINT CLEAR LIST
+NEW ON WAIT DEF POKE CONT
+9C OUT LPRINT LLIST
+A0 WIDTH ELSE TRON TROFF SWAP ERASE EDIT ERROR RESUME DELETE AUTO RENUM DEFSTR DEFINT DEFSNG DEFDBL
+LINE WHILE WEND CALL
+B7 WRITE OPTION RANDOMIZE OPEN CLOSE LOAD MERGE SAVE COLOR CLS MOTOR BSAVE BLOAD SOUND BEEP PSET
+PRESET SCREEN KEY LOCATE
+CC TO THEN TAB( STEP USR FN SPC( NOT ERL ERR STRING$ USING INSTR ' VARPTR CSRLIN POINT OFF INKEY$
+E6 > = < + - * / ^ AND OR XOR EQV IMP MOD \\
+FA81 OBJECT ACTIVATE DEACTIVATE START COLLISION CLIP ARRIVAL
+FD81 CVI CVS CVD MKI$ MKS$ MKD$
+FE81 FILES FIELD SYSTEM NAME LSET RSET KILL PUT GET RESET COMMON CHAIN DATE$ TIME$ PAINT COM CIRCLE
+DRAW PLAY TIMER ERDEV IOCTL CHDIR MKDIR RMDIR SHELL ENVIRON VIEW WINDOW PMAP PALETTE LCOPY CALLS
+FF81 LEFT$ RIGHT$ MID$ SGN INT ABS SQR RND SIN LOG EXP COS TAN ATN FRE INP POS LEN STR$ VAL ASC CHR$
+PEEK SPACE$ OCT$ HEX$ LPOS CINT CSNG CDBL FIX PEN STICK STRIG EOF LOC LOF
+"""
+TOKENS = {}
+for _line in re.split(r"\n(?=[0-9A-F]{2,4} )", WORDS.strip()):
+    _code, *_words = _line.split()
+    for _i, _word in enumerate(_words):
+        TOKENS[_word] = (int(_code, 16) + _i).to_bytes(len(_code) // 2, "big")
+NAMES = {token: word for word, token in TOKENS.items()}
+# words after which numbers are line numbers
+JUMPS = {"GOTO", "GOSUB", "THEN", "ELSE", "RESTORE", "RETURN", "RESUME", "RUN", "LIST", "LLIST",
+         "DELETE", "AUTO", "RENUM", "EDIT", "ERL"}
+BASE = 0x1919                   # where Mindset BASIC keeps the first line; it does not matter for LOAD
+LONGEST = 255
+
+
+# --- numbers in Microsoft's old floating-point format ---
+
+def to_float(value, size):
+    """A number as 4 or 8 bytes."""
+    if not value:
+        return bytes(size)
+    bits, exponent = size * 8 - 8, 128
+    while value >= 1:
+        value, exponent = value / 2, exponent + 1
+    while value < Fraction(1, 2):
+        value, exponent = value * 2, exponent - 1
+    mantissa = int(value * (1 << bits) + Fraction(1, 2))
+    if mantissa >> bits:
+        mantissa, exponent = mantissa >> 1, exponent + 1
+    if exponent > 255:
+        raise ToolError("number too large")
+    if exponent < 1:
+        return bytes(size)
+    return (mantissa - (1 << bits - 1)).to_bytes(size - 1, "little") + bytes([exponent])
+
+
+def from_float(data):
+    """4 or 8 bytes as text, the way LIST shows them."""
+    digits, letter, mark = (7, "E", "!") if len(data) == 4 else (16, "D", "#")
+    if not data[-1]:
+        return "0" + mark
+    bits = len(data) * 8 - 8
+    mantissa = int.from_bytes(data[:-1], "little") | 1 << bits - 1
+    value = Fraction(mantissa) * Fraction(2) ** (data[-1] - 128 - bits)
+    power = 0                                   # value = 0.ddddddd x 10^power
+    while value >= Fraction(10) ** power:
+        power += 1
+    while value < Fraction(10) ** (power - 1):
+        power -= 1
+    number = int(value * Fraction(10) ** (digits - power) + Fraction(1, 2))
+    if number == 10 ** digits:
+        number, power = number // 10, power + 1
+    text = str(number).rstrip("0")
+    if 0 < power <= digits:
+        whole, part = text[:power].ljust(power, "0"), text[power:]
+        text = whole + ("." + part if part else "")
+        return text if part and mark == "!" else text + mark
+    if power <= 0 and len(text) - power <= digits:
+        text = "." + "0" * -power + text
+        return text if mark == "!" else text + mark
+    return f"{text[0]}{'.' + text[1:] if text[1:] else ''}{letter}{power - 1:+03d}"
+
+
+# --- program to text ---
+
+def list_line(body):
+    """One line of a saved program as text (bytes)."""
+    out, pos = b"", 0
+
+    def take(count):
+        nonlocal pos
+        if pos + count > len(body):
+            raise ToolError("damaged program: a line ends in the middle of a number")
+        pos += count
+        return body[pos - count:pos]
+    while pos < len(body):
+        c = take(1)[0]
+        if c == 0x22:
+            end = body.find(b'"', pos)
+            end = len(body) if end < 0 else end + 1
+            out += b'"' + take(end - pos)
+        elif c == 0x3A and body[pos:pos + 2] == b"\x8F\xD9":            # :REM' is shown as '
+            out += b"'" + body[pos + 2:]
+            break
+        elif c == 0x3A and body[pos:pos + 1] == b"\xA1":                # and :ELSE as ELSE
+            pass
+        elif c == 0x8F:
+            out += b"REM" + body[pos:]
+            break
+        elif c == 0x84:
+            end, quoted = pos, False
+            while end < len(body) and (quoted or body[end] != 0x3A):
+                quoted ^= body[end] == 0x22
+                end += 1
+            out += b"DATA" + take(end - pos)
+        elif c == 0x0B:
+            out += b"&O%o" % int.from_bytes(take(2), "little")
+        elif c == 0x0C:
+            out += b"&H%X" % int.from_bytes(take(2), "little")
+        elif c in (0x0D, 0x0E):
+            out += b"%d" % int.from_bytes(take(2), "little")
+        elif c == 0x0F:
+            out += b"%d" % take(1)[0]
+        elif 0x11 <= c <= 0x1B:
+            out += b"%d" % (c - 0x11)
+        elif c == 0x1C:
+            out += b"%d" % int.from_bytes(take(2), "little", signed=True)
+        elif c in (0x1D, 0x1F):
+            out += from_float(take(4 if c == 0x1D else 8)).encode()
+        elif c < 0x80:
+            out += bytes([c])
+        else:
+            token = bytes([c]) + (take(1) if c >= 0xFA else b"")
+            if token not in NAMES:
+                raise ToolError(f"unknown word: token {token.hex().upper()}")
+            word = NAMES[token].encode()
+            out += word
+            if token not in (TOKENS["FN"], TOKENS["USR"]) and word[-1:].isalpha():
+                follows = body[pos:pos + 2]                             # ?A is shown as PRINT A
+                follows = NAMES.get(follows, NAMES.get(follows[:1], follows.decode("cp437")))
+                if follows[:1].isascii() and (follows[:1].isalnum() or "\x0B" <= follows[:1] <= "\x1F"):
+                    out += b" "
+            if token == TOKENS["WHILE"] and body[pos:pos + 1] == TOKENS["+"]:
+                pos += 1
+    return out
+
+
+def program_lines(data):
+    """The (number, body) of each line in a saved program."""
+    if data[:1] == b"\xFE":
+        raise ToolError("this program was saved with ,P (protected). Save it without P")
+    if data[:1] != b"\xFF":
+        raise ToolError("not a saved GW-BASIC program")
+    pos, lines = 1, []
+    while data[pos:pos + 2] != b"\0\0":
+        number, end = int.from_bytes(data[pos + 2:pos + 4], "little"), pos + 4
+        while end < len(data) and data[end]:
+            end += 1 + {0x0B: 2, 0x0C: 2, 0x0D: 2, 0x0E: 2, 0x0F: 1, 0x1C: 2, 0x1D: 4, 0x1F: 8}.get(
+                data[end], 0)
+        if end >= len(data):
+            raise ToolError("damaged program: it ends too early")
+        lines.append((number, data[pos + 4:end]))
+        pos = end + 1
+    return lines
+
+
+def to_text(data):
+    lines = []
+    for number, body in program_lines(data):
+        try:
+            lines.append(b"%d " % number + list_line(body))
+        except ToolError as e:
+            raise ToolError(f"line {number}: {e}") from None
+    return lines
+
+
+# --- text to program ---
+
+NAME = re.compile(rb"[A-Z][A-Z0-9.]*(?:[$%!#]|(?: +[0-9.]+)*)")     # digits after a name stay text
+# BASIC skips spaces inside a number, so 1 000 is 1000
+NUMBER = re.compile(rb"((?:\d|\.| +(?=[\d.]))*)(?: *(?!ELSE)([ED]) *([+-]? *(?:\d| +(?=\d))*)|([%!#]))?")
+WORD_LIST = sorted((w for w in TOKENS if w[0].isalpha()), key=len, reverse=True)
+
+
+def number_token(text):
+    """Pack the number that starts this text; returns (bytes, characters used)."""
+    m = NUMBER.match(text)
+    digits, letter, power, mark = (part and part.replace(b" ", b"") for part in m.groups())
+    used, mark = m.end(), mark or b""
+    if digits.count(b"."):                      # 1.2.3 is 1.2 followed by .3
+        first = re.match(rb"[^.]*\.[^.]*", m[1])
+        if first.end() < len(m[1]):
+            digits, letter, mark, used = first[0].replace(b" ", b""), None, b"", first.end()
+    whole = b"." not in digits and not letter
+    if whole and mark in (b"", b"%") and int(digits) <= 32767:
+        value = int(digits)
+        if value < 10:
+            return bytes([0x11 + value]), used
+        if value <= 255:
+            return bytes([0x0F, value]), used
+        return b"\x1C" + value.to_bytes(2, "little"), used
+    before, _, after = digits.partition(b".")
+    value = Fraction(int(before + after or b"0"), 10 ** len(after))
+    if letter:
+        value *= Fraction(10) ** int(power if power.strip(b"+-") else b"0")
+    double = mark == b"#" or letter == b"D" or (
+        mark != b"!" and len((before + after).lstrip(b"0")) > 7)
+    return (b"\x1F" + to_float(value, 8) if double else b"\x1D" + to_float(value, 4)), used
+
+
+def pack_line(text):
+    """One line of text, without its number, as BASIC stores it."""
+    out, pos, jump = b"", 0, False
+    upper = text.upper()
+    while pos < len(text):
+        c = upper[pos:pos + 1]
+        if c == b'"':
+            end = text.find(b'"', pos + 1)
+            end = len(text) if end < 0 else end + 1
+            out, pos = out + text[pos:end], end
+        elif c == b"'":
+            return out + b":" + TOKENS["REM"] + TOKENS["'"] + text[pos + 1:]
+        elif c == b"?":
+            out, pos, jump = out + TOKENS["PRINT"], pos + 1, False
+        elif jump and c.isdigit():
+            m = re.match(rb"\d(?:\d| +(?=\d))*", text[pos:])
+            target = int(m[0].replace(b" ", b""))
+            if target > 65529:
+                raise ToolError(f"line number {target} is too large")
+            out, pos = out + b"\x0E" + target.to_bytes(2, "little"), pos + m.end()
+        elif c.isdigit() or (c == b"." and not jump):
+            data, used = number_token(upper[pos:])
+            out, pos = out + data, pos + used
+        elif c == b"&":
+            m = re.match(rb"&(?:H([0-9A-F]*)|O?([0-7]*))", upper[pos:])
+            if m[1] is None and upper[pos + m.end():pos + m.end() + 1] in (b"8", b"9"):
+                raise ToolError("a number after & is octal: digits 0 to 7 only")
+            value = int(m[1] or b"0", 16) if m[1] is not None else int(m[2] or b"0", 8)
+            if value > 0xFFFF:
+                raise ToolError(f"{m[0].decode()} is too large")
+            out += (b"\x0C" if m[1] is not None else b"\x0B") + value.to_bytes(2, "little")
+            pos += m.end()
+        elif c.isalpha():
+            go = re.match(rb"GO +(TO|SUB)(?![A-Z0-9.])", upper[pos:])
+            word = find_word(upper[pos:])
+            if go:
+                word, used = "GO" + go[1].decode(), go.end()
+            elif word:
+                used = len(word)
+            else:
+                used = NAME.match(upper[pos:]).end()
+                out, pos, jump = out + upper[pos:pos + used], pos + used, False
+                continue
+            pos += used
+            if word == "REM":
+                return out + TOKENS[word] + text[pos:]
+            if word == "ELSE":
+                out += b":"
+            out += TOKENS[word]
+            if word == "WHILE":
+                out += TOKENS["+"]
+            if word == "DATA":
+                end, quoted = pos, False
+                while end < len(text) and (quoted or text[end] != 0x3A):
+                    quoted ^= text[end] == 0x22
+                    end += 1
+                out, pos = out + text[pos:end], end
+            jump = word in JUMPS
+        else:
+            token = TOKENS.get(c.decode("latin-1"))
+            out, pos = out + (token or c), pos + 1
+            jump = jump and (token is not None or c in b" ,.")
+    return out
+
+
+def find_word(text):
+    for word in WORD_LIST:
+        if text.startswith(word.encode()):
+            after = text[len(word):len(word) + 1]
+            if word in ("FN", "USR") or word[-1] in "$(" or not (after.isalnum() or after == b"."):
+                return word
+    return None
+
+
+def parse(text):
+    """Split a text into {line number: line}."""
+    lines, last = {}, None
+    for count, line in enumerate(re.split(rb"\r\n|\n|\r", text.partition(b"\x1A")[0]), 1):
+        if not line.strip():
+            continue
+        m = re.match(rb"[ \t]*(\d+) ?(.*)$", line, re.S)
+        if not m:
+            raise ToolError(f"row {count} does not start with a line number: "
+                            f"{line[:30].decode('cp437')}")
+        number = int(m[1])
+        if number > 65529:
+            raise ToolError(f"line number {number} is too large. The highest is 65529")
+        if number in lines:
+            raise ToolError(f"line {number} is there twice")
+        if len(m[1]) + 1 + len(m[2]) > LONGEST:
+            raise ToolError(f"line {number} is too long: at most {LONGEST} characters")
+        lines[number] = m[2]
+        last = number
+    if last is None:
+        raise ToolError("there is no program in this file")
+    return dict(sorted(lines.items()))
+
+
+def to_program(text):
+    """Returns the saved program and a list of warnings."""
+    out, warnings, lines = b"\xFF", [], parse(text)
+    for number, line in lines.items():
+        try:
+            body = pack_line(line)
+        except ToolError as e:
+            raise ToolError(f"line {number}: {e}") from None
+        following = BASE + len(out) - 1 + 4 + len(body) + 1
+        out += (following & 0xFFFF).to_bytes(2, "little") + number.to_bytes(2, "little") + body + b"\0"
+        for target in targets(body):
+            if target not in lines:
+                warnings.append(f"line {number} uses line {target}, which does not exist")
+    return out + b"\0\0\x1A", warnings
+
+
+def targets(body):
+    """The line numbers that a line jumps to. ON ERROR GOTO 0 and the like switch something off."""
+    pos, found = 0, []
+    while pos < len(body):
+        c = body[pos]
+        if c == 0x22:
+            end = body.find(b'"', pos + 1)
+            pos = len(body) if end < 0 else end + 1
+            continue
+        if c in (0x8F, 0x84):
+            break
+        if c == 0x0E:
+            found.append(int.from_bytes(body[pos + 1:pos + 3], "little"))
+        pos += 1 + {0x0B: 2, 0x0C: 2, 0x0D: 2, 0x0E: 2, 0x0F: 1, 0x1C: 2, 0x1D: 4, 0x1F: 8}.get(c, 0)
+    return [n for n in found if n]
+
+
+def save(path, data, force):
+    if os.path.exists(path) and not force:
+        raise ToolError(f"{path} already exists; use --force to replace it")
+    with open(path, "wb") as f:
+        f.write(data)
+    print(f"wrote {path} ({len(data)} bytes)")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("file", help="a saved program or a text")
+    p.add_argument("-o", "--output", help=".bas for a program, anything else for text")
+    p.add_argument("--force", action="store_true", help="replace an existing file")
+    a = p.parse_args()
+    with open(a.file, "rb") as f:
+        data = f.read()
+    if data[:1] in (b"\xFF", b"\xFE"):
+        program, warnings = data, []
+    else:
+        try:
+            data = data.removeprefix(b"\xEF\xBB\xBF").decode("utf-8").encode("cp437")
+        except UnicodeDecodeError:
+            pass                                # already in the Mindset's own characters
+        except UnicodeEncodeError as e:
+            raise ToolError(f"the Mindset has no character for {e.object[e.start]!r}") from None
+        program, warnings = to_program(data)
+    lines = to_text(program)
+    for warning in warnings:
+        print("warning:", warning)
+    if not a.output:
+        if data is program:
+            print("\n".join(line.decode("cp437") for line in lines))
+        else:
+            print(f"{len(lines)} lines, {len(program)} bytes as a program")
+    elif a.output.lower().endswith(".bas"):
+        save(a.output, program, a.force)
+    else:
+        save(a.output, ("\n".join(line.decode("cp437") for line in lines) + "\n").encode(), a.force)
+
+
+if __name__ == "__main__":
+    run(main)

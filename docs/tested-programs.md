@@ -49,7 +49,7 @@ What the results show:
 | :--- | :--- | :---: |
 | GW-BASIC 3.23 | A sum, a circle in `SCREEN 1`, a tune. `STICK(0)` gives 0 | ✓ |
 | GW-BASIC 3.22 (MS-DOS 3.30) | A sum | |
-| GW-BASIC 2.01 (Mindset's own) | A sum | |
+| GW-BASIC 2.01 (Mindset's own) | Graphics, sprites, sound, joystick: see the [guide](basic-guide.md) | ✓ |
 | Microsoft Linker 3.05 | First question only | |
 | `DEBUG` of PC-DOS 1.00 | Showed memory | |
 

@@ -15,6 +15,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
 | [`makedisk.py`](makedisk.py) | Make floppy images, copy files in and out, and convert between `.IMD` and `.IMG` |
 | [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk |
+| [`basic.py`](basic.py) | Turn saved GW-BASIC programs into text and back |
 | [`cartspeed.py`](cartspeed.py) | A program that measures cartridges and finds chips that are too slow |
 | [`transfer.py`](transfer.py) | Send files to and from a Mindset over a serial cable |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
@@ -247,6 +248,24 @@ This types the program into DOS's `DEBUG`, checks every character that comes bac
 - **Windows** needs `pip install pyserial`, and ports are called `COM3` and so on.
 - **Emulator:** start Mindset_Rust with `--rs232 tcp:2323` (and `--rs232-baud`) and use `tcp:2323` as the port.
 
+## BASIC programs
+
+GW-BASIC saves programs in a packed form. `basic.py` turns them into text that you can edit, and back:
+
+```bash
+./basic.py saturn.bas                    # show a program
+./basic.py saturn.bas -o saturn.txt      # save it as text
+./basic.py game.txt                      # only look for mistakes
+./basic.py game.txt -o game.bas          # a program for LOAD and RUN
+```
+
+- It knows the words that only Mindset BASIC has, such as `OBJECT` and `COLLISION`. Programs of other GW-BASICs work too, if they use no words that the Mindset lacks.
+- Every line starts with its number. It reports missing and double numbers, lines over 255 characters, and jumps to lines that do not exist. It does not check the rest of the grammar: BASIC does that when the program runs.
+- Text files are UTF-8. Letters and signs that the Mindset does not have are an error.
+- Programs saved with `,P` (protected) are refused.
+
+[`examples/catch.txt`](examples/catch.txt) is a small game. The [Mindset BASIC Guide](../docs/basic-guide.md) explains the language.
+
 ## Saved settings
 
 ```bash
@@ -434,6 +453,7 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `logo.py`: all 36 views were compared pixel by pixel with the screen in Mindset_Rust, with no differences: the original logo on BIOS 1.07 and 2.10, and six new ones, one of them on a patched BIOS. Putting the extracted logo back gives the identical ROM. No changed ROM has been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.
+- `basic.py` was compared with Mindset GW-BASIC 2.01 itself in Mindset_Rust: 390 lines, among them many odd ones, went through both. The results were the same except for the last digit of 7 numbers out of 1,560, where BASIC rounds less exactly. When showing numbers it also rounds better: `97.228` where `LIST` says `97.22799`. Thirteen old programs came out unchanged after going to text and back, apart from one such number.
 - `cartspeed.py` was run in Mindset_Rust on both BIOS versions, in both slots and from MS-DOS. A modified emulator that sometimes gave wrong data without the wait state stood in for slow chips: the program reported wrong reads there, none with the wait state, and did not crash.
 - `transfer.py` was run in Mindset_Rust over its TCP connection. A 60,000-byte file and others went there and back unchanged: on BIOS 1.07 at 19200 and 93750 baud, and on 2.10 at 9600 and 46875. So did a file over a line that damaged or lost bytes, and `install` worked on both. A full disk, an empty drive and existing files gave the right message. It has **not** been used with a real serial port, cable or Mindset. The unit tests use a pretend port on Mac and Linux; the Windows part and unusual baud rates on real ports were never run.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
