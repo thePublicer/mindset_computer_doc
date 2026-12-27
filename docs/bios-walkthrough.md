@@ -143,7 +143,7 @@ To choose what to start from at power-on, add a [boot menu](../tools/README.md#t
 ## What Changed in 2.10
 
 - The ROM area is 64 KB instead of 32 KB, all covered by the checksum.
-- **An early start for cartridges, with a bug.** 2.10 checks both slots for two extra markers. `RB` in the first two bytes is meant to start the cartridge before anything is tested, and `XB` to call it after the tests, both at offset 8. But the code at `F000:0083` and `F000:039F` pushes the two halves of the address in the wrong order, so it goes to `0008:8000`, in RAM, and the machine hangs. With the two instructions swapped in a copy of the ROM, both work. Do not begin a cartridge with these letters. Version 1.07 ignores them.
+- **An early start for cartridges, with a bug.** 2.10 checks both slots for two extra markers. `RB` in the first two bytes is meant to start the cartridge before anything is tested, and `XB` to call it after the tests, both at offset 8. But the code at `F000:0083` and `F000:039F` pushes the two halves of the address in the wrong order, so it goes to `0008:8000`, in RAM, and the machine hangs. The [`cartstart` patch](../tools/README.md#bios) swaps the two instructions, and then both work. An `XB` program returns with a far return and must leave `DS`, `CX` and `SI` as they were. For an unpatched BIOS, do not begin a cartridge with these letters. Version 1.07 ignores them.
 - **Hard disk support is built in.** It looks for the adapter, waits for the drive to get ready, and prints `Fixed Disk Test Failed` if that goes wrong. In the disk round it tries the hard disk after drive A, and here it does check for the `55 AA` signature. On 1.07 this takes the [Hard Disk BIOS cartridge](peripherals-and-storage.md).
 - System Configuration no longer offers TV or Monitor.
 - A `400 Line Module` has taken the place of `BSR Module` in the error messages.
@@ -156,7 +156,7 @@ In Mindset_Rust, with both versions:
 - three boot orders with a cartridge and a DOS disk, and two of them with the cartridge in slot 2 on 1.07
 - a cartridge with a wrong checksum, and cartridges marked `RB` and `XB`, also with a corrected copy of 2.10
 
-The rest is from reading the code, including the hard disk part and the other error messages. Nothing here was checked on a real Mindset.
+The rest is from reading the code, including the hard disk part and the other error messages. Nothing here was checked on a real Mindset. If you have one, [you can help](real-mindset-testing.md).
 
 ---
 

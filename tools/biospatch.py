@@ -173,6 +173,13 @@ def boot_menu(config, print_string, free, hard_disk=0):
             (free, b"\xFF" * len(code), code)]
 
 
+# BIOS 2.10 starts a cartridge that begins with "RB" before the self-test and calls one that
+# begins with "XB" after it, both at offset 8. It pushes the two halves of the address in the
+# wrong order and goes to 0008:8000 instead. The same two instructions, the other way round:
+# push 8 / push es -> push es / push 8.
+CARTSTART = [(at, bytes.fromhex("6A0806"), bytes.fromhex("066A08")) for at in (0x0083, 0x039F)]
+
+
 # name: (description, {size of the BIOS it is for: edits})
 PATCHES = {
     "joystick": ("joystick and mouse movement no longer reaches PC programs as key presses",
@@ -184,14 +191,19 @@ PATCHES = {
     "bootmenu": ("press Esc at power-on to choose what to start from",
                  {0x8000: boot_menu(0x1044, 0x03C3, 0x7F01),
                   0x10000: boot_menu(0x103A, 0x04CF, 0x8820, hard_disk=0x7F73)}),
+    "cartstart": ('cartridges marked "RB" or "XB" start early instead of hanging the machine',
+                  {0x10000: CARTSTART}),
 }
 
 
 def state(bios, name):
-    """'applied', 'not applied', or 'does not fit' when the BIOS has something else there."""
-    edits = PATCHES[name][1].get(len(bios), [])
+    """'applied', 'not applied', 'not needed' by this version, or 'does not fit' when the BIOS has
+    something else there."""
+    edits = PATCHES[name][1].get(len(bios))
+    if not edits:
+        return "not needed"
     for nth, answer in ((2, "applied"), (1, "not applied")):
-        if edits and all(bios[e[0]:e[0] + len(e[nth])] == e[nth] for e in edits):
+        if all(bios[e[0]:e[0] + len(e[nth])] == e[nth] for e in edits):
             return answer
     return "does not fit"
 
@@ -219,7 +231,9 @@ def apply(bios, names):
             raise ToolError(f"no patch called {name}; there is: {', '.join(PATCHES)}")
         now = state(out, name)
         if now != "not applied":
-            raise ToolError(f"{name}: already applied" if now == "applied" else f"{name}: {now}")
+            raise ToolError(f"{name}: " + {"applied": "already applied",
+                                           "not needed": "this BIOS version does not need it"}
+                            .get(now, now))
         for at, _, new in PATCHES[name][1][len(out)]:
             out[at:at + len(new)] = new
     return fix_checksum(out)

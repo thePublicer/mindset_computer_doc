@@ -211,6 +211,7 @@ These are the settings of the System Configuration screen, in the 32-byte file o
 For a real Mindset, make a program and copy it to a disk:
 
 ```bash
+./nvram.py com settings.com                         # only shows the settings
 ./nvram.py com setnvram.com --position 7,7
 ```
 
@@ -314,6 +315,7 @@ You need your own ROM dump, version 1.07 (M1001) or 2.10 (Mindset II). Choose an
 - **`joystick`**: when a PC program takes over the keyboard interrupt, the BIOS passes it joystick and mouse movement as if they were key presses, and misses them itself. The patch sends them to the BIOS and leaves only keys for the program. A program that takes over `INT 09h` on purpose to read those packets would no longer see them.
 - **`ports`**: fixes [two flaws](../docs/bios-reference.md#emulated-ibm-pc-ports) in how the BIOS imitates PC ports. A program whose timer or keyboard handler uses a port can no longer hang the machine or make the ports stop working, and changing the video mode through a port no longer hangs version 2.10. Flight Simulator still needs the [game loader](#pc-game-loader), because it has other problems too.
 - **`bootmenu`**: adds a boot menu, like SeaBIOS has.
+- **`cartstart`** (2.10 only): lets cartridges that begin with `RB` or `XB` [start early](../docs/bios-walkthrough.md#what-changed-in-210), as 2.10 intends. Without it they hang the machine. Other cartridges start as before.
 
 ### The boot menu
 
@@ -367,6 +369,8 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 
 ## What has and has not been tested
 
+Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.md) shows how you can help.
+
 - The songs, effects, digitized sound and test cards were run under MS-DOS 2.11 in Mindset_Rust with the M1001 BIOS; one song and one digitized sound were also run with the Mindset II BIOS. None have been run on a **real Mindset**.
 - The `.wav` preview models the firmware's pitch, envelopes and voice levels as measured in that emulator. It leaves out the small clicks the chip makes when registers change, and noise is only similar.
 - Animations were compared pixel by pixel with their preview in the same emulator, in all seven screen modes, and one was run with the Mindset II BIOS. Most screens matched exactly. In the interlaced modes (5 and 6), three of six differed by 78 pixels, probably because the two halves of the picture were caught a moment apart.
@@ -376,6 +380,7 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - The `joystick` patch was run on both BIOS versions in Mindset_Rust with its NMI for PC port reads ([why](../docs/bios-reference.md#emulated-ibm-pc-ports)); in versions without it, PC keyboard handlers read 0. Normal startup, typing and a song were also run in an older version. It has **not** been run on a real Mindset, so keep your original EPROMs.
 - The `ports` patch was run on both BIOS versions in Mindset_Rust. A test disk whose timer handler uses ports made them stop working on the original 1.07, and ran to the end on both patched versions, also with a much faster timer. Flight Simulator 2.1, with its keyboard interrupt kept in place, no longer stopped at a black screen on 2.10. The game loader still works, and nine PC programs behaved the same as before on 1.07. It has **not** been run on a real Mindset.
 - The `bootmenu` patch was run on both BIOS versions in Mindset_Rust, together with the other two: each choice, no key, another key, `Esc` twice, nothing to start from, and a hard disk. It has **not** been run on a real Mindset.
+- The `cartstart` patch was run in Mindset_Rust with `RB` and `XB` test cartridges in both slots, alone and with the other three patches. It has **not** been run on a real Mindset.
 - `logo.py`: all 36 views were compared pixel by pixel with the screen in Mindset_Rust, with no differences: the original logo on BIOS 1.07 and 2.10, and six new ones, one of them on a patched BIOS. Putting the extracted logo back gives the identical ROM. No changed ROM has been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.

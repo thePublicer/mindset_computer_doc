@@ -7,6 +7,7 @@
   nvram.py set my.nvram --position 7,7 --beeper on --in-place
   nvram.py set my.nvram --boot disk,cart1,cart2 -o new.nvram
   nvram.py com setnvram.com --position 7,7             a program for a real Mindset
+  nvram.py com settings.com                            only show the settings there
   nvram.py com undo.com --raw 346D                     puts old settings back
 
 Use the file with: mindset --bios boot.rom --nvram my.nvram
@@ -165,7 +166,7 @@ def main():
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("-o", "--output", help="write to a new file")
     g.add_argument("--in-place", action="store_true", help="change the file itself")
-    s = sub.add_parser("com", help="make a program that changes a real Mindset")
+    s = sub.add_parser("com", help="make a program that shows or changes the settings of a real Mindset")
     s.add_argument("output")
     s.add_argument("--force", action="store_true", help="replace an existing file")
     for name in ("create", "set", "com"):
@@ -186,10 +187,12 @@ def main():
         return
     change = changes(a)
     if a.cmd == "com":
-        if change == (0xFF, VALID, None):
-            raise ToolError("say what the program should change, such as --position 7,7")
         if not a.output.lower().endswith(".com"):
             raise ToolError("output must end in .com")
+        if change == (0xFF, VALID, None):       # as assembled it only prints the settings
+            write(a.output, PROGRAM, a.force)
+            print(f"wrote {a.output}. It shows the settings and changes nothing.")
+            return
         write(a.output, program(change), a.force)
         print(f"wrote {a.output}. It prints the old settings first: note them down to be able to go back.")
         return

@@ -467,7 +467,7 @@ class BiosPatch(unittest.TestCase):
         rom = bytearray(size)
         rom[-16:] = bytes.fromhex("BAA0FFB83CE0EFEA000000F8FFFFFFFF")
         for _, versions in biospatch.PATCHES.values():
-            for at, old, _ in versions[size]:
+            for at, old, _ in versions.get(size, []):
                 rom[at:at + len(old)] = old
         rom = biospatch.fix_checksum(rom)
         crc = zlib.crc32(rom)
@@ -490,16 +490,29 @@ class BiosPatch(unittest.TestCase):
     def test_all_patches_together(self):
         for size in (0x8000, 0x10000):
             rom = self.fake(size)
-            new = biospatch.apply(rom, list(biospatch.PATCHES))
+            names = [n for n, (_, versions) in biospatch.PATCHES.items() if size in versions]
+            new = biospatch.apply(rom, names)
             self.assertEqual((biospatch.word_sum(new), biospatch.version(new)), (0, "test"))
-            for name in biospatch.PATCHES:
+            for name in names:
                 self.assertEqual(biospatch.state(new, name), "applied")
             used = [i for _, versions in biospatch.PATCHES.values()
-                    for at, old, _ in versions[size] for i in range(at, at + len(old))]
+                    for at, old, _ in versions.get(size, []) for i in range(at, at + len(old))]
             self.assertEqual(len(used), len(set(used)))         # no two patches share a byte
+
+    def test_cartstart_is_only_for_210(self):
+        rom = self.fake(0x8000)
+        self.assertEqual(biospatch.state(rom, "cartstart"), "not needed")
+        with self.assertRaisesRegex(ToolError, "does not need it"):
+            biospatch.apply(rom, ["cartstart"])
+        new = biospatch.apply(self.fake(0x10000), ["cartstart"])
+        for at in (0x83, 0x39F):
+            names = [disasm.decode(new, at, at), disasm.decode(new, at + 1, at + 1)]
+            self.assertEqual([(n.name, n.size) for n in names], [("push", 1), ("push", 2)])
 
     def test_code_is_whole_instructions(self):
         for name, (_, versions) in biospatch.PATCHES.items():
+            if name == "cartstart":         # no added code
+                continue
             for size, edits in versions.items():
                 for at, old, new in edits:
                     self.assertEqual(len(old), len(new))
@@ -965,6 +978,16 @@ class Settings(unittest.TestCase):
 
 class HardwareTester(unittest.TestCase):
     @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
+
+    def test_com_without_changes_only_shows(self):
+        with tempfile.TemporaryDirectory() as d:
+            com = os.path.join(d, "settings.com")
+            subprocess.run([sys.executable, os.path.join(TOOLS, "nvram.py"), "com", com],
+                           check=True, capture_output=True)
+            with open(com, "rb") as f:
+                data = f.read()
+            self.assertEqual((data, data[6]), (nvram.PROGRAM, 0))      # the switch is off
+
     def test_program_matches_its_source(self):
         with tempfile.TemporaryDirectory() as d:
             com = os.path.join(d, "h.com")
