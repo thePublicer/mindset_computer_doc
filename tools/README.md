@@ -14,11 +14,12 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`leveleditor.html`](leveleditor.html) | Draw tiles and build game levels in a web browser |
 | [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
 | [`makedisk.py`](makedisk.py) | Make floppy images, copy files in and out, and convert between `.IMD` and `.IMG` |
-| [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk |
+| [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk, or several into one with a menu |
 | [`basic.py`](basic.py) | Turn saved GW-BASIC programs into text and back |
 | [`cartspeed.py`](cartspeed.py) | A program that measures cartridges and finds chips that are too slow |
 | [`ramcart.py`](ramcart.py) | A program that copies cartridge files into a RAM cartridge, to try them without EPROMs |
 | [`transfer.py`](transfer.py) | Send files to and from a Mindset over a serial cable |
+| [`debugger.py`](debugger.py) | Stop a program on the Mindset, step through it, look at its memory, and save its screen as a PNG, all from this computer |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
@@ -203,6 +204,22 @@ To build the real thing, see the [Cartridge Maker's Guide](../docs/cartridge-gui
 
 For writing a program to put on one, see the tutorials [Your First Game](../docs/first-game.md) and [Your Second Game](../docs/second-game.md), or the [C Starter Kit](../docs/c-starter-kit.md).
 
+### Several programs on one cartridge
+
+```bash
+./makecart.py pack "Star Catcher=catch.com" "Ode to Joy=ode.com" photo.com -o games.bin
+```
+
+The Mindset then starts with a menu. Choose with the arrow keys and `Enter`, with a joystick and its button, or press the key in front of the name. When a program ends, the menu comes back. `Esc` in the menu goes on to the next cartridge or the disk.
+
+- Write `Title=file.com` to choose the name in the menu, up to 32 characters. Without a title it is the name of the file.
+- `--heading "My games"` changes the line above the menu.
+- Up to 18 programs fit in the menu, and about 62 KB altogether on the cartridge. The tool picks the smallest EPROMs that are big enough.
+- Every program must work [from a cartridge](#cartridges) by itself. A program that never ends keeps the machine until it is switched off.
+- On a Mindset with only 32 KB of memory, programs up to about 25 KB run. For a bigger one the menu says `Needs the expansion unit's memory.`
+
+The menu is [`examples/cartmenu.asm`](examples/cartmenu.asm).
+
 ### Cartridge speed
 
 ```bash
@@ -271,6 +288,74 @@ This types the program into DOS's `DEBUG`, checks every character that comes bac
 - **Second module:** `TRANSFER 9600 2` uses port 2.
 - **Windows** needs `pip install pyserial`, and ports are called `COM3` and so on.
 - **Emulator:** start Mindset_Rust with `--rs232 tcp:2323` (and `--rs232-baud`) and use `tcp:2323` as the port.
+
+## Debugger
+
+`debugger.py` runs a program on the Mindset and controls it over the RS-232 module. Everything it shows appears on this computer, so the program has the Mindset's screen and keyboard to itself. The other half is a small program for MS-DOS:
+
+```bash
+./debugger.py com remote.com
+```
+
+Start it on the Mindset with `REMOTE`. Then, on this computer:
+
+```bash
+./debugger.py run /dev/tty.usbserial-10 game.com
+./debugger.py run --map game.map tcp:2323 game.com    # with names, in the emulator
+```
+
+The program goes over the cable, so it need not be on a disk. `.EXE` files work too. The debugger stops at the first instruction and waits for commands:
+
+| Command | |
+| :--- | :--- |
+| `g`, `g ADDR` | Run, or run to an address. **Ctrl+C stops the program** |
+| `run 2` | Run for two seconds, then stop |
+| `s`, `n`, `n 5` | Step one instruction. `s` goes into calls, `n` runs them to their end |
+| `b`, `b main`, `bc main`, `bc *` | List, set and remove breakpoints, up to 15 |
+| `r`, `r ax=12` | Show or change registers |
+| `d`, `m`, `k` | Disassemble, show memory, show the stack |
+| `e ADDR 12 34 "AB"` | Change memory |
+| `i 80C0`, `o 61 3` | Read or write a port (`iw` and `ow` for 16 bits) |
+| `save B800:0 8000 screen.raw` | Copy memory into a file |
+| `screen picture.png` | [Save the picture on the screen](#screen-pictures) |
+| `restart` | Load the file again, with your changes, and keep the breakpoints |
+| `detach` | Let it run without the debugger. `debugger.py attach PORT` comes back |
+| `q` | End the program. `debugger.py quit PORT` also ends `REMOTE` |
+
+Numbers are hexadecimal, except counts and seconds. `help` shows the full list. Commands can also come from a file: `./debugger.py run PORT game.com < commands.txt`.
+
+**Names instead of addresses:** give `--map` a list of names.
+
+| Built with | How to get the list |
+| :--- | :--- |
+| Yasm | `echo '[map symbols]' > map.inc`, then add `-I . -P map.inc --mapfile=game.map` |
+| NASM | Put `[map symbols game.map]` into the source |
+| C Starter Kit | `make` writes `bricks.map`. Functions marked `static` are not in it |
+
+### Screen pictures
+
+`screen picture.png` at the debugger's prompt saves what the Mindset shows, as a PNG of 640×400 dots. Without the prompt it is one command:
+
+```bash
+./debugger.py screen /dev/tty.usbserial-10 picture.png
+```
+
+For that, `REMOTE` must be running on the Mindset. Start your program with `debugger.py run`, then type `detach` when you want to play. Each `debugger.py screen` stops the program for a moment, copies the picture, and lets it run on.
+
+- It works in all seven Mindset modes, with the first or second frame buffer, and in the PC's text and graphics modes.
+- The picture has the 512 colors of the TV and analog RGB outputs. It leaves out the border and anything that genlock mixes in.
+- The program stands still while the picture goes over the cable. Count on at least 17 seconds for 16,000 bytes at 9600 baud, twice that in the modes with 32,000 bytes, and half at 19200 baud.
+- Colors that a program sends to the display chip itself, past the BIOS, come out wrong.
+
+### Limits
+
+- Breakpoints need memory that can be written. In the BIOS you can step, but not set one. `INT` instructions run to their end, except in ROM, where `n` and `s` go into them.
+- Ctrl+C works through the timer interrupt. It cannot stop a program that has switched off interrupts or taken over `INT 08h`. Then only `Alt+Reset` helps.
+- Inside MS-DOS, for example while the program waits for a key, `q` cannot end it. Press the key first.
+- The program must leave the RS-232 module alone. The clock and the program's own interrupts go on while it is stopped.
+- It needs MS-DOS, so it cannot debug a program in a cartridge.
+
+Cable, speed, second module and Windows are as for [`transfer.py`](#serial-file-transfer): `REMOTE 19200 2` there, `--baud 19200` here. The Mindset's half is [`examples/remote.asm`](examples/remote.asm). For the whole path from source to cartridge, see [Developer Workflow](../docs/developer-workflow.md).
 
 ## BASIC programs
 
@@ -482,10 +567,13 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `logo.py`: all 36 views were compared pixel by pixel with the screen in Mindset_Rust, with no differences: the original logo on BIOS 1.07 and 2.10, and six new ones, one of them on a patched BIOS. Putting the extracted logo back gives the identical ROM. No changed ROM has been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.
+- `makecart.py pack` was run in Mindset_Rust from slot 1 on BIOS 1.07 and slot 2 on 2.10: five programs, 18 programs with the longest names, keyboard and joystick, coming back to the menu, and `Esc` on to MS-DOS. A modified emulator with 32 KB of memory ran the menu in both slots, a game and the hardware tester, and refused a 32 KB picture. It has **not** been put into EPROMs.
 - `basic.py` was compared with Mindset GW-BASIC 2.01 itself in Mindset_Rust: 390 lines, among them many odd ones, went through both. The results were the same except for the last digit of 7 numbers out of 1,560, where BASIC rounds less exactly. When showing numbers it also rounds better: `97.228` where `LIST` says `97.22799`. Thirteen old programs came out unchanged after going to text and back, apart from one such number.
 - `cartspeed.py` was run in Mindset_Rust on both BIOS versions, in both slots and from MS-DOS. A modified emulator that sometimes gave wrong data without the wait state stood in for slow chips: the program reported wrong reads there, none with the wait state, and did not crash.
 - `ramcart.py` was run in Mindset_Rust under MS-DOS on BIOS 1.07, with files of 16 and 64 KB, one of them with the wait state, and once on 2.10. The cartridge then held the same bytes as the file, also in a modified emulator where a single byte destroys its neighbor. The 16 KB program started from both slots on 1.07, and the 64 KB one from slot 1 on both versions. A damaged, empty, too big or missing file, a different kind of file, ROM, an empty slot and a cartridge that is too small were all refused. The message about a failed comparison was never provoked. It has **not** been used with a real RAM cartridge.
 - `transfer.py` was run in Mindset_Rust over its TCP connection. A 60,000-byte file and others went there and back unchanged: on BIOS 1.07 at 19200 and 93750 baud, and on 2.10 at 9600 and 46875. So did a file over a line that damaged or lost bytes, and `install` worked on both. A full disk, an empty drive and existing files gave the right message. It has **not** been used with a real serial port, cable or Mindset. The unit tests use a pretend port on Mac and Linux; the Windows part and unusual baud rates on real ports were never run.
+- `debugger.py` was run in Mindset_Rust over its TCP connection, on BIOS 1.07 and 2.10 at 9600 and 19200 baud, and on 1.07 at 46875. It loaded two `.COM` test programs and the game Catch, and on 1.07 a 70 KB `.EXE` as well. Breakpoints, steps through instructions that change the interrupt flag, steps in the BIOS and DOS, a division by zero, stopping a running game, `detach` and `attach` worked. It could not stop a program with interrupts switched off, and said so. Over a line that damaged one byte in 400, a session of 28 commands gave the right results. The names from the C Starter Kit's map were tried with Brick Break on 1.07. It has **not** been used with a real serial port or Mindset. A real 80186 may treat single steps a little differently.
+- `debugger.py screen` was compared dot by dot with Mindset_Rust's own screenshot: on BIOS 1.07 in all seven Mindset modes, the second frame buffer, and PC modes 1, 3, 4 and 6; on 2.10 in mode 2, PC mode 3, the second frame buffer, and the second big one that only the Mindset II has. All were the same, apart from the blinking cursor in PC mode 3. On both versions the game Catch ran on after each picture. The same limits apply: no real serial port, no real Mindset.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.
 - `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.

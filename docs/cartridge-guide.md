@@ -131,6 +131,8 @@ cat eproms/game_lo.bin eproms/game_lo.bin eproms/game_lo.bin eproms/game_lo.bin 
 cat eproms/game_hi.bin eproms/game_hi.bin eproms/game_hi.bin eproms/game_hi.bin > hi256.bin
 ```
 
+To put several programs on one board, with a menu to choose from, use [`makecart.py pack`](../tools/README.md#several-programs-on-one-cartridge) instead of `build`.
+
 ### Other Chips
 
 - **27C64 and 27C128** need +5 V on pin 27. On this board it carries A15, so use a 27C256 instead.

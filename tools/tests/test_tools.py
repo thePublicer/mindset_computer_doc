@@ -16,7 +16,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, basic, biospatch, blitinfo, bootrom, cartspeed, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
+import animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -695,7 +695,7 @@ class Cartridge(unittest.TestCase):
             self.assertFalse(makecart.describe(bad)[1])
 
     def test_loader_is_whole_instructions(self):
-        for on_exit in ("next", "restart"):
+        for on_exit in ("next", "restart", "menu"):
             for payload in (self.PROGRAM, self.PROGRAM.ljust(40000, b"\0")):
                 c = makecart.loader(payload, on_exit)
                 image, labels = c.build(), c.labels
@@ -715,6 +715,45 @@ class Cartridge(unittest.TestCase):
         with self.assertRaises(ToolError):
             makecart.build(bytes(20000), size=0x4000)
 
+    def test_pack(self):
+        programs = [("One", self.PROGRAM), ("Tw\u00f6", self.PROGRAM[:-1] + b"!$"), ("Three", b"\xC3")]
+        image = makecart.pack(programs, "My games")
+        self.assertEqual(len(image), 0x4000)
+        self.assertEqual(struct.unpack_from("<2sHHH", image), (b"AD", 0x15, 4, 0))
+        self.assertTrue(makecart.describe(image)[1])
+        menu = image.index(makecart.MENU[:100])
+        self.assertEqual(menu % 2, 0)
+        at = menu + len(makecart.MENU) - 36
+        self.assertEqual(struct.unpack_from("<HB", image, at), (menu, 3))
+        self.assertEqual(image[at + 3:at + 36], b"My games".ljust(33, b"\0"))
+        for i, (title, payload) in enumerate(programs):
+            entry = at + 36 + i * 37
+            off, words = struct.unpack_from("<HH", image, entry)
+            self.assertEqual(off % 2, 0)
+            self.assertEqual(image[off:off + words * 2][:len(payload)], payload)
+            self.assertEqual(words, (len(payload) + 1) // 2)
+            self.assertEqual(image[entry + 4:entry + 37].rstrip(b"\0"), title.encode("cp437"))
+
+    def test_pack_is_exact_about_space(self):
+        """The biggest size that is accepted still has room for the checksum."""
+        def full(size):
+            return makecart.pack([("A", bytes(30000)), ("B", b"\x90" * size)])
+        most = next(n for n in range(34000, 30000, -2) if self.fits(full, n))
+        image = full(most)
+        self.assertEqual((len(image), makecart.word_sum(image)), (0x10000, 0))
+        self.assertIn(b"\x90" * most, image)
+        for wrong in ([], [("A", b"\xC3")] * 19, [("", b"\xC3")], [("x" * 33, b"\xC3")],
+                      [("\u4e00", b"\xC3")], [("A", b"")], [("A", b"MZ" + bytes(90))]):
+            with self.assertRaises(ToolError):
+                makecart.pack(wrong)
+
+    @staticmethod
+    def fits(make, size):
+        try:
+            return bool(make(size))
+        except ToolError:
+            return False
+
     def test_warns_about_dos_calls(self):
         self.assertEqual(makecart.missing_calls(self.PROGRAM), [])
         opens = bytes([0xB8, 0x00, 0x3D, 0xCD, 0x21, 0xCD, 0x27])
@@ -731,6 +770,13 @@ class Cartridge(unittest.TestCase):
                                       capture_output=True).returncode
             self.assertEqual(tool("build", com, "-o", image), 0)
             self.assertNotEqual(tool("build", com, "-o", com), 0)
+            both = os.path.join(d, "both.bin")
+            self.assertEqual(tool("pack", com, "Again=" + com, "-o", both), 0)
+            with open(both, "rb") as f:
+                image_of_both = f.read()
+            self.assertIn(b"\0A\0", image_of_both)
+            self.assertIn(b"\0Again\0", image_of_both)
+            self.assertNotEqual(tool("pack", com, "-o", com), 0)
             self.assertEqual(tool("info", image), 0)
             self.assertEqual(tool("split", image, "-d", d), 0)
             self.assertNotEqual(tool("split", image, "-d", d), 0)       # never overwrites
@@ -1031,8 +1077,8 @@ ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
 
 class Embedded(unittest.TestCase):
     """Programs for the Mindset whose machine code is kept inside a tool."""
-    PROGRAMS = {"cartspeed": cartspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
-                "transfer": transfer.PROGRAM}
+    PROGRAMS = {"cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
+                "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM}
 
     @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
     def test_programs_match_their_sources(self):
@@ -1155,6 +1201,122 @@ class PretendMindset:
         return 0, b""
 
 
+class PretendRemote(PretendMindset):
+    """What remote.asm does, with memory and a processor that knows a few instructions."""
+    PSP = 0x1000
+
+    def __init__(self, noise=0, rom=0x100000):
+        super().__init__(noise)
+        self.memory, self.rom = bytearray(1 << 20), rom
+        self.regs, self.reason, self.loaded, self.running = [0] * 14, b"\0", False, False
+        self.events, self.traps = b"", 0
+
+    def take(self, data):
+        if data.strip(b"\x03") == b"":
+            if self.running:
+                return self.stop(b"k")
+            return b""
+        if self.running:
+            return b""
+        answer = super().take(data)
+        if self.running:
+            answer += self.execute()
+        elif self.killed:
+            self.killed = self.loaded = False
+            answer += self.stop(b"x")
+        return answer
+
+    killed = False
+
+    def do(self, command, data):
+        if command == "H":
+            return 0, b"D\x01"
+        if command == "S":
+            return 0, self.state()
+        if command == "W":
+            self.regs = list(struct.unpack("<14H", data))
+        elif command == "M":
+            off, seg, size = struct.unpack("<HHH", data)
+            return 0, bytes(self.memory[seg * 16 + off:seg * 16 + off + size])
+        elif command == "P":
+            off, seg = struct.unpack_from("<HH", data)
+            self.poke(seg * 16 + off, data[4:])
+        elif command == "I":
+            return 0, struct.pack("<H", self.control)
+        elif command == "L":
+            self.loaded, self.reason = True, b"\0"
+        elif command == "K":
+            self.killed = True
+        elif command == "G":
+            self.step, self.saved = data[0], []
+            for i in range(1, len(data), 4):
+                off, seg = struct.unpack_from("<HH", data, i)
+                at = seg * 16 + off
+                self.saved.append((at, self.memory[at:at + 1]))
+                self.poke(at, b"\xCC")
+                if self.memory[at] != 0xCC:
+                    self.restore()
+                    return debugger.BAD_BREAK, b""
+            self.running = True
+        return 0, b""
+
+    def poke(self, at, data):
+        if at < self.rom:
+            self.memory[at:at + len(data)] = data
+
+    def restore(self):
+        while self.saved:
+            self.poke(*self.saved.pop())
+
+    control = 0x9100                                    # the display control register
+
+    def state(self):
+        return struct.pack("<cBHH14H", self.reason, 0, self.PSP, 0x2000, *self.regs)
+
+    def stop(self, reason):
+        self.running, self.reason = False, reason
+        self.restore()
+        return self.dirt(self.pack(0, debugger.STOPPED, self.state()))
+
+    def execute(self):
+        r = dict(zip(debugger.NAMES, self.regs))
+        for _ in range(100):
+            at = r["cs"] * 16 + r["ip"]
+            op = self.memory[at]
+            stack = r["ss"] * 16 + r["sp"]
+            if op == 0x90:                              # nop
+                r["ip"] += 1
+            elif op == 0x43:                            # inc bx
+                r["bx"], r["ip"] = r["bx"] + 1, r["ip"] + 1
+            elif op == 0xEB:                            # jmp short
+                r["ip"] += 2 + disasm.signed(self.memory[at + 1])
+            elif op == 0xE8:                            # call
+                self.memory[stack - 2:stack] = struct.pack("<H", r["ip"] + 3)
+                r["sp"] -= 2
+                r["ip"] += 3 + struct.unpack_from("<h", self.memory, at + 1)[0]
+            elif op == 0xC3:                            # ret
+                r["ip"], = struct.unpack_from("<H", self.memory, stack)
+                r["sp"] += 2
+            elif op == 0xCC:
+                r["ip"] += 1
+                self.regs = list(r.values())
+                return self.stop(b"b")
+            elif op == 0xCD:
+                if self.step:
+                    raise AssertionError("never single-step an INT")
+                self.loaded, r["ax"] = False, 5
+                self.regs = list(r.values())
+                return self.stop(b"e")
+            else:
+                raise AssertionError(f"unknown instruction {op:02X}")
+            self.regs = list(r.values())
+            if self.step:
+                self.traps += 1
+                assert not r["flags"] & debugger.IF     # an interrupt would get in between
+                return self.stop(b"s")
+        return b""                                      # it runs on
+
+
 class PretendPort:
     baud = 9600
 
@@ -1167,6 +1329,180 @@ class PretendPort:
     def read(self, seconds):
         data, self.waiting = self.waiting[:100], self.waiting[100:]
         return data
+
+
+class DebuggerTest(unittest.TestCase):
+    #   100 call 10A   103 inc bx   104 nop   105 jmp 103   107 int 20h   10A inc bx   10B ret
+    CODE = bytes.fromhex("E80700 43 90 EBFC CD20 90 43 C3")
+
+    def start(self, code=CODE, noise=0, **more):
+        far, said = PretendRemote(noise, **more), []
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.com")
+            with open(path, "wb") as f:
+                f.write(code)
+            link = debugger.Monitor(PretendPort(far))
+            link.QUIET = 0
+            link.hello()
+            d = debugger.Debugger(link, path, ["B:one.txt", "x"], {"main": 0x100, "sub": 0x10A},
+                                  said.append)
+            d.load()
+        return far, d, said
+
+    def test_loading(self):
+        far, d, _ = self.start()
+        psp = far.PSP * 16
+        self.assertEqual(far.memory[psp + 0x100:psp + 0x10C], self.CODE)
+        self.assertEqual(far.memory[psp + 0x80:psp + 0x8E], b"\x0C B:one.txt x\r"[:14])
+        self.assertEqual(far.memory[psp + 0x5C:psp + 0x68], b"\x02ONE     TXT")
+        self.assertEqual((d.here, d.regs["sp"]), ((far.PSP, 0x100), 0xFFFE))
+
+    def test_breakpoints(self):
+        for noise in (0, 0.15):
+            far, d, said = self.start(noise=noise)
+            with mock.patch("time.sleep"):
+                d.do("b sub")
+                d.do("g")
+                self.assertEqual(d.here, (far.PSP, 0x10A))
+                self.assertIn("breakpoint", said)
+                self.assertEqual(far.memory[far.PSP * 16 + 0x10A], 0x43)    # put back
+                d.do("bc *")
+                d.do("b 103")
+                for want in (1, 2, 3):                  # the one we stand on must not hold us
+                    d.do("g")
+                    self.assertEqual((d.here[1], d.regs["bx"]), (0x103, want))
+                self.assertTrue(d.regs["flags"] & debugger.IF)
+
+    def test_steps(self):
+        far, d, said = self.start()
+        d.do("n")                                       # over the call
+        self.assertEqual((d.here[1], d.regs["bx"]), (0x103, 1))
+        self.assertNotIn("breakpoint", said)
+        d.do("r ip=100")
+        d.do("s 2")                                     # into it
+        self.assertEqual((d.here[1], d.regs["bx"]), (0x10B, 2))
+        d.do("r ip=107")
+        d.do("s")
+        self.assertIn("The program has ended, result 5.", said)
+        with self.assertRaisesRegex(ToolError, "ended"):
+            d.do("g")
+
+    def test_flags(self):
+        """Instructions that a single step would get wrong."""
+        far, d, _ = self.start(bytes.fromhex("FA 9C FB 9D CD21") + b"\x90" * 10, rom=0x20000)
+        far.memory[0x84:0x88] = struct.pack("<HH", 0x20, 0x2000)
+        far.memory[0x20020] = 0xCF
+        d.do("s 4")
+        self.assertEqual((d.here[1], d.regs["flags"] & debugger.IF, far.traps), (0x104, 0, 0))
+        d.imitate(d.code())                             # the INT, then its IRET
+        self.assertEqual(d.here, (0x2000, 0x20))
+        d.do("s")
+        self.assertEqual((d.here, d.regs["sp"]), ((far.PSP, 0x106), 0xFFFE))
+
+    def test_stopping(self):
+        far, d, said = self.start()
+        d.do("run 0")
+        self.assertIn("stopped", said)
+        d.do("q")
+        self.assertFalse(far.loaded)
+
+    def test_commands(self):
+        far, d, said = self.start()
+        d.do('e 200 41 "B C"')
+        del said[:]
+        d.do("m 200 5")
+        self.assertEqual(said, ["1000:0200  41 42 20 43 00" + " " * 35 + "AB C."])
+        d.do("r ah=12")
+        self.assertEqual(d.regs["ax"], 0x1200)
+        d.do("d sub 1")
+        self.assertEqual(said[-2:], ["sub:", "1000:010A  43             inc bx"])
+        for wrong in ("zz", "m nowhere", "r ax", "e 200 123", "g 1 2 3", "bc 5", "s x", "r al=100"):
+            with self.assertRaises(ToolError, msg=wrong):
+                d.do(wrong)
+        far.rom = 0x10200
+        with self.assertRaisesRegex(ToolError, "ROM"):
+            d.do("b 200")
+
+    def test_screen(self):
+        """Every way the display works, against the same picture made by makeimage.py."""
+        #   control, mode, buffer, palette entry of each color, offset of line y
+        plain = [(0x0500, 0), (0x0300, 1), (0x0100, 2), (0x0200, 3), (0x0000, 4), (0x0B00, 5), (0x0A00, 6)]
+        for control, mode in plain:
+            w, h, bpp = MODES[mode]
+            hard = {(320, 1): (0, 1), (320, 2): (0, 1, 4, 5), (320, 4): range(16), (640, 1): (0, 4),
+                    (640, 2): (0, 4, 8, 12)}[w, bpp]
+            for second in (False, True) if w * h * bpp // 8 <= 16000 else (False,):
+                pixels = random.Random(mode).randbytes(w * h * bpp // 8)
+                rows = unpack_rows(pixels, w, h, bpp)
+                self.see(control | (0x4000 if second else 0), 0xB8000 + 16000 * second, pixels,
+                         rows, hard)
+        for control, w, bpp, hard in ((0x2100, 320, 2, (0, 1, 4, 5)), (0x2000, 640, 1, (0, 4))):
+            even, odd = random.Random(1).randbytes(8000), random.Random(2).randbytes(8000)
+            rows = [None] * 200
+            rows[0::2], rows[1::2] = unpack_rows(even, w, 100, bpp), unpack_rows(odd, w, 100, bpp)
+            self.see(control, 0xB8000, even + bytes(192) + odd, rows, hard)
+        pixels = random.Random(9).randbytes(32000)      # Mindset II, second big buffer
+        self.see(0x0100, 0xB0000, pixels, unpack_rows(pixels, 320, 200, 4), range(16), flags=0x480)
+        with self.assertRaisesRegex(ToolError, "unknown"):
+            debugger.layout(0x0700)
+
+    def see(self, control, at, pixels, rows, hard, flags=0x408):
+        far = PretendRemote()
+        far.control = control
+        far.memory[at:at + len(pixels)] = pixels
+        far.memory[0x415:0x417] = struct.pack("<H", flags)
+        words = [0x1FF & 37 * i for i in range(16)]
+        far.memory[0xBBE80 + 0x3E90:0xBBE80 + 0x3EB0] = struct.pack(">16H", *words)
+        if len(pixels) > 0x7D10:
+            self.fail("this would overwrite the colors")
+        got = debugger.picture(debugger.Monitor(PretendPort(far)))
+        self.assertEqual((len(got), len(got[0])), (400, 640))
+        wide, high = 640 // len(rows[0]), 400 // len(rows)
+        for y in range(0, 400, 7):
+            want = [word_rgb(words[hard[p]]) for p in rows[y // high] for _ in range(wide)]
+            self.assertEqual(got[y], want, f"control {control:04X}, line {y}")
+
+    def test_screen_of_a_running_program(self):
+        for running in (True, False):
+            far, d, _ = self.start()
+            if running:
+                d.do("detach")
+            self.assertEqual(far.running, running)
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, "s.png")
+                with mock.patch("transfer.SerialPort", lambda *_: PretendPort(far)), \
+                        mock.patch("sys.argv", ["debugger.py", "screen", "x", path]), \
+                        mock.patch("sys.stdout"), mock.patch("sys.stderr"), \
+                        mock.patch.object(PretendPort, "close", lambda _: None, create=True):
+                    debugger.main()
+                    self.assertEqual(far.running, running)      # as it was before
+                    with self.assertRaisesRegex(ToolError, "exists"):
+                        debugger.main()
+                self.assertEqual(len(read_png(path)), 400)
+
+    def test_exe(self):
+        header = struct.pack("<14H", 0x5A4D, 32 + 8, 1, 1, 2, 16, 0xFFFF, 3, 0x80, 0, 2, 1, 28, 0)
+        exe = header + struct.pack("<HH", 4, 0) + b"abcd\x05\x00gh"
+        image, regs, need = debugger.image_of(exe, 0x1000)
+        self.assertEqual(image, b"abcd\x15\x10gh")
+        self.assertEqual((regs, need), (dict(cs=0x1011, ss=0x1013, ip=2, sp=0x80), 16 + 1 + 16))
+        for bad in (exe[:20], exe[:-1], b""):
+            with self.assertRaises(ToolError):
+                debugger.image_of(bad, 0)
+
+    def test_maps(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "x.map")
+            for text in ("Real      Virtual   Name\n00000100  00000100  main\n0000010A  0000010A  main.x\n",
+                         "00000100 T main\n0000010a t main.x\n",
+                         " .text  0x00000100  0x35 a.o\n   0x00000100       main\n   0x0000010a   main.x\n"):
+                with open(path, "w") as f:
+                    f.write(text)
+                self.assertEqual(debugger.read_map(path), {"main": 0x100, "main.x": 0x10A})
+            with open(path, "w") as f:
+                f.write("nothing\n")
+            with self.assertRaises(ToolError):
+                debugger.read_map(path)
 
 
 class Transfer(unittest.TestCase):

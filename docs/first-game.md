@@ -282,7 +282,7 @@ For a real cartridge, split the image into the two EPROMs a cartridge board uses
 tools/makecart.py split catch.bin -d eproms
 ```
 
-See [Cartridge header](peripherals-and-storage.md#cartridge-header) for what the BIOS looks for.
+See [Cartridge header](peripherals-and-storage.md#cartridge-header) for what the BIOS looks for. If you have more programs, put them on the same cartridge [with a menu](../tools/README.md#several-programs-on-one-cartridge).
 
 ---
 
@@ -315,6 +315,7 @@ All four programs were assembled with Yasm 1.3 and run from a cartridge in Minds
 ## See Also
 
 - [Your Second Game: Gem Cave](second-game.md), a platform game that continues from here
+- [Developer Workflow](developer-workflow.md): a build script, a debugger, and the way to a real cartridge
 - [Programming Guide (C & Assembly)](programming-guide.md)
 - [ROM BIOS Reference](bios-reference.md)
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)

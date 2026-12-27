@@ -4,3 +4,4 @@ examples/c-starter/*.o
 examples/c-starter/*.com
 examples/c-starter/*.bin
 examples/c-starter/*.img
+examples/c-starter/*.map

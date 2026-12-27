@@ -3,6 +3,7 @@
 
   makecart.py build game.com -o game.bin              a cartridge ROM image
   makecart.py build game.com -o game.bin --on-exit restart
+  makecart.py pack "Catch=catch.com" ode.com -o games.bin     several programs and a menu
   makecart.py info game.bin                           check a cartridge image
   makecart.py split game.bin -d eproms                low and high EPROM files
   makecart.py join game_lo.bin game_hi.bin -o game.bin
@@ -12,8 +13,10 @@ There is no DOS on a cartridge. The image carries a small stand-in for the simpl
 opening files.
 """
 import argparse
+import base64
 import os
 import struct
+import zlib
 
 from disasm import Program
 from mindset import Com, ToolError, run
@@ -25,7 +28,19 @@ DOS_CALLS = {0x00, 0x01, 0x02, 0x06, 0x07, 0x08, 0x09, 0x0B, 0x0C, 0x25, 0x2C, 0
 # The program runs in RAM, where DOS would have put it: a 256-byte prefix, then the .COM at 100h.
 # The loader keeps its own notes in a part of the prefix that DOS programs do not use.
 SEG_BIG, SEG_SMALL, SP_SMALL = 0x0800, 0x0080, 0x6700    # with and without expansion RAM
-OLD_SP, OLD_SS, OLD_DS, OLD_VECTORS, SCAN = 0x38, 0x3A, 0x3C, 0x3E, 0x46
+OLD_SP, OLD_SS, OLD_DS, OLD_VECTORS, SCAN, LEAVE = 0x38, 0x3A, 0x3C, 0x3E, 0x46, 0x47
+
+# examples/cartmenu.asm, compressed; tests assemble it to check that this is current
+MENU = zlib.decompress(base64.b64decode(
+    "eNqtUEtrE1EUvnfuNJP4SApK6qMkd5G2iKHmikQzTnyApS6kNi4sdaEEM9hYkpSZm9bgJqjItBH37tqIkIUrM9g0QoyOhCnt"
+    "iEhx04UKWUwN1oWaVcg4+Q+exTnfefB955wO2X6qqR7j1/DKA/A8jHxcbRBV4NAbyyLrxm4FAqNfhWsAG/1VFtbOoTJnXoWh"
+    "ddMHu+94dxRJf6twoLbJ2PXT0JyCxQhSoeGlkVDT8Ar76QkB0+PCUSrnO5fpRL4zSaeEuMQEvgaJ9EVwSY4gZ/tN3hFFcsN8"
+    "DVoxFRhHeO8ZRFcV25ssXBqOIJu2vYW/lWB2T4nJHiyF6LPWyDKPunruwHLUDq19dnahRyMxobqZAjsLVsMxDqCB7YapgmrX"
+    "eqJHgZMeroI7hUtMFJycd1dZb+1Pb/f7YGfcun6tgux7b9wsXGEKp3ycFQ6jlbOo7xic3HD73wL4+8XilsN/FzhmACR1sk0+"
+    "kzaxyM+NJTePiraME/SQCYFW5ngbZZnynKKzRIjMMyxXPISUj/kGeoVqA71ZRTcHwcMGG1OZVVv35aM63au61no/775v/ZjW"
+    "1KF2s+8WWmxoMdVv7CrfTRd4rJsscOrTWvtT4LzyId/05DueLBMIaRclKbMg43g6gcfSVJSCOCPhJJXxrJgbxWPybR4nkvIs"
+    "mBDFhIzpjIjFe3PxtJzMpHE2naQjMk6JqYyUGwWYYAz+g/0D9sfPYg=="))
+MENU_TEXT, MENU_MOST = 32, 18                       # characters in a title, programs in the list
 
 
 def loader(payload, on_exit):
@@ -48,7 +63,7 @@ def loader(payload, on_exit):
     c.label("fits").b(0xF3, 0xA5)                               # rep movsw
     c.b(0x06, 0x1F, 0xC7, 0x06).w(0).w(0x20CD)                  # int 20h at the prefix's start
     c.b(0x31, 0xC0, 0xCD, 0x12, 0xC1, 0xE0, 0x06, 0xA3).w(2)    # end of memory, in paragraphs
-    c.b(0xC7, 0x06).w(0x80).w(0x0D00).b(0xC6, 0x06).w(SCAN).b(0)    # no command line
+    c.b(0xC7, 0x06).w(0x80).w(0x0D00).b(0xC7, 0x06).w(SCAN).w(0)    # no command line
     c.b(0x31, 0xC0, 0x8E, 0xC0, 0xFA)                           # es = 0: take over int 20h, 21h
     for i, name in enumerate(("int20", "int21")):
         at, keep = 0x80 + 4 * i, OLD_VECTORS + 4 * i
@@ -62,9 +77,11 @@ def loader(payload, on_exit):
     c.label("int20").b(0xFC, 0xFA).call("ram").b(0x31, 0xC0, 0x8E, 0xC0)
     c.b(0xBE).w(OLD_VECTORS).b(0xBF).w(0x80).b(0xB9).w(4).b(0xF3, 0xA5)
     c.label("leave").b(0xFA, 0x8E, 0x16).w(OLD_SS).b(0x8B, 0x26).w(OLD_SP).b(0xFB)
-    if on_exit == "restart":
+    if on_exit == "menu":
+        c.b(0x80, 0x3E).w(LEAVE).b(0, 0x75, 0x07)               # cmp byte [LEAVE],0 / jne +7
+    if on_exit != "next":
         c.b(0x8E, 0x1E).w(OLD_DS).jmp("start")
-    else:
+    if on_exit != "restart":
         # The BIOS jumped here from a near routine that had saved es si dx cx bx ax. Go back to
         # its caller, which tries the next item in Program Load Priority.
         c.b(0x89, 0xE5, 0x83, 0xC5, 0x04)                       # bp = sp + 4
@@ -140,21 +157,67 @@ def word_sum(data):
 
 def build(payload, on_exit="next", wait=False, size=0):
     """A complete cartridge image from the contents of a .COM file."""
-    if payload[:2] in (b"MZ", b"ZM"):
-        raise ToolError("this is an .EXE program; only .COM programs fit the loader")
-    if not payload:
-        raise ToolError("the program is empty")
+    check(payload)
     c = loader(payload, on_exit)
     room = 0x10000 - 2                              # the last word balances the checksum
     if len(c.code) > room or len(payload) > Com.MAX:
         extra = max(len(c.code) - room, len(payload) - Com.MAX)
         raise ToolError(f"the program is {extra} bytes too big for a cartridge")
     c.MAX = 0x10000
-    image = c.build()
+    return fill(c.build(), wait, size)
+
+
+def check(payload):
+    if payload[:2] in (b"MZ", b"ZM"):
+        raise ToolError("this is an .EXE program; only .COM programs fit the loader")
+    if not payload:
+        raise ToolError("the program is empty")
+
+
+def fill(image, wait, size):
+    """Use the smallest EPROMs that hold this, or the size asked for."""
     fit = [s for s in SIZES if s >= max(size, len(image) + 2)]
     if size and fit[0] != size:
         raise ToolError(f"the program needs a {fit[0] // 1024} KB cartridge")
     return finish(image, fit[0], wait)
+
+
+def pack(programs, heading="", wait=False, size=0):
+    """A cartridge image with a menu. programs: (title, contents of a .COM file) pairs."""
+    if not 1 <= len(programs) <= MENU_MOST:
+        raise ToolError(f"a cartridge menu holds 1 to {MENU_MOST} programs")
+
+    def text(s):
+        try:
+            raw = s.encode("cp437")
+        except UnicodeEncodeError:
+            raw = b""
+        if not 0 < len(raw) <= MENU_TEXT or min(raw) < 32:
+            raise ToolError(f"{s!r}: a title has 1 to {MENU_TEXT} characters that a PC can show")
+        return raw.ljust(MENU_TEXT + 1, b"\0")
+
+    entry = 4 + MENU_TEXT + 1
+    base = MENU[:-(2 + 1 + MENU_TEXT + 1)]              # the part that is filled in here
+    length = len(MENU) + entry * len(programs)
+    start = loader(bytes(length), "menu").labels["program"]
+    at, table, body = start + length + (length & 1), b"", b"" if length % 2 == 0 else b"\0"
+    for title, payload in programs:
+        try:
+            check(payload)
+        except ToolError as e:
+            raise ToolError(f"{title}: {e}") from None
+        if len(payload) > Com.MAX:
+            raise ToolError(f"{title}: the program is {len(payload) - Com.MAX} bytes too big")
+        payload += b"\0" * (len(payload) & 1)
+        table += struct.pack("<HH", at & 0xFFFF, len(payload) // 2) + text(title)
+        body += payload
+        at += len(payload)
+    if at > 0x10000 - 2:                                # the last word balances the checksum
+        raise ToolError(f"these programs are {at - 0x10000 + 2} bytes too big for one cartridge")
+    menu = base + struct.pack("<HB", start, len(programs)) + text(heading or "Choose a program") + table
+    c = loader(menu, "menu")
+    c.MAX = 0x10000
+    return fill(c.build() + body, wait, size)
 
 
 def save_program(program, path, force, wait=False):
@@ -239,6 +302,15 @@ def main():
                    help="ask for one wait state, for slow EPROMs")
     s.add_argument("--size", type=int, choices=[n // 1024 for n in SIZES], default=0,
                    help="cartridge size in KB (default: the smallest that fits)")
+    s = sub.add_parser("pack")
+    s.add_argument("programs", nargs="+", metavar="[TITLE=]FILE",
+                   help=f"up to {MENU_MOST} .COM files; without a title, the file's name is shown")
+    s.add_argument("-o", "--output", required=True)
+    s.add_argument("--heading", default="", help="the line above the menu")
+    s.add_argument("--wait-state", action="store_true",
+                   help="ask for one wait state, for slow EPROMs")
+    s.add_argument("--size", type=int, choices=[n // 1024 for n in SIZES], default=0,
+                   help="cartridge size in KB (default: the smallest that fits)")
     s = sub.add_parser("info")
     s.add_argument("image")
     s = sub.add_parser("split")
@@ -257,6 +329,21 @@ def main():
               f"{len(payload)} bytes of program")
         for call in missing_calls(payload):
             print(f"warning: the program may use {call}, which needs DOS")
+    elif a.cmd == "pack":
+        programs, paths = [], []
+        for word in a.programs:
+            title, _, path = word.rpartition("=")
+            title = title or os.path.splitext(os.path.basename(path))[0].capitalize()
+            programs.append((title, read(path)))
+            paths.append(path)
+        image = pack(programs, a.heading, a.wait_state, a.size * 1024)
+        write(a.output, image, paths)
+        used = sum(len(payload) for _, payload in programs)
+        print(f"{len(image) // 1024} KB: two {SIZES[len(image)]} EPROMs, {len(programs)} programs "
+              f"with {used} bytes")
+        for title, payload in programs:
+            for call in missing_calls(payload):
+                print(f"warning: {title} may use {call}, which needs DOS")
     elif a.cmd == "info":
         lines, good = describe(read(a.image))
         print("\n".join(lines))

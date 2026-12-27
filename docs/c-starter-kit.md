@@ -37,6 +37,8 @@ mindset --bios boot.rom --cart1 bricks.bin
 
 Arrow keys or a joystick move the paddle, and the space bar or a button starts the ball. Any other key stops the paddle. `Esc` ends the game.
 
+To find mistakes, `make` also writes `bricks.map` with the names of the functions, for the [debugger](../tools/README.md#debugger).
+
 To begin your own game, copy `bricks.c` to `mygame.c` and build it with `make GAME=mygame`.
 
 ---

@@ -156,14 +156,15 @@ class SerialPort:
 
 
 class MindsetError(ToolError):
-    def __init__(self, code, what):
+    def __init__(self, code, what, errors=ERRORS):
         self.code = code
-        super().__init__(f"{what}: {ERRORS.get(code, f'DOS error {code}')}")
+        super().__init__(f"{what}: {errors.get(code, f'DOS error {code}')}")
 
 
 class Link:
     """Requests to TRANSFER.COM, repeated until a good answer arrives."""
     TRIES = 20
+    PROGRAM, ERRORS = "TRANSFER", ERRORS
 
     def __init__(self, port, patience=30):
         self.port, self.patience = port, patience       # seconds the disk may take
@@ -215,10 +216,10 @@ class Link:
                     break                               # send it again
                 if got[0] == self.number:
                     if got[1]:
-                        raise MindsetError(got[1], what)
+                        raise MindsetError(got[1], what, self.ERRORS)
                     return got[2]
-        raise ToolError("no answer from the Mindset. Is TRANSFER running there, at the same baud "
-                        "rate, and is the cable a null-modem one?")
+        raise ToolError(f"no answer from the Mindset. Is {self.PROGRAM} running there, at the same "
+                        "baud rate, and is the cable a null-modem one?")
 
     def hello(self):
         # A first try can get lost while the Mindset is still starting.
