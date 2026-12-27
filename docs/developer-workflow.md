@@ -133,6 +133,7 @@ There is no need to copy the program to a disk first. After a change, build agai
 | A part of the program is never reached | `b` there, then `g`. If it does not stop, look further up |
 | The debugger says `INVALID INSTRUCTION` | The program ran into data, or your assembler wrote [a 386 instruction](#mistakes-that-cost-time) |
 | `DIVIDE ERROR` | A division by zero, or a result too big for its register |
+| It is too slow | `profile` [shows which parts take the time](../tools/README.md#profiler). The [Graphics Speed Guide](graphics-speed.md) says what to do about drawing |
 | The picture is wrong, or you want to show it to somebody | `screen picture.png` [saves it](../tools/README.md#screen-pictures) on your computer |
 | It only happens in a cartridge | The debugger cannot run there. Check the [calls that a cartridge lacks](../tools/README.md#cartridges) |
 

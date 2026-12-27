@@ -20,6 +20,7 @@ import struct
 import sys
 import time
 import zlib
+from collections import Counter
 
 import disasm
 import transfer
@@ -27,31 +28,35 @@ from mindset import ToolError, run, word_rgb, write_png
 
 # examples/remote.asm, compressed; tests assemble it to check that this is current
 PROGRAM = zlib.decompress(base64.b64decode(
-    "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"
-    "VDOp"))
+    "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"))
 
 HELP = """\
 g                  run until a breakpoint, Ctrl+C or the end       g ADDR   run to an address
@@ -63,6 +68,7 @@ r                  registers              r ax=12  change one
 d [ADDR] [LINES]   disassemble            m [ADDR] [LENGTH]   show memory
 e ADDR 12 34 "AB"  change memory          k [COUNT]           words on the stack
 i PORT  iw PORT    read a port            o PORT VALUE  ow PORT VALUE   write one
+profile [SECONDS]                         run, and show which parts take the time
 save ADDR LENGTH FILE                     copy memory into a file
 screen FILE.png                           save the picture on the Mindset's screen
 restart            begin again            q        end the program, leave REMOTE waiting
@@ -81,6 +87,11 @@ BAD_BREAK, IN_DOS = 2, 4
 REASONS = {"b": "breakpoint", "s": "", "d": "DIVIDE ERROR", "o": "INVALID INSTRUCTION",
            "k": "stopped"}
 CHUNK = 1000
+
+
+TIMER = 1500000 / 23                                    # counts of the Mindset's timer in a second
+SAMPLES, MOST_SAMPLES = 1024, 200                       # that REMOTE can keep; in a second
+ELSEWHERE = "(interrupts and system)"
 
 
 class Monitor(transfer.Link):
@@ -140,6 +151,19 @@ class Monitor(transfer.Link):
             part = min(CHUNK, size - len(data), 0x10000 - at)
             data += self.ask(b"M", struct.pack("<HHH", at, seg, part))
         return bytes(data)
+
+    def profile(self, seconds):
+        """Run for a while. Returns [(address, address after the INT that called it or None)]."""
+        rate = min(MOST_SAMPLES, SAMPLES * 0.97 / seconds)
+        self.ask(b"T", struct.pack("<H", min(round(TIMER / rate), 0xFFFF)))
+        try:
+            self.go(seconds=seconds)
+        finally:
+            off, seg, count, _ = struct.unpack("<4H", self.ask(b"T", b"\0\0"))
+        found = []
+        for ip, cs, back, back_seg in struct.iter_unpack("<4H", self.read(seg, off, count * 8)):
+            found.append(((cs, ip), (back_seg, back) if back_seg else None))
+        return found
 
     def in_word(self, port):
         return struct.unpack("<H", self.ask(b"I", struct.pack("<HB", port, 2)))[0]
@@ -305,8 +329,11 @@ def read_map(path):
     """Names and offsets from a map file of yasm, nasm or GNU ld, or from the output of nm."""
     names = {}
     with open(path, encoding="utf-8", errors="replace") as f:
+        constants = False                               # yasm and nasm list those, too
         for line in f:
-            m = re.fullmatch(r"\s*(?:0x)?([0-9A-Fa-f]+)\s+(?:[0-9A-Fa-f]+\s+|[A-Za-z]\s+)?([A-Za-z_.$?@][\w.$?@]*)\s*",
+            if line.startswith("----"):
+                constants = "No Section" in line
+            m = not constants and re.fullmatch(r"\s*(?:0x)?([0-9A-Fa-f]+)\s+(?:[0-9A-Fa-f]+\s+|[A-Za-z]\s+)?([A-Za-z_.$?@][\w.$?@]*)\s*",
                              line)
             if m and int(m[1], 16) < 0x10000:
                 names[m[2]] = int(m[1], 16)
@@ -735,6 +762,73 @@ class Debugger:
 
     def do_ow(self, port, value):
         self.port_out(port, value, 2)
+
+    def do_profile(self, seconds="10"):
+        self.need_program()
+        seconds = self.number(seconds, 10)
+        if seconds < 1:
+            raise ToolError("at least one second")
+        self.report(self.link.profile(seconds))
+        self.show(self.link.reason)
+
+    def routine(self, address):
+        """The name before an address, without the local ones that have a dot."""
+        seg, off = address
+        if self.base is not None:
+            off += (seg - self.base) * 16
+            below = [o for o, name in self.by_offset.items() if o <= off and "." not in name]
+            if below:
+                return self.by_offset[max(below)]
+        return f"{seg:04X}:{address[1] & 0xFFF0:04X}"
+
+    def service(self, back):
+        """What the INT before this address asks for, as far as the instructions there tell."""
+        seg, off = back
+        data = self.link.read(seg, max(off - 26, 0), min(off, 26))
+        number, ah = data[-1], None
+        for start in range(len(data) - 2):              # any start that leads to the INT may be right
+            pos, known = start, {}
+            while pos < len(data) - 2:
+                insn = disasm.decode(data + bytes(8), pos, pos)
+                if not insn:
+                    break
+                disasm.Program.learn(insn, known)
+                pos += insn.size
+            if pos == len(data) - 2 and "ah" in known:
+                ah = known["ah"]
+                break
+        name = disasm.int_name(number, ah).rpartition(": ")[2] if number in (0xEE, 0xEF) and ah is not None \
+            else disasm.INTS.get(number, "")
+        return " ".join(n for n in (f"INT {number:02X}h", "" if ah is None else f"AH={ah:02X}h", name) if n)
+
+    def report(self, samples):
+        if not samples:
+            self.say("Nothing was measured: the program ended at once, or has switched the timer off.")
+            return
+        own, inside, spots, services = Counter(), Counter(), Counter(), Counter()
+        end = self.link.psp + self.link.size
+        for address, back in samples:
+            if self.link.psp <= address[0] < end:
+                own[self.routine(address)] += 1
+                spots[address] += 1
+            elif back:
+                inside[self.routine(back)] += 1
+                services[back] += 1
+            else:
+                own[ELSEWHERE] += 1
+        part = 100 / len(samples)
+        self.say(f"{len(samples)} samples\n  total    own  BIOS/DOS")
+        for name, count in (own + inside).most_common(12):
+            self.say(f"{count * part:6.1f}% {own[name] * part:5.1f}% {inside[name] * part:8.1f}%  {name}")
+        if services:
+            self.say("Calls of the BIOS and DOS that take the most time:")
+        for back, count in services.most_common(6):
+            at = back[0], back[1] - 2
+            self.say(f"{count * part:6.1f}%  {self.service(back)}  at {self.label(*at) or '%04X:%04X' % at}")
+        if spots:
+            self.say("Places that take the most time:")
+        for (seg, off), count in spots.most_common(5):
+            self.say(f"{count * part:6.1f}%  {seg:04X}:{off:04X}  {self.label(seg, off)}".rstrip())
 
     def do_save(self, where, size, path):
         address, size = self.address(where, "ds"), self.number(size)

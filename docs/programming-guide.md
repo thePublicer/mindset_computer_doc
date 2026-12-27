@@ -213,6 +213,7 @@ In double-buffered modes (`320×200×2`, `320×200×4`, `640×200×2`):
 
 - [Developer Workflow](developer-workflow.md): building, debugging and testing with the tools here
 - [Your First Game](first-game.md) and [Your Second Game](second-game.md): step-by-step tutorials
+- [Graphics Speed Guide](graphics-speed.md): how long each graphics call takes
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [Sound Subsystem (CSP & Stereo)](sound-processor.md)
 - [ROM BIOS Reference](bios-reference.md)

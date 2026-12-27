@@ -90,7 +90,7 @@ The Intel 80186 integrates several peripherals into a **256-byte relocatable Per
 | PCB Offset | Subsystem | Notes |
 | :---: | :--- | :--- |
 | `0x20–0x3E` | **Interrupt Controller** | Manages Timer 0–2, DMA 0–1, and external `INT0–INT3`, plus EOI, Poll, Priority Mask, and In-Service registers |
-| `0x50–0x66` | **3× 16-Bit Timers** | Clocked at `1.5 MHz` (`CLKOUT/4`). Timer 0 drives the system tick (`INT 08h`, default 2.5 ms ticks); Timer 2 can prescale Timers 0/1 or pace DMA |
+| `0x50–0x66` | **3× 16-Bit Timers** | Clocked at `1.5 MHz` (`CLKOUT/4`). Timer 0 drives the system tick (`INT 08h`, 18.2 times a second unless changed); Timer 2 can prescale Timers 0/1 or pace DMA |
 | `0xA0–0xA8` | **Chip-Select Unit** | `UMCS` (Upper ROM), `LMCS` (Lower RAM), `PACS`, `MMCS`, `MPCS` — also configures cartridge memory wait states (0 or 1 wait state) |
 | `0xC0–0xDA` | **2-Channel DMA Controller** | Bus-master memory↔memory, memory↔I/O, and I/O↔I/O (8- or 16-bit, synchronized or unsynchronized bursts) |
 | `0xFE` | **Relocation Register (`RELREG`)** | Bit 12 selects I/O (`0`) vs Memory (`1`) space; bits `[11:0]` set the 256-byte base |
@@ -165,7 +165,7 @@ The Mindset splits the 64 KB x86 I/O space into two halves:
 
 | 80186 Line | Vector | BIOS Name | Priority (0=High) | Connected Hardware Sources |
 | :--- | :---: | :--- | :---: | :--- |
-| **Timer 0** | `0x08` | Timer Interrupt | 4 | 80186 Timer 0 (default 2.5 ms tick; drives `INT 1Ch` & TOD) |
+| **Timer 0** | `0x08` | Timer Interrupt | 4 | 80186 Timer 0 (18.2 times a second by default; drives `INT 1Ch` & TOD) |
 | **DMA 0** | `0x0A` | Refresh / DMA 0 | 1 | 80186 DMA Channel 0 |
 | **DMA 1** | `0x0B` | DMA 1 | — | 80186 DMA Channel 1 (servicing FDC, I/O Trap, or SASI HD) |
 | **`INT0`** | `0x0C` | **Module IRQ** | 3 | Wired-OR of: FDC `INTRQ`, IBM PC I/O Trap `trap_int`, RS-232 UART IRQ, and Rear Expansion Module IRQs |

@@ -16,7 +16,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, gameloader, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
+import animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, gameloader, gfxspeed, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -1077,7 +1077,8 @@ ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
 
 class Embedded(unittest.TestCase):
     """Programs for the Mindset whose machine code is kept inside a tool."""
-    PROGRAMS = {"cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
+    PROGRAMS = {"cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM,
+                "gfxspeed": gfxspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
                 "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM}
 
     @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
@@ -1243,6 +1244,11 @@ class PretendRemote(PretendMindset):
             self.poke(seg * 16 + off, data[4:])
         elif command == "I":
             return 0, struct.pack("<H", self.control)
+        elif command == "T":
+            self.interval, = struct.unpack("<H", data)
+            notes = b"".join(struct.pack("<4H", *n) for n in self.notes)
+            self.memory[0x5000:0x5000 + len(notes)] = notes
+            return 0, struct.pack("<4H", 0, 0x500, len(self.notes), 1024)
         elif command == "L":
             self.loaded, self.reason = True, b"\0"
         elif command == "K":
@@ -1268,6 +1274,7 @@ class PretendRemote(PretendMindset):
         while self.saved:
             self.poke(*self.saved.pop())
 
+    notes = ()                                          # of the profiler
     control = 0x9100                                    # the display control register
 
     def state(self):
@@ -1423,6 +1430,47 @@ class DebuggerTest(unittest.TestCase):
         with self.assertRaisesRegex(ToolError, "ROM"):
             d.do("b 200")
 
+    def test_profile(self):
+        #  100 mov ah,8   102 mov cx,1   105 int EF   107 jmp 100   109 int 21   10B nop
+        far, d, said = self.start(bytes.fromhex("B408 B90100 CDEF EBF7 CD21 90"))
+        d.names, d.by_offset = {}, {0x100: "main", 0x103: "main.in", 0x109: "sub"}
+        psp, bios = far.PSP, 0xF800
+        far.notes = [(0x103, psp, 0, 0)] * 5 + [(0x10B, psp, 0, 0)] + [(0x2000, bios, 0x107, psp)] * 3 \
+            + [(7, bios, 0, 0)]
+        far.memory[psp * 16 + 0x100:psp * 16 + 0x102] = b"\xEB\xFE"     # runs until it is stopped
+        with mock.patch.object(d.link, "go") as go:
+            found = d.link.profile(10)
+            self.assertEqual(go.call_args.kwargs, {"seconds": 10})
+        self.assertEqual(far.interval, 0)                               # switched off again
+        self.assertEqual(found[0], ((psp, 0x103), None))
+        self.assertEqual(found[6], ((bios, 0x2000), (psp, 0x107)))
+        far.memory[psp * 16 + 0x100:psp * 16 + 0x102] = b"\xB4\x08"
+        del said[:]
+        d.report(found)
+        text = "\n".join(said)
+        for line in ("10 samples", "  80.0%  50.0%     30.0%  main", "  10.0%  10.0%      0.0%  sub",
+                     "  30.0%  INT EFh AH=08h BLT Copy  at main.in+2", "  50.0%  1000:0103  main.in",
+                     f"  10.0%  10.0%      0.0%  {debugger.ELSEWHERE}"):
+            self.assertIn(line, text)
+        self.assertEqual(d.service((psp, 0x10B)), "INT 21h DOS")        # nothing says what is in AH
+        with self.assertRaises(ToolError):
+            d.do("profile 0")
+        d.report([])
+        self.assertIn("Nothing", said[-1])
+
+    def test_sampling_fits(self):
+        """The samples of the whole time must fit into the Mindset's list."""
+        far, d, _ = self.start()
+        for seconds in (1, 5, 60, 900):
+            asked = []
+            with mock.patch.object(d.link, "go"), mock.patch.object(
+                    d.link, "ask", lambda c, data=b"": asked.append(data) or struct.pack("<4H", 0, 0, 0, 0)):
+                d.link.profile(seconds)
+            interval, = struct.unpack("<H", asked[0])
+            self.assertGreaterEqual(interval, 326)                      # never over 200 a second
+            if interval < 0xFFFF:
+                self.assertLessEqual(debugger.TIMER / interval * seconds, 1024)
+
     def test_screen(self):
         """Every way the display works, against the same picture made by makeimage.py."""
         #   control, mode, buffer, palette entry of each color, offset of line y
@@ -1499,6 +1547,10 @@ class DebuggerTest(unittest.TestCase):
                 with open(path, "w") as f:
                     f.write(text)
                 self.assertEqual(debugger.read_map(path), {"main": 0x100, "main.x": 0x10A})
+            with open(path, "w") as f:                  # constants are not places in the program
+                f.write("---- No Section ----\n00000102  SIZE\n---- Section .text ----\n"
+                        "00000100  00000100  main\n")
+            self.assertEqual(debugger.read_map(path), {"main": 0x100})
             with open(path, "w") as f:
                 f.write("nothing\n")
             with self.assertRaises(ToolError):

@@ -19,11 +19,12 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`cartspeed.py`](cartspeed.py) | A program that measures cartridges and finds chips that are too slow |
 | [`ramcart.py`](ramcart.py) | A program that copies cartridge files into a RAM cartridge, to try them without EPROMs |
 | [`transfer.py`](transfer.py) | Send files to and from a Mindset over a serial cable |
-| [`debugger.py`](debugger.py) | Stop a program on the Mindset, step through it, look at its memory, and save its screen as a PNG, all from this computer |
+| [`debugger.py`](debugger.py) | Stop a program on the Mindset, step through it, look at its memory, find out what makes it slow, and save its screen as a PNG, all from this computer |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
+| [`gfxspeed.py`](gfxspeed.py) | A program that measures how fast a Mindset draws |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
@@ -310,6 +311,7 @@ The program goes over the cable, so it need not be on a disk. `.EXE` files work 
 | :--- | :--- |
 | `g`, `g ADDR` | Run, or run to an address. **Ctrl+C stops the program** |
 | `run 2` | Run for two seconds, then stop |
+| `profile 10` | Run for ten seconds, then [show which parts take the time](#profiler) |
 | `s`, `n`, `n 5` | Step one instruction. `s` goes into calls, `n` runs them to their end |
 | `b`, `b main`, `bc main`, `bc *` | List, set and remove breakpoints, up to 15 |
 | `r`, `r ax=12` | Show or change registers |
@@ -331,6 +333,35 @@ Numbers are hexadecimal, except counts and seconds. `help` shows the full list. 
 | Yasm | `echo '[map symbols]' > map.inc`, then add `-I . -P map.inc --mapfile=game.map` |
 | NASM | Put `[map symbols game.map]` into the source |
 | C Starter Kit | `make` writes `bricks.map`. Functions marked `static` are not in it |
+
+### Profiler
+
+`profile` lets the program run and looks up to 200 times a second where it is. Then it shows the share of each routine:
+
+```
+- profile 3
+1024 samples
+  total    own  BIOS/DOS
+  97.9%  97.9%      0.0%  wait_frame
+   0.6%   0.6%      0.0%  (interrupts and system)
+   0.5%   0.0%      0.5%  read_input
+   0.4%   0.4%      0.0%  sound_tick
+   0.3%   0.0%      0.3%  set_sound
+Calls of the BIOS and DOS that take the most time:
+   0.5%  INT EEh AH=1Fh Joystick/Mouse I/O  at read_input.joystick+2
+   0.3%  INT EEh AH=25h Set Sound Registers  at set_sound+b
+Places that take the most time:
+  53.5%  0A55:0317  wait_frame.same+4
+```
+
+- **own** is the routine's own instructions. **BIOS/DOS** is the time in calls it makes to the BIOS or DOS.
+- `(interrupts and system)` is what the machine does by itself. In a text mode that is about a third of the time, because the BIOS redraws the screen in every frame.
+- Start with `--map`, or you see addresses instead of names. Labels with a dot count for the routine they are in.
+- Without a number it runs for 10 seconds. It keeps at most 1024 samples, so a longer time gives a better mixture, not more samples. A share can be a few percent off by chance.
+- The program runs about 2% slower meanwhile. The clock and the program's own timer interrupt keep their speed. If the program has taken over `INT 08h` or set its own timer rate, the profiler goes along with that rate.
+- Time with interrupts switched off is counted at the next instruction that allows them.
+
+How long the graphics calls take is in the [Graphics Speed Guide](../docs/graphics-speed.md).
 
 ### Screen pictures
 
@@ -356,6 +387,14 @@ For that, `REMOTE` must be running on the Mindset. Start your program with `debu
 - It needs MS-DOS, so it cannot debug a program in a cartridge.
 
 Cable, speed, second module and Windows are as for [`transfer.py`](#serial-file-transfer): `REMOTE 19200 2` there, `--baud 19200` here. The Mindset's half is [`examples/remote.asm`](examples/remote.asm). For the whole path from source to cartridge, see [Developer Workflow](../docs/developer-workflow.md).
+
+## Graphics speed
+
+```bash
+./gfxspeed.py gfxspeed.com        # or gfxspeed.bin for a cartridge
+```
+
+This program times 22 kinds of drawing in all seven screen modes on the Mindset itself. It takes about a minute. The [Graphics Speed Guide](../docs/graphics-speed.md) has the results from the emulator and explains them. Numbers from a real Mindset would be very welcome.
 
 ## BASIC programs
 
@@ -573,6 +612,8 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `ramcart.py` was run in Mindset_Rust under MS-DOS on BIOS 1.07, with files of 16 and 64 KB, one of them with the wait state, and once on 2.10. The cartridge then held the same bytes as the file, also in a modified emulator where a single byte destroys its neighbor. The 16 KB program started from both slots on 1.07, and the 64 KB one from slot 1 on both versions. A damaged, empty, too big or missing file, a different kind of file, ROM, an empty slot and a cartridge that is too small were all refused. The message about a failed comparison was never provoked. It has **not** been used with a real RAM cartridge.
 - `transfer.py` was run in Mindset_Rust over its TCP connection. A 60,000-byte file and others went there and back unchanged: on BIOS 1.07 at 19200 and 93750 baud, and on 2.10 at 9600 and 46875. So did a file over a line that damaged or lost bytes, and `install` worked on both. A full disk, an empty drive and existing files gave the right message. It has **not** been used with a real serial port, cable or Mindset. The unit tests use a pretend port on Mac and Linux; the Windows part and unusual baud rates on real ports were never run.
 - `debugger.py` was run in Mindset_Rust over its TCP connection, on BIOS 1.07 and 2.10 at 9600 and 19200 baud, and on 1.07 at 46875. It loaded two `.COM` test programs and the game Catch, and on 1.07 a 70 KB `.EXE` as well. Breakpoints, steps through instructions that change the interrupt flag, steps in the BIOS and DOS, a division by zero, stopping a running game, `detach` and `attach` worked. It could not stop a program with interrupts switched off, and said so. Over a line that damaged one byte in 400, a session of 28 commands gave the right results. The names from the C Starter Kit's map were tried with Brick Break on 1.07. It has **not** been used with a real serial port or Mindset. A real 80186 may treat single steps a little differently.
+- The profiler was run in Mindset_Rust on BIOS 1.07 and 2.10 at 19200 baud. A test program with two loops, one twice as long as the other, got 41% and 22%. Catch, Gem Cave and Brick Break, a program that prints through MS-DOS and one that waits for a key gave sensible results. Counting frames against clock ticks showed that the clock stays right, also with a program that hooks `INT 1Ch` or `INT 08h` or sets its own timer rate. It has **not** been used with a real Mindset.
+- `gfxspeed.py` was run in Mindset_Rust from a cartridge on both BIOS versions, from MS-DOS, and with 32 KB of memory in a modified emulator. It has **not** been run on a real Mindset.
 - `debugger.py screen` was compared dot by dot with Mindset_Rust's own screenshot: on BIOS 1.07 in all seven Mindset modes, the second frame buffer, and PC modes 1, 3, 4 and 6; on 2.10 in mode 2, PC mode 3, the second frame buffer, and the second big one that only the Mindset II has. All were the same, apart from the blinking cursor in PC mode 3. On both versions the game Catch ran on after each picture. The same limits apply: no real serial port, no real Mindset.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.

@@ -14,6 +14,9 @@
 
 BLOCK       equ 1024
 BREAKPOINTS equ 16
+SAMPLES     equ 1024                    ; for the profiler, 8 bytes each
+DEPTH       equ 48                      ; words of the stack to search for the caller
+TIMER_COUNT equ 0FF50h                  ; 80186 timer 0, and its highest count
 STOPPED     equ 40h
 DAMAGED     equ 0FFh
 KEY_ESC     equ 27
@@ -146,6 +149,8 @@ commands:
         dw      new_program
         db      'G'
         dw      go
+        db      'T'
+        dw      profile
         db      'K'
         dw      kill
         db      'Q'
@@ -378,6 +383,28 @@ remove_breaks:
 .end:   pop     es
         ret
 
+; Note where the program is, again and again while it runs. Data: timer counts from one time to the
+; next (65217 are a second), or 0 to stop that. Gives offset and segment of the notes, how many
+; there are, and how many fit.
+profile:
+        lodsw
+        mov     [interval],ax
+        mov     cx,[count]
+        test    ax,ax
+        jz      .tell
+        xor     cx,cx
+        mov     [count],cx
+.tell:  mov     ax,samples
+        stosw
+        mov     ax,cs
+        stosw
+        mov     ax,cx
+        stosw
+        mov     ax,SAMPLES
+        stosw
+        mov     cx,8
+        jmp     good
+
 ; End the program as if it had asked DOS for it.
 kill:   cmp     byte [loaded],0
         jne     .loaded
@@ -430,6 +457,7 @@ end_debugger:
 ; ---------------------------------------------------------------- running and stopping
 
 resume: cli
+        call    fast_timer
         mov     byte [running],1
         mov     ss,[r_ss]
         mov     sp,[r_sp]
@@ -465,7 +493,12 @@ ignore: iret
 
 ; The BIOS does its work first. Then: has a byte arrived?
 on_timer:
-        pushf
+        cmp     word [cs:interval],0
+        je      .bios
+        call    sample
+        jz      .bios
+        iret                            ; one of the additional interrupts
+.bios:  pushf
         call    far [cs:vectors+8*4]
         cmp     byte [cs:running],0
         je      ignore
@@ -480,7 +513,7 @@ on_timer:
         in      al,dx
         cmp     al,3
         jne     .old
-        mov     byte [cs:patience],200
+        mov     byte [cs:patience],10
 .old:   cmp     byte [cs:patience],0
         jne     .want
         jmp     .no
@@ -523,6 +556,7 @@ stop:   mov     byte [cs:running],0
         mov     sp,stack_end
         mov     es,ax
         cld
+        call    normal_timer
         call    remove_breaks
         sti
 
@@ -550,6 +584,7 @@ ended:  cli
         mov     es,ax
         mov     ss,ax
         mov     sp,stack_end
+        call    normal_timer
         call    remove_breaks
         mov     si,hooks                ; give back the vectors
         xor     ax,ax
@@ -578,6 +613,163 @@ ended:  cli
         call    print
 .own:   mov     byte [loaded],0
         jmp     report
+
+; ---------------------------------------------------------------- profiler
+
+; Timer 0 comes 18.2 times a second. Make it come more often if the profiler wants that. The BIOS
+; still gets as many as before. Nothing to do if the program has taken over the timer.
+fast_timer:
+        cmp     word [interval],0
+        je      .end
+        mov     dx,TIMER_COUNT+2
+        in      ax,dx
+        mov     [normal],ax
+        mov     [fast],ax
+        mov     word [divide],1
+        mov     word [left],1
+        xor     dx,dx
+        mov     es,dx
+        mov     cx,cs
+        cmp     [es:8*4+2],cx
+        push    ds
+        pop     es
+        jne     .end
+        div     word [interval]
+        test    ax,ax
+        jz      .end
+        mov     [divide],ax
+        mov     [left],ax
+        mov     cx,ax
+        mov     ax,[normal]
+        xor     dx,dx
+        div     cx
+        mov     [fast],ax
+        jmp     short set_timer
+.end:   ret
+
+normal_timer:
+        cmp     word [interval],0
+        je      .end
+        mov     dx,TIMER_COUNT+2
+        in      ax,dx
+        cmp     ax,[fast]
+        jne     .end                    ; the program has set it: leave it alone
+        mov     ax,[normal]
+        mov     [fast],ax
+        jmp     short set_timer
+.end:   ret
+
+; ax = the highest count
+set_timer:
+        push    ax
+        xor     ax,ax
+        mov     dx,TIMER_COUNT
+        out     dx,ax
+        pop     ax
+        inc     dx
+        inc     dx
+        out     dx,ax
+        ret
+
+; Called by on_timer. Zero flag set: this one is for the BIOS too.
+sample: push    bp
+        mov     bp,sp                   ; bp+4 = ip, cs and flags of what was interrupted
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        push    si
+        push    di
+        push    ds
+        push    es
+        push    cs
+        pop     ds
+        mov     dx,0FF22h               ; 80186 interrupt controller: done with the timer. The
+        mov     ax,8                    ; screen's interrupt gets lost if it has to wait
+        out     dx,ax
+        sti
+        cld
+        mov     dx,TIMER_COUNT+2
+        in      ax,dx
+        cmp     ax,[fast]
+        je      .ours
+        mov     [fast],ax               ; the program has set its own rate
+        mov     [normal],ax
+        mov     word [divide],1
+        mov     word [left],1
+.ours:  xor     ax,ax
+        mov     es,ax
+        mov     ax,cs
+        cmp     [es:8*4+2],ax
+        je      .hooked
+        cmp     word [divide],1
+        je      .hooked
+        call    normal_timer            ; it has taken over the interrupt, and wants the usual rate
+        mov     word [divide],1
+        mov     word [left],1
+.hooked:
+        cmp     byte [running],0
+        je      .done
+        mov     bx,[count]
+        cmp     bx,SAMPLES
+        jae     .done
+        inc     word [count]
+        shl     bx,3
+        add     bx,samples
+        mov     ax,[bp+4]
+        mov     [bx],ax
+        mov     ax,[bp+6]
+        mov     [bx+2],ax
+        mov     word [bx+4],0
+        mov     word [bx+6],0
+        call    .inside
+        jb      .done
+        lea     si,[bp+10]              ; in the BIOS or DOS. Who called it? Look for an address in
+        mov     cx,DEPTH                ; the program that follows an INT
+.next:  mov     ax,[ss:si+2]
+        call    .inside
+        jae     .no
+        mov     es,ax
+        mov     di,[ss:si]
+        cmp     byte [es:di-2],0CDh
+        je      .found
+.no:    inc     si
+        inc     si
+        loop    .next
+        les     si,[dos_busy]           ; DOS has its own stack, but notes the one of the program
+        cmp     byte [es:si],0
+        je      .done
+        mov     es,[psp]
+        les     si,[es:2Eh]
+        mov     ax,[es:si+14h]
+        call    .inside
+        jae     .done
+        mov     di,[es:si+12h]
+.found: mov     [bx+4],di
+        mov     [bx+6],ax
+.done:  dec     word [left]
+        jnz     .end
+        mov     ax,[divide]
+        mov     [left],ax
+        xor     ax,ax                   ; zero flag
+.end:   pop     es
+        pop     ds
+        pop     di
+        pop     si
+        pop     dx
+        pop     cx
+        pop     bx
+        pop     ax
+        pop     bp
+        ret
+
+; Carry set if segment ax belongs to the program. Keeps ax.
+.inside:
+        push    ax
+        sub     ax,[psp]
+        cmp     ax,[psp_size]
+        pop     ax
+        ret
 
 ; ---------------------------------------------------------------- serial port
 
@@ -901,6 +1093,12 @@ port_number     dw 0
 divisor         dw 10
 port            dw 0
 break_count     dw 0
+interval        dw 0                    ; of the profiler, 0 = off
+count           dw 0
+normal          dw 0                    ; highest counts of the timer
+fast            dw 0
+divide          dw 1                    ; interrupts for each one that the BIOS gets
+left            dw 1
 then            dw 0
 psp             dw 0
 psp_size        dw 0
@@ -949,5 +1147,6 @@ break_list      resb BREAKPOINTS*5
                 alignb 2
 vectors         resw 512
 crc_table       resw 256
+samples         resb SAMPLES*8
                 resb 768
 stack_end:

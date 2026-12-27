@@ -23,7 +23,7 @@ From *Mindset Software Developers Guide* (Table 2-1 & Table 3-1):
 | `05h` | Exception / BIOS | 80186 `BOUND` Exception | **Print Screen** *(conflict if using `BOUND`!)* | — |
 | `06h` | CPU Exception | Unused Opcode | Dummy `IRET` | — |
 | `07h` | CPU Exception | `ESC` Opcode | Dummy `IRET` | — |
-| `08h` | Hardware IRQ | 80186 Timer 0 | **System Timer Interrupt** (default 2.5 ms ticks) | 4 |
+| `08h` | Hardware IRQ | 80186 Timer 0 | **System Timer Interrupt** (18.2 times a second, as on a PC; `INT EEh`, `AH=34h` changes it) | 4 |
 | `09h` | Software | Issued by the `INT 0Fh` handler | **Keyboard byte received** (the guide calls it reserved) | — |
 | `0Ah` | Hardware IRQ | 80186 DMA 0 | **Refresh Interrupt** | 1 |
 | `0Bh` | Hardware IRQ | 80186 DMA 1 | Dummy `IRET` | — |

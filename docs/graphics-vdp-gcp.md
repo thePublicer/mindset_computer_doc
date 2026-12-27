@@ -221,5 +221,6 @@ All the characters sit side by side in one bitmap, at the screen's bits per pixe
 ## See Also
 
 - [Packed-Pixel ("Chunky") Graphics](graphics-packed-pixel.md) — Detailed bit/byte layouts, endianness, and why Mindset chose packed pixels over bitplanes
+- [Graphics Speed Guide](graphics-speed.md) — How long each call takes, and what fits into a frame
 - [ROM BIOS Reference](bios-reference.md) — Full register-by-register `INT EFh` reference
 - [Programming Guide](programming-guide.md) — Working C examples for palettes, blits, and VBI handlers
