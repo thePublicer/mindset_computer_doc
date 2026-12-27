@@ -115,7 +115,7 @@ The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. N
 
 ## Why Flight Simulator Does Not Run
 
-*Microsoft Flight Simulator* was a well-known test for PC clones in the 1980s, and the Mindset failed it: [Wikipedia](https://en.wikipedia.org/wiki/Mindset_(computer)) names it among the roughly 20% of PC software that was shut out. We looked at version 2.1 (1984) to see why.
+*Microsoft Flight Simulator* was a well-known test for PC clones in the 1980s, and the Mindset failed it: [Wikipedia](https://en.wikipedia.org/wiki/Mindset_(computer)) names it among the roughly 20% of PC software that was shut out. We ran version 2.1 (1984) in the Mindset_Rust emulator to see why.
 
 **It takes the keyboard away from the Mindset.** The game starts from its own disk, without MS-DOS, and sets up the machine for itself. Among other things it puts an empty handler on interrupt `0Fh`:
 
@@ -128,16 +128,22 @@ On a PC this is harmless tidying up. On a Mindset the title screen appears, with
 
 To make sure, we ran the game again and put back only that one vector. Now the keys worked, the menus went by, and on BIOS 1.07 the game drew the runway and Chicago's skyline.
 
-**It then hung anyway.** After about a second on the runway (on 2.10, before it got that far) the machine did nothing but serve interrupt `0Ch`, the one that imitates PC ports. The game uses those ports heavily: its timer handler alone reads and writes the speaker port and finishes with port `20h`, on every tick. We do not know if a real Mindset would hang in the same place, since how it signals port reads is [partly a guess](bios-reference.md#emulated-ibm-pc-ports).
+**Then it loses the timer.** The next problem comes while the game loads its scenery:
+
+1. The Mindset imitates PC ports with the help of a DMA channel, and the floppy drive uses the same channel. During a disk read, the BIOS lends it to the drive.
+2. The game has its own timer interrupt handler, which ends by writing to port `20h`, as on a PC: "I am finished".
+3. If the timer ticks in the middle of a disk read, nobody sees that write. The machine believes the handler is still busy and never lets the timer interrupt again.
+
+On BIOS 1.07 the view and the compass go on moving, but the game's clock and everything else that follows the timer stand still. On 2.10, version 2.1 stops with a black screen, waiting for a screen interrupt that is now held back too. The later version 2.12 (1985, for Tandy computers) has both problems as well; with the keyboard vector put back it reached the runway on both BIOSes and then lost the timer.
 
 What was *not* the problem:
 
 - **Graphics.** It writes CGA pictures straight to memory, and they came out right.
-- **The unusual disk.** After the first track it uses 1024-byte sectors numbered from 101, which MS-DOS cannot read. But it loads them through `INT 13h` with its own disk table, and the Mindset's BIOS uses that table as a PC does.
+- **The unusual disk.** After the first track it uses 1024-byte sectors numbered from 101, which MS-DOS cannot read. But it loads them through `INT 13h` with its own disk table, and the Mindset's BIOS uses that table as a PC does. Both BIOS versions read the disk.
 
 Other games fail for the same kind of reason. Those that start from their own disk are the most likely to, because they treat the whole machine as theirs. A program that leaves interrupts `0Ah` to `0Fh` alone and goes easy on the ports has a much better chance.
 
-Making it work would take a changed copy of the game, or a small program that loads it and protects the vectors, and a cure for the second problem. Neither exists yet.
+Making it work would take a changed copy of the game, or a small program that loads it and protects the keyboard vector, and that also tells the interrupt controller itself when a timer tick is finished. Neither exists yet.
 
 ## Writing for Both
 
@@ -183,7 +189,7 @@ For the native graphics after that, see [Your First Game](first-game.md) and the
 In Mindset_Rust, with both BIOS versions unless noted:
 
 - **PC programs under MS-DOS 2.11**: The Norton Utilities 3.00 (main program menus, and `SI`), the directory tool SDIR 5.1 and the editor `VI` all ran. They are too few to say anything about the 80% figure.
-- **Flight Simulator 2.1**: run from a disk image in a modified copy of the emulator, on both BIOS versions. The emulator cannot hold 1024-byte sectors, so the modified copy handed them to the game when it called `INT 13h`; that a Mindset can read them comes from reading the BIOS. Other versions of the game were not run. It is the only PC game tried.
+- **Flight Simulator 2.1 and 2.12**: loaded from their disk images in Mindset_Rust, on both BIOS versions, up to the first question. This needs a Mindset_Rust that supports 1024-byte sectors. What happens with the keyboard vector put back was tried with a small test program around the emulator. These are the only PC games tried.
 - **Test programs of our own**: the text attributes, CGA pictures written straight to memory, palettes and modes set by port, the ports named above, the timer rates, a keyboard handler that never calls the BIOS, the speaker, the shift by 33, and `is_mindset`.
 - The time for a port read was measured on 1.07; on 2.10 it was about a third longer. It is only as good as the emulator's timing.
 
