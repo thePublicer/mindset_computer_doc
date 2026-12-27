@@ -22,6 +22,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
 | [`biospatch.py`](biospatch.py) | Fix a flaw in the BIOS and repair its checksum |
+| [`logo.py`](logo.py) | Take the turning MINDSET logo out of your BIOS as a GIF or 3D model, or put in your own |
 
 Run any command-line tool with `--help` for its options.
 
@@ -269,6 +270,24 @@ You need your own ROM dump, version 1.07 (M1001) or 2.10 (Mindset II). There is 
 
 - **`joystick`**: when a PC program takes over the keyboard interrupt, the BIOS passes it joystick and mouse movement as if they were key presses, and misses them itself. The patch sends them to the BIOS and leaves only keys for the program. A program that takes over `INT 09h` on purpose to read those packets would no longer see them.
 
+### The turning logo
+
+```bash
+./logo.py extract boot.rom -o logo.gif              # the logo turning
+./logo.py extract boot.rom -o logo.obj              # a 3D model
+./logo.py make "HELLO" -o hello.gif                 # preview your own
+./logo.py replace boot.rom "HELLO" -o hello.rom     # a BIOS that shows it
+```
+
+The logo is not stored as a picture. The BIOS holds a small 3D model of each letter and works out 36 views when there is nothing to start from. That is why it stands still for a few seconds first.
+
+- **Your own text** can have 7 characters: A–Z, 0–9 and `! - . +`. Letters with many edges, such as B, R and S, take more room; if seven of them do not fit, you get a message. `--front`, `--top`, `--sides`, `--bottom` and `--back` set the colors, for example `--front ff8000`.
+- **Your own shapes**: extract to `.json`, change the numbers, and give that file to `make` or `replace`. Each letter has a position and a list of four-cornered faces. Faces are drawn in the order listed, so put the front ones last.
+- The other BIOS functions stay as they are and the checksum is repaired. Apply the `joystick` patch *before* the logo; `biospatch.py` does not recognize a BIOS with another logo.
+- To see it, start the new ROM without a disk or cartridge. `biospatch.py split` makes the two EPROM files for a real machine.
+
+The original logo belongs to its owners, like the rest of the ROM. The letters for your own text are drawn by the tool.
+
 ## Trying programs in an emulator
 
 [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust) runs these programs on the real BIOS and sound firmware. You need your own ROMs and MS-DOS disk:
@@ -292,6 +311,7 @@ mindset --bios boot.rom --floppy-a dos.imd --floppy-b demo.img --headless --fram
 - Stereo was run with and without the module on the M1001 BIOS, and one song with it on the Mindset II BIOS.
 - `playground.html` has its own copy of the sound code. The unit tests check that it writes the same files as `makesound.py`; that check needs Node.js or a Mac.
 - The `joystick` patch was run on both BIOS versions in Mindset_Rust with its NMI for PC port reads ([why](../docs/bios-reference.md#emulated-ibm-pc-ports)); in versions without it, PC keyboard handlers read 0. Normal startup, typing and a song were also run in an older version. It has **not** been run on a real Mindset, so keep your original EPROMs.
+- `logo.py`: all 36 views were compared pixel by pixel with the screen in Mindset_Rust, with no differences: the original logo on BIOS 1.07 and 2.10, and six new ones, one of them on a patched BIOS. Putting the extracted logo back gives the identical ROM. No changed ROM has been run on a real Mindset, so keep your original EPROMs.
 - `disasm.py` agreed with LLVM on the length of about 61,000 instructions covering every opcode it accepts.
 - Cartridges were run in Mindset_Rust with both BIOS versions and in both slots: a game, a song, digitized sound, a test card, a font and an animation. Ending a program led on to the next cartridge, to MS-DOS or to the logo, as it should. **No EPROMs have been made**, so check the wiring of your cartridge board first.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.

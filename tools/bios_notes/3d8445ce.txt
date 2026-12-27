@@ -60,6 +60,11 @@ F800:1987 code ee2f_rs_232_get_comm_control
 F800:199B code ee30_rs_232_get_modem_status
 F800:19E1 code ee31_rs_232_set_comm_break
 F800:1AF0 code logo ; nothing to boot
+F800:1D5B data logo_palette ; tools/logo.py shows and changes the logo
+F800:1D63 data logo_positions ; 7 letters: RAM address, x, z
+F800:1D7F data logo_pointers ; 7 words
+F800:1D8D data logo_blt
+F800:20B0 data logo_models ; corners, then a color for each face
 F800:27A0 code ee32_set_auxiliary_output_port
 F800:27C0 code ee33_set_module_int
 F800:2830 code ee23_print_string

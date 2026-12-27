@@ -64,6 +64,11 @@ F000:192B code ee2f_rs_232_get_comm_control
 F000:193F code ee30_rs_232_get_modem_status
 F000:1985 code ee31_rs_232_set_comm_break
 F000:1ABA code logo ; nothing to boot
+F000:1D2F data logo_palette ; tools/logo.py shows and changes the logo
+F000:1D37 data logo_positions ; 7 letters: RAM address, x, z
+F000:1D53 data logo_pointers ; 7 words
+F000:1D61 data logo_blt
+F000:2080 data logo_models ; corners, then a color for each face
 F000:2770 code ee42
 F000:27C1 code ee32_set_auxiliary_output_port
 F000:27DC code ee33_set_module_int

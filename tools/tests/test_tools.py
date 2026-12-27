@@ -12,7 +12,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import animate, biospatch, blitinfo, bootrom, disasm, gif, hwtest, imd, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette  # noqa: E401,E402
+import animate, biospatch, blitinfo, bootrom, disasm, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -523,6 +523,99 @@ class BiosPatch(unittest.TestCase):
             subprocess.run(tool + ["split", dst, "-d", d], check=True, capture_output=True)
             with open(os.path.join(d, "bios_hi.bin"), "rb") as f:
                 self.assertEqual(f.read(), new[1:0x8000:2])
+
+
+class LogoTool(unittest.TestCase):
+    COLORS = dict(sides=0x7124, top=0xA072, front=0xB1F0, bottom=0xD1C7, back=0xE03F)
+
+    def fake(self, size):
+        """A made-up BIOS with only the instructions the tool changes, holding a logo of ours."""
+        rom, move = bytearray(size), logo.VERSIONS[size]
+        rom[-16:] = bytes.fromhex("EA000000F800000000000000FFFFFFFF")
+        for at, code, _ in logo.PLACES.values():
+            code = bytes.fromhex(code)
+            rom[at + move:at + move + len(code)] = code
+        return logo.write(rom, logo.from_text("AB C", self.COLORS))
+
+    def test_round_trip(self):
+        for size in logo.VERSIONS:
+            rom = self.fake(size)
+            self.assertEqual((len(rom), biospatch.word_sum(rom)), (size, 0))
+            found = logo.read(rom)
+            want = logo.from_text("AB C", self.COLORS)
+            self.assertEqual((found.letters, found.colors), (want.letters, want.colors))
+            again = logo.from_json(logo.to_json(found))
+            self.assertEqual(logo.write(rom, again), rom)
+            for text in ("I", "WELCOME"):
+                new = logo.write(rom, logo.from_text(text, self.COLORS))
+                self.assertEqual(len(logo.read(new).letters), len(text))
+                self.assertEqual(biospatch.word_sum(new), 0)
+
+    def test_letters(self):
+        for char in logo.FONT:
+            pieces, width = logo.glyph(char)
+            for p in pieces:            # clockwise and convex, or the BIOS would not draw them
+                for i in range(4):
+                    (ax, ay), (bx, by), (cx, cy) = p[i], p[(i + 1) % 4], p[(i + 2) % 4]
+                    self.assertGreaterEqual((bx - ax) * (cy - by) - (by - ay) * (cx - bx), -1e-6, char)
+            faces = logo.solid(pieces, width, 4, 8)
+            edges = {}                  # a closed solid: the sides go around it without a gap
+            for a, b in logo.outline(pieces):
+                for q, step in ((a, 1), (b, -1)):
+                    q = round(q[0], 3), round(q[1], 3)
+                    edges[q] = edges.get(q, 0) + step
+            self.assertFalse(any(edges.values()), char)
+            self.assertEqual({len(f[1]) for f in faces}, {4})
+            # The front view shows exactly the pieces: no side faces, no back faces.
+            colors = [c for c, _ in logo.view(logo.Logo([(0, 0, faces)], self.COLORS), 0)]
+            self.assertEqual(colors.count(logo.FRONT), len(pieces), char)
+
+    def test_drawing(self):
+        square = logo.Logo([(0, 0, [(3, ((-20, -10, 0), (20, -10, 0), (20, 10, 0), (-20, 10, 0)))])],
+                           self.COLORS)
+        rows = logo.picture(square, 0)
+        self.assertEqual(sum(c == 3 for row in rows for c in row), 21 * 11)
+        self.assertEqual((rows[11][43], rows[21][63], rows[10][43], rows[22][63]), (3, 3, 0, 0))
+        self.assertFalse(any(map(any, logo.picture(square, 18))))       # seen from behind
+        self.assertEqual(logo.palette_at(square, 0)[2:], (0xA072, 0xB1F0))
+        self.assertEqual(logo.palette_at(square, 15)[2:], (0xD1C7, 0xE03F))
+        self.assertEqual((logo.divide(-7, 2), logo.rounded(-150, 100), logo.rounded(149, 100)),
+                         (-3, -2, 1))
+
+    def test_refuses(self):
+        for text in ("", "EIGHTEEN", "a?"):
+            with self.assertRaises(ToolError):
+                logo.from_text(text, self.COLORS)
+        with self.assertRaises(ToolError):
+            logo.check_size(logo.from_text("BBBBBBB", self.COLORS))
+        with self.assertRaises(ToolError):
+            logo.read(bytes(0x8000))
+        for text in ("[]", "{", '{"colors": {}, "letters": []}',
+                     '{"colors": {}, "letters": [{"x": 200, "z": 0, "faces": []}]}'):
+            with self.assertRaises(ToolError):
+                logo.from_json(text)
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, "boot.rom"), os.path.join(d, "new.rom")
+            tail = bytes(range(256)) * 24
+            with open(src, "wb") as f:
+                f.write(self.fake(0x8000) + tail)
+
+            def tool(*args):
+                return subprocess.run([sys.executable, os.path.join(TOOLS, "logo.py"), *args],
+                                      capture_output=True).returncode
+            self.assertEqual(tool("replace", src, "HI", "--front", "ff0000", "-o", dst), 0)
+            with open(dst, "rb") as f:
+                new = f.read()
+            self.assertEqual((biospatch.word_sum(new[:0x8000]), new[0x8000:]), (0, tail))
+            self.assertEqual(logo.read(new[:0x8000]).colors["front"] & 0x1FF, 7)
+            self.assertNotEqual(tool("replace", src, "HI", "-o", src, "--force"), 0)
+            self.assertNotEqual(tool("replace", src, "HI", "-o", dst), 0)
+            for kind in ("gif", "png", "obj", "json"):
+                self.assertEqual(tool("extract", dst, "-o", os.path.join(d, "x." + kind)), 0)
+            self.assertEqual(len(list(gif.read(os.path.join(d, "x.gif")))), logo.VIEWS)
+            self.assertNotEqual(tool("extract", dst, "-o", os.path.join(d, "x.txt")), 0)
 
 
 class Cartridge(unittest.TestCase):

@@ -55,6 +55,8 @@ From *Mindset Software Developers Guide* (Table 2-1 & Table 3-1):
 
 ## Key IBM PC Compatibility Differences
 
+The [PC Compatibility Guide](pc-compatibility.md) covers this from the point of view of a PC program.
+
 1. **`INT 05h` vs. 80186 `BOUND`**: On the 80186, vector `05h` is triggered by an out-of-range `BOUND` instruction; programs using `BOUND` must replace the Print Screen vector.
 2. **Keyboard (`INT 09h`)**: The keyboard's hardware interrupt is **`INT 0Fh`** (`INT3`, System `i8042` MCU), but its BIOS handler then issues a software `INT 09h` for every byte received, so PC programs that hook `INT 09h` are called and can read the scan code from port `60h` ([emulated](#emulated-ibm-pc-ports)). Two differences: joystick and mouse movement arrives there too, as a `6xh` byte followed by four more (pass these on to the old handler, or use the [`joystick` patch](../tools/README.md#bios)), and a Mindset program should prefer `INT 16h`.
 3. **Character Modes (`INT 10h`)**: 2 colors only (foreground/background; blink and reverse video work, 16-color/intensity attributes do not); half the CGA page count (**4 pages** in 40-col, **2 pages** in 80-col); `WRITE TELETYPE` (`AH=0Eh`) honors the page in `BH` even if it is not the active page.
@@ -243,6 +245,7 @@ From *Mindset Software Developers Guide* (Appendix A). The [BIOS Walkthrough](bi
 
 ## See Also
 
+- [PC Compatibility Guide](pc-compatibility.md)
 - [BIOS Walkthrough: From Power-On to the DOS Prompt](bios-walkthrough.md)
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [Sound Subsystem (CSP & Stereo)](sound-processor.md)

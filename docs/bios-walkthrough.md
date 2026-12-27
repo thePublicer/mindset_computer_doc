@@ -132,7 +132,7 @@ So a cartridge with number 3 is never started. The BIOS screen cannot set that, 
 
 **The disk** in drive A gets four tries (three in 2.10). The first sector goes to `0000:7C00`, as on a PC, and the BIOS jumps there without checking it for a signature. From then on MS-DOS's own boot sector is in charge.
 
-If all three rounds find nothing, both versions show the turning MINDSET logo until you press `Alt+Reset`. They do not look for a disk again. Version 2.10 adds `Can't boot. Press ALT-RESET to restart.`
+If all three rounds find nothing, both versions show the turning MINDSET logo until you press `Alt+Reset` ([`tools/logo.py`](../tools/README.md#the-turning-logo) can extract or replace it). They do not look for a disk again. Version 2.10 adds `Can't boot. Press ALT-RESET to restart.`
 
 ## Restarting
 

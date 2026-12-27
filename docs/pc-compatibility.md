@@ -1,0 +1,170 @@
+# PC Compatibility Guide
+
+[← Back to README](../README.md)
+
+Which IBM PC programs run on a Mindset, why others fail, and how to write one program that works on both. Sources are the *Software Developer's Guide*, the BIOS code of versions **1.07** (M1001) and **2.10** (Mindset II), and small test programs in the [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust) emulator ([what was tested](#what-has-been-tested)).
+
+---
+
+## The Short Version
+
+A Mindset runs MS-DOS, has the PC's BIOS calls and even answers many of the PC's hardware ports. It is not a PC inside, though: other chips do the work, and the BIOS imitates the PC's.
+
+| A program that uses… | Works? | Watch out for |
+| :--- | :---: | :--- |
+| MS-DOS calls (`INT 21h`) | Yes | |
+| PC BIOS calls (`INT 10h`, `13h`, `16h`, `1Ah`…) | Yes | Fewer text pages; functions newer than 1984 do nothing |
+| Text written straight to `B800:0000` | Yes | Two colors only |
+| CGA graphics, 320×200×4 and 640×200×2 | Yes | |
+| CGA colors and modes set through ports | Yes | |
+| The keyboard interrupt and port `60h` | Yes | Joystick and mouse data arrive there too |
+| The timer interrupt at a faster rate | Mostly | The first tick can be up to a second late |
+| The speaker | Yes | About 1.5% flat |
+| Waiting for the screen's retrace on port `3DAh` | **Misleading** | Returns at once, so games may run too fast |
+| The PC joystick port `201h` | **No** | Always reads the same |
+| Reading the timer (`40h`), interrupt mask (`21h`) | **No** | Reads 0; the mask does nothing |
+| Monochrome (MDA, Hercules), EGA, VGA | **No** | Needs the CGA version of a program |
+| Copy protection | It depends | Not tested |
+
+Period sources put it at about 80% of PC programs of the time ([Mindset II](mindset-ii.md)).
+
+## If a PC Program Will Not Run
+
+Try these in order:
+
+1. **"I need an 80x25 display"**, or text in the wrong place: both BIOS versions always report a 40-column screen in the equipment word (`INT 11h`), even in 80 columns. Mindset's `UTILS` disk has a small program for it, `SETEQUIP`. Its notes name *PFS: Proof* as a program that needs it. Type `MODE 80` first, then `SETEQUIP`.
+2. **Garbage or a blank screen after a Mindset program**: go back to a PC text mode with `MODE 80`, or `IBM80` from the same disk.
+3. **It offers a choice of display**: pick *Color/Graphics Adapter*, never monochrome or EGA. If colored text is hard to read, look for a black-and-white option.
+4. **Keys go wrong when you touch the mouse or joystick**: unplug them, or use a BIOS with the [`joystick` patch](../tools/README.md#bios).
+5. **It wants a joystick**: use the keyboard. The PC joystick port is not imitated.
+6. **It wants a mouse driver**: `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two turn mouse movement into cursor keys.
+7. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
+
+A Mindset without the Expansion Unit does not imitate PC ports at all: the BIOS turns that on only if it finds a floppy drive.
+
+## What Is Different
+
+### Text
+
+| | IBM CGA | Mindset |
+| :--- | :--- | :--- |
+| Colors | 16 and 8 | 2 |
+| Pages in 80 / 40 columns | 4 / 8 | 2 / 4 |
+| Cursor | A block of any height | Any shape (`INT EEh`, `AH=05h`) |
+
+Text goes to `B800:0000` as pairs of character and attribute, as on a PC. The BIOS draws it into pixels during each vertical blank, so there is no "snow".
+
+The attribute gives only three looks:
+
+| Attribute | Looks like |
+| :--- | :--- |
+| Black on a colored background (`10h`, `70h`…) | Black on white |
+| Everything else (`07h`, `1Eh`, `4Eh`…) | White on black |
+| Bit 7 set | Blinks |
+
+So bright, underlined and colored text all look the same. **Black on black (`00h`) is visible**, which gives away hidden text such as passwords. `INT EFh`, `AH=0Ah` can replace the black and the white with other colors for the whole screen.
+
+There is only 16 KB of text memory and no monochrome card. Setting mode 7 (or an EGA mode such as `0Dh`) leaves you in the mode you were in.
+
+### Graphics
+
+Modes 4, 5 and 6 have the CGA's layout: even lines at `B800:0000`, odd lines at `B800:2000`. Port `3D9h` sets the palette, bright colors, background and border. Port `3D8h` changes the mode, and `INT 10h`, `AH=0Bh` works too.
+
+As on a CGA, a program that enters 640×200 through port `3D8h` alone sees nothing until it also writes a color to `3D9h`.
+
+Not imitated: other CRT controller registers than the cursor shape (`0Ah`, `0Bh`) and the cursor position (`0Eh`, `0Fh`). Tricks such as 160×100 in 16 colors or hardware scrolling need those, so they will not work.
+
+### Ports
+
+Any access to a port below `8000h` is caught and the BIOS answers for the missing chip ([full list](bios-reference.md#emulated-ibm-pc-ports)). Three things follow:
+
+- **It is slow.** One read takes about a quarter of a millisecond, some hundred times longer than on a PC. A program that checks port `3DAh` before every character, to avoid snow, crawls.
+- **Unknown ports read as 0**, and writes to them do nothing. That goes for `20h`, `21h`, `40h`, `42h`, `62h`, the monochrome card's `3B4h` and `3BAh`, and the EGA's `3C0h`. Reads must be bytes: `in ax,dx` gave 0 even on ports that work.
+- **`3DAh` only pretends.** Every second read returns `09h` ("retrace now") and the others `00h`. No program hangs waiting for the retrace, but none is slowed down by it either.
+
+### Timer
+
+The clock interrupt `INT 08h` and the program hook `INT 1Ch` come 18.2 times a second, and the count at `0040:006C` is right. Writing to ports `43h` and `40h` changes the rate as on a PC. Requests for 72.8 and 1000 a second gave those rates.
+
+One difference: after changing to a **shorter** time the first tick can be up to a second late. The 80186's timer counts up and only stops at an exact match. If it is already past the new limit, it has to go all the way round first. From then on the rate is right.
+
+### Keyboard
+
+`INT 16h` and the scan codes are the PC's. A program can also take over `INT 09h`, read port `60h` and finish with `out 20h,20h`: key presses and releases arrive as on a PC.
+
+- Joystick and mouse movement arrives there as well, as a `6xh` byte with four more behind it. See [the BIOS reference](bios-reference.md#key-ibm-pc-compatibility-differences).
+- There is no `Num Lock`. `Ctrl+Pause` replaces `Ctrl+Num Lock`, and `Alt+Reset` does what `Ctrl+Alt+Del` does.
+- `Start` and `Pause` are extra keys with the extended codes 133 and 134.
+- `Shift` does not turn small letters on while `Caps Lock` is set.
+
+### Sound
+
+A tone made with timer 2 (ports `43h`, `42h`, `61h`) plays on the sound chip as a square wave. A request for 440 Hz gave 433 Hz. Switching the speaker by hand with bit 1 of port `61h` also makes a sound, but each switch costs a slow port write. Digitized speech will probably play too slowly.
+
+### Processor and Memory
+
+The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. Norton's `SI` says 5.1 times as fast, but that figure is mostly about multiplication and division. Expect real programs to gain less, and expect loops that count time to run short.
+
+- `shl ax,cl` uses only the lowest 5 bits of `CL`: a shift by 33 is a shift by 1. The 8088 does all 33.
+- `INT 05h` is Print Screen, but a failing `BOUND` instruction calls it as well.
+- `INT 0Ah` to `0Dh` belong to the 80186's own DMA and interrupts. A PC program that takes over `0Bh` or `0Ch` for a serial port disturbs the machine: `0Ch` is what answers PC ports.
+- The PC's DMA controller, interrupt controller mask and real timer chip do not exist.
+- The byte at `FFFF:000E` that tells PC models apart is `FFh`, "original PC", in BIOS 1.07. In 2.10 it is `08h`, which no PC used.
+- The 8×8 font is at `F000:FA6E`, as on a PC.
+
+## Writing for Both
+
+- Use DOS and BIOS calls for everything that does not have to be fast, and write only to screen memory directly.
+- Stay with CGA modes, and check every screen in black and white.
+- Keep time with `INT 1Ch` or the count at `0040:006C`. Do not use `3DAh` or a counted loop.
+- Offer the keyboard as an alternative to the joystick.
+- Set a mode with `INT 10h` rather than by port.
+
+To use the Mindset's own graphics when they are there, look for its BIOS first. `INT EFh` and `INT EEh` point into the ROM on a Mindset, at `F800h` or `F000h`, and nowhere useful on a PC:
+
+```asm
+; Returns with the carry flag clear on a Mindset, set on anything else.
+is_mindset:
+        push    es
+        push    ax
+        xor     ax,ax
+        mov     es,ax
+        mov     ax,[es:0EFh*4+2]        ; segment of INT EFh
+        cmp     ax,0F800h               ; BIOS 1.07
+        je      .same
+        cmp     ax,0F000h               ; BIOS 2.10
+        jne     .no
+.same:  cmp     ax,[es:0EEh*4+2]        ; INT EEh must be in the same ROM
+        jne     .no
+        cmp     word [es:0EFh*4],0      ; and not an empty vector
+        je      .no
+        clc
+        jmp     .done
+.no:    stc
+.done:  pop     ax
+        pop     es
+        ret
+```
+
+A program that has hooked one of these two interrupts hides the Mindset from this test. On a PC it has not been tried.
+
+For the native graphics after that, see [Your First Game](first-game.md) and the [Programming Guide](programming-guide.md).
+
+## What Has Been Tested
+
+In Mindset_Rust, with both BIOS versions unless noted:
+
+- **PC programs under MS-DOS 2.11**: The Norton Utilities 3.00 (main program menus, and `SI`), the directory tool SDIR 5.1 and the editor `VI` all ran. They are too few to say anything about the 80% figure, and there was no PC game among them.
+- **Test programs of our own**: the text attributes, CGA pictures written straight to memory, palettes and modes set by port, the ports named above, the timer rates, a keyboard handler that never calls the BIOS, the speaker, the shift by 33, and `is_mindset`.
+- The time for a port read was measured on 1.07; on 2.10 it was about a third longer. It is only as good as the emulator's timing.
+
+From reading the BIOS code or the manual, not tested: the missing CRT controller registers, the BIOS leaving the ports alone without a floppy drive, `INT 0Bh`/`0Ch` conflicts, `Num Lock` and the other keyboard differences, the mouse drivers, and serial and printer ports. **Nothing here was tried on a real Mindset or a real PC.** Statements about the PC come from its published documentation.
+
+---
+
+## See Also
+
+- [ROM BIOS Reference](bios-reference.md): the PC and Mindset calls, and the list of imitated ports
+- [Hardware Architecture](hardware-architecture.md): the I/O trap itself
+- [Programming Guide](programming-guide.md)
+- [Tools](../tools/README.md): `biospatch.py` for the joystick patch, `makedisk.py` to put PC files on a disk image
