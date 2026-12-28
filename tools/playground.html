@@ -67,6 +67,7 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
     <label>Name <input id="name" size="9" maxlength="8" value="sound" style="width:90px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:4px 6px"></label>
     <button data-save="com" title="Program for the Mindset">Save .COM</button>
     <button data-save="wav" title="Recording for this computer">Save .WAV</button>
+    <button data-save="asm" title="Register table for yasm or nasm">Save .ASM</button>
     <button data-save="h" title="Register table for C programs">Save .H</button>
     <button data-save="txt" id="save-txt" title="Song file for makesound.py">Save .TXT</button>
   </div>
@@ -92,7 +93,7 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
       <h2><label for="text">Song</label></h2>
       <textarea id="text" spellcheck="false"></textarea>
       <p class="soft">Each numbered line is a voice. Write notes as <code>C4/2</code> (note, octave, beats) and rests as <code>R</code>.
-        Use <code>mode 1</code> for four smooth voices or <code>mode 3</code> for six harsher ones.</p>
+        Use <code>mode 1</code> for four smooth voices or <code>mode 3</code> for six harsher ones. <code>mode 2</code> has three, and a game can play sound effects at the same time.</p>
     </section>
   </div>
 
@@ -116,7 +117,7 @@ var Mindset = (function () {
   const FREQ_AT = [2, 4, 6, 8, 14, 16], FREQ_BIT = [2, 3, 4, 5, 10, 11];
   const SHARE = {1: [16, 27, 15, 23].map(c => c / 81), 2: [24, 17, 55].map(c => c / 98),
                  3: [8, 14, 12, 12, 12, 22].map(c => c / 80)};
-  const BALANCE = SHARE[1].map(s => Math.min(...SHARE[1]) / s);
+  const BALANCE = [1, 1, 2].map(m => SHARE[m].map(s => Math.min(...SHARE[m]) / s));
   const BYTE_BIT = [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15];
   const SEMITONE = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
   const SINE = Array.from({length: 256}, (_, i) => round(127 * Math.sin(2 * Math.PI * i / 256)));
@@ -208,7 +209,7 @@ var Mindset = (function () {
         else throw Error(`line ${n}: unknown setting "${key}"`);
       } catch (e) { throw e || Error(`line ${n}: cannot read "${line}"`); }
     });
-    if (mode !== 1 && mode !== 3) throw Error("songs use mode 1 (4 voices) or mode 3 (6 voices)");
+    if (![1, 2, 3].includes(mode)) throw Error("songs use mode 1 (4 voices), mode 2 (3 voices) or mode 3 (6 voices)");
     if (!(tempo > 0 && tempo < 1000 && volume >= 0 && volume <= 255)) throw Error("tempo must be 1-999 and volume 0-255");
     const voices = Object.keys(tracks).map(Number).sort((a, b) => a - b);
     if (!voices.length) throw Error("the song has no notes");
@@ -256,17 +257,18 @@ var Mindset = (function () {
       const after = i + 1 < mine.length ? mine[i + 1][1] : end + 1;
       const off = Math.min(Math.max(stop, start + 2), after) - 1;
       write(lead + start, "f", voice, count);
-      if (mode === 1) {
-        const b = BALANCE[voice - 1];
+      if (mode !== 3) {
+        const b = BALANCE[mode][voice - 1];
         let last = null;
         for (let f = start; f < Math.max(off, start + 1); f += every) {
           const vol = Math.max(0, round(loud * b - fade * b * (f - start)));
           if (vol !== last) write(lead + f, "v", voice, last = vol);
         }
       }
-      if (off > start) write(lead + off, mode === 1 ? "v" : "f", voice, 0);
+      if (off > start) write(lead + off, mode !== 3 ? "v" : "f", voice, 0);
     });
     const table = new Uint8Array(26), events = [];
+    if (mode === 2) table.fill(255, 20, 22);                 // voices 1 and 2 play plain sine waves
     for (const frame of [...writes.keys()].sort((a, b) => a - b)) {
       let mask = 0;
       for (const [kind, v, value] of writes.get(frame).values()) {
@@ -388,7 +390,20 @@ static const unsigned char ${name}[${hex.length}] = {
 #endif
 `;
   }
-  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, pitch, render, toCom, toWav, toHeader};
+  function toAsm(sound, name) {
+    const line = (kind, digits, values) => `        ${kind}      ${Array.from(values, v => "0x" + v.toString(16).toUpperCase().padStart(digits, "0")).join(",")}\n`;
+    return `; CSP register writes for ${name}, made by makesound.py.
+; INT EEh/24h first, with AL=1, BL=${BIOS_MODE[sound.mode]}. Then, for each 30-byte event
+; (frame, mask, 26 registers), wait for the 60 Hz frame and call INT EEh/25h with AL=1, BX=mask, CX=0,
+; ES:SI -> registers.
+; ${name}_end holds the frame at which to silence it, or to start again.
+${name}_events equ ${sound.events.length}
+${name}_end_frame equ ${sound.frames}
+${name}_data:
+` + sound.events.map(([frame, mask, table]) => line("dw", 4, [frame, mask]) + line("db", 2, table)).join("")
+      + `${name}_end:\n` + line("dw", 4, [sound.frames]);
+  }
+  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, pitch, render, toCom, toWav, toHeader, toAsm};
 })();
 </script>
 
@@ -648,7 +663,7 @@ document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
   const cName = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
   try {
     const body = kind === "com" ? M.toCom(sound) : kind === "wav" ? M.toWav(sound) :
-      kind === "h" ? M.toHeader(sound, cName) : $("text").value;
+      kind === "h" ? M.toHeader(sound, cName) : kind === "asm" ? M.toAsm(sound, cName) : $("text").value;
     const url = URL.createObjectURL(new Blob([body])), a = document.createElement("a");
     a.href = url; a.download = `${base}.${kind}`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);

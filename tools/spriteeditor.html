@@ -77,6 +77,7 @@ dialog .row, dialog p { margin-top: 12px; }
   <p id="status" role="status" class="soft"></p>
   <input type="file" id="file" accept=".json,application/json" hidden>
   <input type="file" id="image" accept="image/*" hidden>
+  <input type="file" id="colors-file" accept=".json,application/json" hidden>
 
   <div id="work">
     <div>
@@ -125,6 +126,7 @@ dialog .row, dialog p { margin-top: 12px; }
         <div id="colors" role="group" aria-label="Colors"></div>
         <div id="mix"></div>
         <p class="soft" id="color-note" style="margin-top:8px"></p>
+        <button id="take" title="Use the same colors as a project of the level editor or of this editor">Colors from a project</button>
       </div>
       <div class="panel">
         <h2>Size</h2>
@@ -301,6 +303,13 @@ var Mindset = (function () {
       next.frames = v.frames.map(f => f.map(k => place[k]));
     }
     return check(next);
+  }
+  function recolor(v, d) {                  // the colors of another project; each dot keeps the nearest one
+    const words = d.words || d.palette;
+    if (!Array.isArray(words)) throw Error("that file has no colors");
+    if (words.length !== v.words.length) throw Error(`that project has ${words.length} colors, but this screen has ${v.words.length}`);
+    const colors = words.slice(1).map(rgb), place = v.words.map((w, k) => k ? nearest(colors, rgb(w)) + 1 : 0);
+    return check({...v, words: words.slice(), frames: v.frames.map(f => f.map(k => place[k]))});
   }
   function flood(f, width, at, value) {     // fills the area around `at`, without corners
     const from = f[at], todo = [at];
@@ -513,7 +522,7 @@ var Mindset = (function () {
     }
     return Uint8Array.from(code);
   }
-  return {MODES, MAX_FRAMES, SAMPLE, check, blank, create, copy, parse, toJson, flipX, flipY, shift, turn, resize, setMode, flood,
+  return {MODES, MAX_FRAMES, SAMPLE, check, blank, create, copy, parse, toJson, flipX, flipY, shift, turn, resize, setMode, recolor, flood,
           fromPicture, addPicture, plan, toCom, toAsm, toHeader, toBasic, rgb, parts, word};
 })();
 </script>
@@ -796,6 +805,18 @@ $("file").onchange = async () => {
     try { d = JSON.parse(text); } catch (e) { d = {}; }
     change(M.parse(d), `Opened ${f.name}`);
     $("name").value = f.name.replace(/\.json$/i, "").slice(0, 8);
+  });
+};
+$("take").onclick = () => $("colors-file").click();
+$("colors-file").onchange = async () => {
+  const f = $("colors-file").files[0];
+  $("colors-file").value = "";
+  if (!f) return;
+  const text = await f.text();
+  attempt(() => {
+    let d;
+    try { d = JSON.parse(text); } catch (e) { d = {}; }
+    change(M.recolor(sprite, d), `Took the colors from ${f.name}`);
   });
 };
 $("picture").onclick = () => $("image").click();

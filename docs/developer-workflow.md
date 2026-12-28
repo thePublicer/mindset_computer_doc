@@ -35,7 +35,7 @@ New here? Start with one of these:
 
 | You like | Start with |
 | :--- | :--- |
-| Assembly | [Your First Game](first-game.md), then [Your Second Game](second-game.md) |
+| Assembly | [Your First Game](first-game.md), then [Your Second Game](second-game.md) and [Your Third Game](third-game.md) |
 | C | [C Starter Kit](c-starter-kit.md) |
 | BASIC | [Mindset BASIC Guide](basic-guide.md) |
 

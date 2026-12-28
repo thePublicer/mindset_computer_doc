@@ -1,0 +1,12 @@
+; CSP register writes for hit, made by makesound.py.
+; INT EEh/24h first, with AL=1, BL=2. Then, for each 30-byte event
+; (frame, mask, 26 registers), wait for the 60 Hz frame and call INT EEh/25h with AL=1, BX=mask, CX=0,
+; ES:SI -> registers.
+; hit_end holds the frame at which to silence it, or to start again.
+hit_events equ 1
+hit_end_frame equ 16
+hit_data:
+        dw      0x0000,0xFFFF
+        db      0x01,0x40,0x64,0x04,0x00,0x00,0x00,0x00,0x03,0x00,0xF0,0x00,0x00,0x00,0x0F,0x06,0x00,0x00,0x00,0x00,0xFF,0xFF,0xF1,0xFF,0x00,0x00
+hit_end:
+        dw      0x0010

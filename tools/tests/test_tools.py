@@ -86,7 +86,7 @@ class Sound(unittest.TestCase):
         self.assertEqual(s.events[-1][2][10:14], bytes(4))     # ends silent
 
     def test_song_errors(self):
-        for bad in ("", "1: H4", "5: C4", "mode 2\n1: C4", "speed 3", "1: C4/x", "1: C4/nan"):
+        for bad in ("", "1: H4", "5: C4", "mode 4\n1: C4", "speed 3", "1: C4/x", "1: C4/nan"):
             with self.assertRaises(ToolError, msg=bad):
                 makesound.parse_song(bad)
 
@@ -173,8 +173,9 @@ class Playground(unittest.TestCase):
     """playground.html has its own copy of the sound engine; it must match makesound.py."""
     SONGS = [open(os.path.join(TOOLS, "examples", "ode_to_joy.txt"), encoding="utf-8").read(),
              "mode 3\ntempo 97.5\nvolume 180\n1: C4 Bb3/.5 R f#5/.1\n6: 100 A2/2.5",
+             "mode 2\ntempo 150\ndecay 2 1.5\n1: C4 E4/.5 | R/.5 G4\n2: C3/2 G2\n3: E3/3",
              "tempo 240\ndecay 3 0.5\ndecay 1 2.5\n3: C4/9 | D4/.01 E4\n1: A4/3 ; end"]
-    BAD = ["", "1: H4", "5: C4", "mode 2\n1: C4", "speed 3", "1: C4/x", "1: C4/nan", "x: C4",
+    BAD = ["", "1: H4", "5: C4", "mode 4\n1: C4", "speed 3", "1: C4/x", "1: C4/nan", "x: C4",
            "tempo", "tempo 0\n1: C4", "1: 9999", "1: C4/9999"]
 
     @classmethod
@@ -192,12 +193,13 @@ class Playground(unittest.TestCase):
         got = self.js("""const hex = b => Array.from(b, v => v.toString(16).padStart(2, "0")).join("");
             const all = Object.values(Mindset.PRESETS).map(Mindset.effect).concat(%s.map(Mindset.parseSong));
             return {names: Object.keys(Mindset.PRESETS),
-                    out: all.map(s => [hex(Mindset.toCom(s)), Mindset.toHeader(s, "t")])};""" % json.dumps(self.SONGS))
+                    out: all.map(s => [hex(Mindset.toCom(s)), Mindset.toHeader(s, "t"), Mindset.toAsm(s, "t")])};""" % json.dumps(self.SONGS))
         self.assertEqual(got["names"], list(makesound.SFX))
         sounds = [make() for _, make in makesound.SFX.values()] + list(map(makesound.parse_song, self.SONGS))
-        for i, (sound, (com, header)) in enumerate(zip(sounds, got["out"])):
+        for i, (sound, (com, header, asm)) in enumerate(zip(sounds, got["out"])):
             self.assertEqual(bytes.fromhex(com), makesound.sound_com(sound, "Mindset sound"), i)
             self.assertEqual(header, makesound.sound_header(sound, "t"), i)
+            self.assertEqual(asm, makesound.sound_asm(sound, "t"), i)
 
     def test_same_preview(self):
         got = self.js("""const P = Mindset.PRESETS, song = Mindset.parseSong(%s);
@@ -639,6 +641,15 @@ class SpriteEditor(unittest.TestCase):
         w = len(self.BALL[0][0])
         index = [got[5][i:i + w] for i in range(0, len(got[5]), w)]
         self.assertEqual(got[2:4], [makeimage.sprite_header("ball", got[4], index, 4), makeimage.sprite_asm("ball", got[4], index, 4)])
+
+    def test_colors_from_a_project(self):
+        got = self.js("""const M = Mindset, v = {...M.create(S, 4, 1), frames: [Uint8Array.of(0, 1, 2, 15)]};
+            const other = [v.words[1], v.words[15], ...v.words.slice(2, 15), v.words[1]], bad = [];
+            for (const d of [{}, {words: [1, 2]}]) try { M.recolor(v, d); } catch (e) { bad.push(e.message); }
+            return [M.recolor(v, {palette: other}), M.recolor(v, {words: other}).words, other, v.words, bad].map(x => x.frames ? Array.from(x.frames[0]) : x);""")
+        self.assertEqual(got[0], [0, 15, 2, 1])            # the same colors at their new numbers; 0 stays clear
+        self.assertEqual(got[1], got[2])
+        self.assertEqual(got[4], ["that file has no colors", "that project has 2 colors, but this screen has 16"])
 
     def test_changes(self):
         got = self.js("""const M = Mindset, list = Array.from, v = {...M.create(S, 3, 2), frames: [Uint8Array.of(1, 2, 3, 4, 5, 0)]}, f = v.frames[0];
@@ -3994,6 +4005,55 @@ class SecondTutorial(Tutorial):
         self.assertEqual((kinds.count(6), kinds.count(3), level.map.count(6)), (1, 10, 1))
         edge = rows[0] + rows[-1] + bytes(r[0] for r in rows) + bytes(r[-1] for r in rows)
         self.assertEqual({level.types[n] for n in edge}, {1})
+
+
+class ThirdTutorial(Tutorial):
+    DOC = "third-game.md"
+    GAME = os.path.join(Tutorial.ROOT, "examples", "third-game")
+    STEPS = ("step1", "step2", "step3", "step4", "reefrun")
+    SOUNDS = ("coin", "hit", "powerup")
+
+    def read(self, name):
+        with open(os.path.join(self.GAME, name), encoding="utf-8") as f:
+            return f.read()
+
+    def prepare(self, folder):
+        for name in ("reef", "fish", "letters", "big", "tune", *self.SOUNDS):
+            shutil.copy(os.path.join(self.GAME, name + ".asm"), folder)
+
+    def test_data_comes_from_the_projects(self):
+        self.assertEqual(self.read("reef.asm"), makelevel.level_asm(makelevel.load(self.read("reef.json")), "reef"))
+        self.assertEqual(self.read("tune.asm"), makesound.sound_asm(makesound.parse_song(self.read("tune.txt")), "tune"))
+        for name in self.SOUNDS:
+            self.assertEqual(self.read(name + ".asm"), makesound.sound_asm(makesound.SFX[name][1](), name))
+        for page, name in (("spriteeditor", "fish"), ("fonteditor", "letters"), ("fonteditor", "big")):
+            got = run_js(self, page_core(page + ".html"), "return Mindset.toAsm(Mindset.parse(%s), '%s');"
+                         % (self.read(name + ".json"), name))
+            self.assertEqual(got, self.read(name + ".asm"))
+
+    def test_the_text_shows_the_tune(self):
+        with open(os.path.join(self.ROOT, "docs", self.DOC), encoding="utf-8") as f:
+            self.assertIn(self.read("tune.txt").strip(), f.read())
+
+    def test_level_keeps_the_rules_in_the_text(self):
+        level, fish = makelevel.load(self.read("reef.json")), json.loads(self.read("fish.json"))
+        self.assertEqual(level.palette, fish["words"])
+        rows = [[level.types[n] for n in level.map[i:i + level.width]] for i in range(0, len(level.map), level.width)]
+        self.assertEqual((level.tile, level.height, set(rows[10] + rows[11])), (16, 12, {0}))
+        per_column = [sum(row[x] > 0 for row in rows) for x in range(level.width)]
+        self.assertLessEqual(max(sum(per_column[x:x + 22]) for x in range(level.width)), 12)
+        self.assertEqual(sum(row.count(1) for row in rows), 51)
+
+    @unittest.skipUnless(shutil.which("yasm"), "reads yasm's listing")
+    def test_no_386_jumps(self):
+        """Yasm writes these without a word when a conditional jump is too far, even with cpu 186."""
+        with tempfile.TemporaryDirectory() as d:
+            for step in self.STEPS:
+                listing = os.path.join(d, "l.lst")
+                subprocess.run(["yasm", "-f", "bin", "-I", self.GAME + "/", os.path.join(self.GAME, step + ".asm"),
+                                "-l", listing, "-o", os.path.join(d, "x.com")], check=True)
+                with open(listing) as f:
+                    self.assertEqual([line for line in f if re.match(r" *\d+ [0-9A-F]{8} 0F8", line)], [])
 
 
 if __name__ == "__main__":

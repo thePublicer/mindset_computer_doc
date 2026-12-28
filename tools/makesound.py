@@ -8,7 +8,7 @@
   makesound.py pcm voice.wav -o voice.com   digitized sound (See-Through mode)
 
 The -o extension picks the output: .wav is a preview, .com runs on the Mindset,
-.h is a C table of register updates. --play previews on this computer.
+.h and .asm are tables of register updates for C and assembly. --play previews on this computer.
 Stereo needs the optional Stereo Sound Module, a second sound chip on the right.
 """
 import argparse
@@ -40,7 +40,7 @@ RAMP = [i - 128 for i in range(256)]
 # some are louder than others.
 SHARE = {1: [c / 81 for c in (16, 27, 15, 23)], 2: [c / 98 for c in (24, 17, 55)],
          3: [c / 80 for c in (8, 14, 12, 12, 12, 22)]}
-BALANCE = [min(SHARE[1]) / share for share in SHARE[1]]    # evens out mode 1
+BALANCE = {mode: [min(SHARE[mode]) / share for share in SHARE[mode]] for mode in (1, 2)}
 # Update-mask bit of each table byte. The Developers Guide prints bit 14 for byte 21,
 # but BIOS v1.7 copies it with bit 13.
 BYTE_BIT = [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13,
@@ -189,8 +189,8 @@ def parse_song(text):
                 raise ToolError(f"line {num}: unknown setting {key!r}")
         except (ValueError, IndexError):
             raise ToolError(f"line {num}: cannot read {line!r}") from None
-    if mode not in (1, 3):
-        raise ToolError("songs use mode 1 (4 voices) or mode 3 (6 voices)")
+    if mode not in (1, 2, 3):
+        raise ToolError("songs use mode 1 (4 voices), mode 2 (3 voices) or mode 3 (6 voices)")
     if not 0 < tempo < 1000 or not 0 <= volume <= 255:
         raise ToolError("tempo must be 1-999 and volume 0-255")
     if not tracks:
@@ -294,18 +294,20 @@ def note_events(notes, mode, volume, end, every, lead):
         for (_, start, stop, count, loud, fade), after in zip(mine, following):
             off = min(max(stop, start + 2), after) - 1   # a silent frame between notes
             writes.setdefault(lead + start, {})[("f", voice)] = count
-            if mode == 1:
+            if mode != 3:
                 # The fade is written as volume steps. Restarting a hardware
                 # envelope would mean rewriting the enable bits all voices share.
-                loud, fade, last = loud * BALANCE[voice - 1], fade * BALANCE[voice - 1], None
+                loud, fade, last = loud * BALANCE[mode][voice - 1], fade * BALANCE[mode][voice - 1], None
                 for f in range(start, max(off, start + 1), every):
                     vol = max(0, round(loud - fade * (f - start)))
                     if vol != last:
                         writes.setdefault(lead + f, {})[("v", voice)] = last = vol
             if off > start:
-                writes.setdefault(lead + off, {})[("v" if mode == 1 else "f", voice)] = 0
+                writes.setdefault(lead + off, {})[("v" if mode != 3 else "f", voice)] = 0
 
     table, events = bytearray(26), []
+    if mode == 2:
+        table[20:22] = b"\xFF\xFF"          # voices 1 and 2 play plain sine waves
     for frame in sorted(writes):
         mask = 0
         for (kind, voice), value in writes[frame].items():
@@ -592,6 +594,28 @@ def sound_header(sound, name):
             f"static const " + c_array(name, flat, per_line=15) + "#endif\n")
 
 
+def sound_asm(sound, name):
+    """The events of sound_header as assembly, with a label at the end."""
+    stereo = sound.right is not None
+    events = merged(sound) if stereo else sound.events
+    about = ("wait for the 60 Hz frame and call INT EEh/25h with AL=3, BX=left mask, CX=right mask,\n"
+             "; ES:SI -> registers. Check first that INT EEh/27h returns AL=2.\n" if stereo else
+             "wait for the 60 Hz frame and call INT EEh/25h with AL=1, BX=mask, CX=0,\n; ES:SI -> registers.\n")
+
+    def line(kind, digits, values):
+        return f"        {kind}      " + ",".join(f"0x{v:0{digits}X}" for v in values) + "\n"
+    out = [f"; {'Stereo ' * stereo}CSP register writes for {name}, made by makesound.py.\n"
+           f"; INT EEh/24h first, with AL={3 if stereo else 1}, BL={BIOS_MODE[sound.mode]}. Then, for each "
+           f"{58 if stereo else 30}-byte event\n"
+           f"; (frame, {'left mask, right mask, 52' if stereo else 'mask, 26'} registers), {about}"
+           f"; {name}_end holds the frame at which to silence it, or to start again.\n"
+           f"{name}_events equ {len(events)}\n{name}_end_frame equ {sound.frames}\n{name}_data:\n"]
+    for *words, table in events:
+        out.append(line("dw", 4, words))
+        out += [line("db", 2, table[i:i + 26]) for i in range(0, len(table), 26)]
+    return "".join(out) + f"{name}_end:\n" + line("dw", 4, [sound.frames])
+
+
 # ---------------------------------------------------------------- PCM input
 
 def load_wav(path, rate, stereo=False):
@@ -672,7 +696,7 @@ def main():
     s.add_argument("--stereo", action="store_true",
                    help="keep a stereo WAV's two channels, for the Stereo Sound Module")
     for s in sub.choices.values():
-        s.add_argument("-o", "--output", metavar="FILE", help=".wav, .com or .h")
+        s.add_argument("-o", "--output", metavar="FILE", help=".wav, .com, .h or .asm")
         s.add_argument("--play", action="store_true", help="play a preview now")
     a = p.parse_args()
 
@@ -683,12 +707,14 @@ def main():
     if not a.output and not a.play:
         raise ToolError("nothing to do: add -o FILE or --play")
     kind = os.path.splitext(a.output or "")[1].lower()
-    if a.output and kind not in (".wav", ".com", ".h"):
-        raise ToolError("output must end in .wav, .com or .h")
+    if a.output and kind not in (".wav", ".com", ".h", ".asm"):
+        raise ToolError("output must end in .wav, .com, .h or .asm")
     name = a.name if a.cmd == "sfx" else a.pitch if a.cmd == "tone" else \
         os.path.splitext(os.path.basename(a.file))[0]
 
     if a.cmd == "pcm":
+        if kind == ".asm":
+            raise ToolError("digitized sound can be saved as .wav, .com or .h")
         top = 10000 if a.stereo else 11000    # the CPU cannot keep up beyond this
         if not 2000 <= a.rate <= top:
             raise ToolError(f"--rate must be 2000-{top}" + " in stereo" * a.stereo)
@@ -738,6 +764,9 @@ def main():
     elif kind == ".h":
         with open(a.output, "w", encoding="ascii") as f:
             f.write(header())
+    elif kind == ".asm":
+        with open(a.output, "w", encoding="ascii") as f:
+            f.write(sound_asm(sound, c_name(name)))
     if a.output:
         print(f"wrote {a.output} ({os.path.getsize(a.output)} bytes)")
     if a.play:

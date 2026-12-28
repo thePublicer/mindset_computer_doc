@@ -377,6 +377,7 @@ The programs have **not** been run on a real Mindset or assembled with NASM.
 ## See Also
 
 - [Your First Game](first-game.md)
+- [Your Third Game: Reef Run](third-game.md), a scrolling game
 - [Levels](../tools/guides/graphics.md#levels) and the other [tools](../tools/README.md)
 - [Graphics Speed Guide](graphics-speed.md): how much you can draw in one frame
 - [ROM BIOS Reference](bios-reference.md)

@@ -314,7 +314,7 @@ All four programs were assembled with Yasm 1.3 and run from a cartridge in Minds
 
 ## See Also
 
-- [Your Second Game: Gem Cave](second-game.md), a platform game that continues from here
+- [Your Second Game: Gem Cave](second-game.md), a platform game that continues from here, and [Your Third Game: Reef Run](third-game.md), which scrolls
 - [Developer Workflow](developer-workflow.md): a build script, a debugger, and the way to a real cartridge
 - [Programming Guide (C & Assembly)](programming-guide.md)
 - [ROM BIOS Reference](bios-reference.md)

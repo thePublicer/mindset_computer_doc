@@ -1,0 +1,31 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.x"]      # the oldest that the tools support, and the newest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the assembler
+        run: sudo apt-get update && sudo apt-get install -y yasm
+      - name: Unit tests
+        run: python -m unittest -v
+        working-directory: tools/tests
+      - name: Links between the documents
+        run: python tools/tests/check_links.py

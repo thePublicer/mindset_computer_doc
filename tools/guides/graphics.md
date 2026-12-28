@@ -92,7 +92,7 @@ Open `spriteeditor.html` in a web browser, or choose it on the start page, `star
 
 `Save .BAS` is text. Copy it to a disk with [`makedisk.py`](disks-and-cable.md), start BASIC and type `RUN "FISH"`. It draws each picture once before the object starts, which takes a few seconds.
 
-The sprite's 16, 4 or 2 colors are those of the whole screen. If your background needs some of them, leave them unused in the sprite.
+The sprite's 16, 4 or 2 colors are those of the whole screen. If your background needs some of them, leave them unused in the sprite. *Colors from a project* takes the 16 colors of a level or of another sprite; each dot keeps the nearest one.
 
 ## Levels
 
@@ -116,7 +116,7 @@ Open `leveleditor.html` in a web browser, or choose it on the start page, `start
 ./makelevel.py examples/level.json -o level.png
 ```
 
-[Your Second Game](../../docs/second-game.md) builds a platform game around a level.
+[Your Second Game](../../docs/second-game.md) builds a platform game around a level, and [Your Third Game](../../docs/third-game.md) a scrolling one.
 
 One project holds one level. Tiles and map must fit in about 63 KB.
 

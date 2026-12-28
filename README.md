@@ -54,6 +54,7 @@ Games and other programs, from the first steps to a finished cartridge.
 | :--- | :--- |
 | [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
 | [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
+| [**Your Third Game**](docs/third-game.md) | A scrolling game made with the browser tools: a moving reef, animated sprites, your own letters, music and effects together, and finding late frames |
 | [**Mindset BASIC Guide**](docs/basic-guide.md) | The Mindset's own GW-BASIC: sprites that move by themselves, collisions, four-voice sound and joystick, with short programs to type in and a small game |
 | [**C Starter Kit**](docs/c-starter-kit.md) | A small C library for graphics, sprites, sound, keyboard and joystick, with an example game to change into your own |
 | [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |

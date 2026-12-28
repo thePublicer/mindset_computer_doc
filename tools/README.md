@@ -156,3 +156,5 @@ From the repository root:
 ```bash
 python3 -m unittest discover tools/tests
 ```
+
+GitHub also runs them on Linux after every push, with the oldest and the newest Python, and checks the links between the documents. To check the links yourself: `python3 tools/tests/check_links.py`.

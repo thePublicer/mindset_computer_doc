@@ -122,5 +122,6 @@ To draw a sprite dot by dot, use the [sprite editor](../tools/guides/graphics.md
 ## See Also
 
 - [Programming Guide](programming-guide.md): the BIOS calls behind the library
-- [Your Second Game](second-game.md): scrolling levels, walls and enemies
+- [Your Second Game](second-game.md): levels, walls and enemies
+- [Your Third Game](third-game.md): scrolling, music and effects together
 - [Tools](../tools/README.md): pictures, fonts, levels, music, disks and cartridges
