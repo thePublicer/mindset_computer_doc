@@ -885,6 +885,87 @@ class Cartridge(unittest.TestCase):
                 self.assertEqual(h.read(), data[0::2])
 
 
+class CartridgePage(unittest.TestCase):
+    """cartbuilder.html has its own copy of the builder; it must match makecart.py."""
+    PROGRAMS = {"hwtest": hwtest.PROGRAM, "test": testdisk.MENU, "catch": testdisk.CATCH, "settings": nvram.PROGRAM,
+                "card": makeimage.screen_com(2, [0] * 16, bytes(32000)), "ret": b"\xC3"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.core = page_core("cartbuilder.html")
+
+    def js(self, body):
+        hexed = json.dumps({k: v.hex() for k, v in self.PROGRAMS.items()})
+        return run_js(self, self.core, """const P = {}, all = %s, hex = b => Array.from(b, v => v.toString(16).padStart(2, "0")).join("");
+            for (const k in all) P[k] = Uint8Array.from({length: all[k].length / 2}, (_, i) => parseInt(all[k].substr(i * 2, 2), 16));
+            const fails = f => { try { f(); return ""; } catch (e) { return e.message; } };""" % hexed + body)
+
+    def test_same_cartridges(self):
+        got = self.js("""const M = Mindset, list = ["catch", "ret", "hwtest"].map((k, i) => ({title: ["Star Catcher", "Tw\u00f6 \u00b7", "x".repeat(32)][i], data: P[k]}));
+            return [...["catch", "card", "ret"].flatMap(k => ["next", "restart"].map(onExit => M.build(P[k], {onExit}))),
+                    M.build(P.catch, {wait: true, size: 0x10000}), M.pack(list, {heading: "My games"}), M.pack(list.slice(0, 1)),
+                    M.pack([list[2], {title: "Card", data: P.card}], {wait: true, size: 0x10000}),
+                    M.half(M.build(P.catch), 1)].map(hex);""")
+        P, names = self.PROGRAMS, ("Star Catcher", "Tw\u00f6 \u00b7", "x" * 32)
+        three = list(zip(names, (P["catch"], P["ret"], P["hwtest"])))
+        want = [makecart.build(P[k], e) for k in ("catch", "card", "ret") for e in ("next", "restart")] + [
+            makecart.build(P["catch"], wait=True, size=0x10000), makecart.pack(three, "My games"), makecart.pack(three[:1]),
+            makecart.pack([three[2], ("Card", P["card"])], wait=True, size=0x10000), makecart.build(P["catch"])[1::2]]
+        self.assertEqual(len(got), len(want))
+        for i, (a, b) in enumerate(zip(got, want)):
+            self.assertEqual(bytes.fromhex(a), b, i)
+
+    def test_same_limits_and_messages(self):
+        got = self.js("""const M = Mindset, big = n => new Uint8Array(n).fill(0x90), one = (data, title = "A") => ({title, data});
+            const text = "MZ" + "x".repeat(90), exe = Uint8Array.from(text, c => c.charCodeAt(0));
+            const most = f => { let a = 0, b = 70000; while (b - a > 1) { const m = a + b >> 1; if (fails(() => f(m))) b = m; else a = m; } return a; };
+            return [most(n => M.build(big(n))), most(n => M.build(big(n), {onExit: "restart"})), most(n => M.pack([one(big(30000)), one(big(n))])),
+                    [() => M.build(exe), () => M.build(big(0)), () => M.build(big(65000)), () => M.build(big(20000), {size: 0x4000}), () => M.pack([]),
+                     () => M.pack(Array(19).fill(one(P.ret))), () => M.pack([one(exe)]), () => M.pack([one(big(65100))]),
+                     () => M.pack([one(big(40000)), one(big(40000))])].map(fails),
+                    ["", "x".repeat(33), "\u4e00", "a\\n"].map(t => !!fails(() => M.pack([one(P.ret, t)])))];""")
+
+        def message(make):
+            with self.assertRaises(ToolError) as caught:
+                make()
+            return str(caught.exception)
+
+        def most(make):
+            low, high = 0, 70000
+            while high - low > 1:
+                middle = (low + high) // 2
+                low, high = (middle, high) if Cartridge.fits(make, middle) else (low, middle)
+            return low
+        big, exe, ret = (lambda n: b"\x90" * n), b"MZ" + b"x" * 90, self.PROGRAMS["ret"]
+        self.assertEqual(got[:3], [most(lambda n: makecart.build(big(n))), most(lambda n: makecart.build(big(n), "restart")),
+                                   most(lambda n: makecart.pack([("A", big(30000)), ("A", big(n))]))])
+        self.assertEqual(got[3], [message(f) for f in (
+            lambda: makecart.build(exe), lambda: makecart.build(b""), lambda: makecart.build(big(65000)),
+            lambda: makecart.build(big(20000), size=0x4000), lambda: makecart.pack([]), lambda: makecart.pack([("A", ret)] * 19),
+            lambda: makecart.pack([("A", exe)]), lambda: makecart.pack([("A", big(65100))]),
+            lambda: makecart.pack([("A", big(40000)), ("A", big(40000))]))])
+        self.assertEqual(got[4], [True] * 4)
+
+    def test_same_check(self):
+        got = self.js("""const M = Mindset, good = M.build(P.catch), bad = good.slice(), ram = good.slice(), odd = good.slice();
+            bad[3000] ^= 1; ram[2] = 2; odd[4] = 60;
+            return [good, bad, ram, odd, good.slice(0, 5000), P.catch, new Uint8Array(0)].map(M.describe);""")
+        good = makecart.build(self.PROGRAMS["catch"])
+
+        def change(at, value):
+            return good[:at] + bytes([value]) + good[at + 1:]
+        for page, image in zip(got, (good, change(3000, good[3000] ^ 1), change(2, 2), change(4, 60), good[:5000], self.PROGRAMS["catch"], b"")):
+            self.assertEqual(page, list(makecart.describe(image)))
+
+    def test_warnings(self):
+        got = self.js("return Object.fromEntries(Object.keys(P).map(k => [k, Mindset.missingCalls(P[k])]));")
+        for name, calls in got.items():
+            want = [c for c in makecart.missing_calls(self.PROGRAMS[name]) if "21h" in c]
+            if name == "test":                          # makecart.py does not reach the call that runs a program
+                want.append("INT 21h function 4Bh")
+            self.assertEqual(calls, want, name)
+
+
 class Disks(unittest.TestCase):
     IMG = makedisk.create([("a.com", b"A" * 3000, 0), ("b.txt", b"hello", 0)])
 

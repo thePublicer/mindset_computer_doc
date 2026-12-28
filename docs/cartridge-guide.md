@@ -131,7 +131,7 @@ cat eproms/game_lo.bin eproms/game_lo.bin eproms/game_lo.bin eproms/game_lo.bin 
 cat eproms/game_hi.bin eproms/game_hi.bin eproms/game_hi.bin eproms/game_hi.bin > hi256.bin
 ```
 
-To put several programs on one board, with a menu to choose from, use [`makecart.py pack`](../tools/guides/cartridges.md#several-programs-on-one-cartridge) instead of `build`.
+To put several programs on one board, with a menu to choose from, use [`makecart.py pack`](../tools/guides/cartridges.md#several-programs-on-one-cartridge) instead of `build`. You can do all of this [in a web browser](../tools/guides/cartridges.md#cartridge-builder-in-the-browser) too.
 
 ### Other Chips
 

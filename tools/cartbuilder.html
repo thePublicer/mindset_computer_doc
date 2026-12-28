@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Cartridge Builder</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; } .soft { color: var(--soft); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 72px; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+#work { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
+@media (max-width: 860px) { #work { grid-template-columns: minmax(0, 1fr); } }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 12px 14px 14px; margin-bottom: 14px; }
+#list { list-style: none; margin: 0; padding: 0; }
+#list li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+#list li:first-child { border-top: 0; }
+#list .key { font-weight: 600; text-align: center; }
+#list input { width: 100%; }
+#list .info { grid-column: 2 / 4; font-size: 13px; overflow-wrap: anywhere; }
+#list .warn { color: var(--accent); }
+#list button { padding: 3px 9px; }
+#drop { border: 2px dashed var(--line); border-radius: 8px; padding: 26px 16px; text-align: center; }
+main.over #drop { border-color: var(--accent); }
+.field { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 8px; }
+.field input, .field select { width: 100%; min-width: 0; }
+#bar { display: flex; height: 18px; border-radius: 5px; overflow: hidden; background: var(--case); border: 1px solid var(--line); margin: 8px 0; }
+#bar span { min-width: 1px; border-right: 1px solid var(--panel); background: var(--accent); }
+#bar span:nth-child(odd) { opacity: .7; } #bar span:first-child { background: var(--soft); opacity: 1; }
+#tv { background: #000; border-radius: 8px; padding: 4%; }
+#screen { container-type: inline-size; aspect-ratio: 4 / 3; overflow: hidden; }
+/* 40 x 25 characters of 8 x 8 dots, a little flat as on a TV */
+#tv pre { margin: 0; color: #aaa; font: 4.1cqw/4.1cqw ui-monospace, Menlo, Consolas, monospace; transform: scaleY(.73); transform-origin: top; }
+#tv b { font-weight: 400; background: #aaa; color: #000; }
+#checked { white-space: pre-wrap; margin: 8px 0 0; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mindset Cartridge Builder</h1>
+  <p class="soft">Turn .COM programs into a cartridge for the 1984 Mindset that starts without a disk.</p>
+  <div class="row bar">
+    <button id="open" class="main">Add programs</button>
+    <span class="soft">.COM files, or a .BIN cartridge to check it</span>
+    <span class="gap"></span>
+    <label>Name <input type="text" id="name" size="9" maxlength="8" value="cart"></label>
+    <button data-save="all" title="For an emulator or a RAM cartridge">Save .BIN</button>
+    <button data-save="lo" title="Even bytes, for the low EPROM">Save low EPROM</button>
+    <button data-save="hi" title="Odd bytes, for the high EPROM">Save high EPROM</button>
+  </div>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="file" multiple hidden>
+
+  <div id="work">
+    <div>
+      <div class="panel">
+        <h2>Programs</h2>
+        <ol id="list"></ol>
+        <p id="drop" class="soft">Drop .COM files here</p>
+      </div>
+      <div class="panel" id="check" hidden>
+        <h2 id="check-title"></h2>
+        <pre id="checked"></pre>
+        <div class="row" style="margin-top:10px"><button id="split-lo">Save its low half</button><button id="split-hi">Save its high half</button>
+          <button id="close">Close</button></div>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>Cartridge</h2>
+        <div id="bar" role="img"></div>
+        <p id="space" class="soft"></p>
+        <label class="field">Size <select id="size"><option value="0">Smallest that fits<option value="16384">16 KB: two 27C64
+          <option value="32768">32 KB: two 27C128<option value="65536">64 KB: two 27C256</select></label>
+        <label class="field" id="exit-row">When it ends <select id="exit"><option value="next">Go on to the disk<option value="restart">Start it again
+          <option value="menu">Back to a menu</select></label>
+        <label class="field" id="heading-row">Menu title <input type="text" id="heading" maxlength="32" placeholder="Choose a program"></label>
+        <label class="row" style="margin-top:10px;flex-wrap:nowrap"><input type="checkbox" id="wait"> <span>Wait state, for slow EPROMs</span></label>
+      </div>
+      <div class="panel" id="preview">
+        <h2>The menu on the Mindset</h2>
+        <div id="tv"><div id="screen"><pre></pre></div></div>
+      </div>
+    </div>
+  </div>
+  <p class="soft">Your files stay on this computer. Nothing is sent anywhere. Always try the .BIN in an emulator before you make EPROMs.</p>
+</main>
+
+<!-- The builder: matches makecart.py. tools/tests checks the two agree. -->
+<script id="core">
+"use strict";
+var Mindset = (function () {
+  const SIZES = [[0x4000, "27C64"], [0x8000, "27C128"], [0x10000, "27C256"]], MOST = 18, TEXT = 32, MAX_COM = 0xFE00;
+  const ROOM = 0x10000 - 2;                  // the last word balances the checksum
+  // loader() from makecart.py, for programs up to 25,856 bytes and for bigger ones. The number of
+  // words in the program is missing at COUNT_AT.
+  const COUNT_AT = 35, SMALL = 0x6700 - 0x200 - 0x100;
+  const LOADERS = {
+    next: ["4144150000000000fce8d9001e078f063c00892638008c163a000e1fbe8202bf0001b90000bafeff8cc03d00087403ba0067f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab89d002687068000a33e008cc82687068200a34000b839012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8430031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb89e583c50431c08ec026a166008b5e088b4e068b56048b76028e46008d660c50ff760c8e1e3c00ca0200581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe9e3fee847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a00",
+      "4144150000000000fce8f1001e078f063c00892638008c163a000e1fbe9a02bf0001b90000bafeff8cc03d0008741bba00670e1fbe7502ac08c07405e8d100ebf631c0cd16061fe97f00f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab8b5002687068000a33e008cc82687068200a34000b851012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8430031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb89e583c50431c08ec026a166008b5e088b4e068b56048b76028e46008d660c50ff760c8e1e3c00ca0200581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe9e3fee847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a00"],
+    restart: ["4144150000000000fce8b6001e078f063c00892638008c163a000e1fbe6002bf0001b90000bafeff8cc03d00087403ba0067f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab89d002687068000a33e008cc82687068200a34000b816012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8200031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb8e1e3c00e946ff581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe906ffe847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a0090",
+      "4144150000000000fce8ce001e078f063c00892638008c163a000e1fbe7802bf0001b90000bafeff8cc03d0008741bba00670e1fbe5202ac08c07405e8ae00ebf631c0cd16061fe97f00f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab8b5002687068000a33e008cc82687068200a34000b82e012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8200031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb8e1e3c00e92eff581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe906ffe847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a0090"],
+    menu: ["4144150000000000fce8e7001e078f063c00892638008c163a000e1fbe9002bf0001b90000bafeff8cc03d00087403ba0067f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab89d002687068000a33e008cc82687068200a34000b847012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8510031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb803e47000075078e1e3c00e93fff89e583c50431c08ec026a166008b5e088b4e068b56048b76028e46008d660c50ff760c8e1e3c00ca0200581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe9d5fee847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a00",
+      "4144150000000000fce8ff001e078f063c00892638008c163a000e1fbea802bf0001b90000bafeff8cc03d0008741bba00670e1fbe8302ac08c07405e8df00ebf631c0cd16061fe97f00f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab8b5002687068000a33e008cc82687068200a34000b85f012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8510031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb803e47000075078e1e3c00e927ff89e583c50431c08ec026a166008b5e088b4e068b56048b76028e46008d660c50ff760c8e1e3c00ca0200581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe9d5fee847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a00"]};
+  // tools/examples/cartmenu.asm without the part that pack() fills in
+  const MENU = "fc31db8ec3b40fcdef26a18200a336031e07be1c03b80125bbffff31c9cdeeb80100cd10b401b90020cd10ba0401be3e03b307e84f0130c9e81e01fec13a0e3d0372f5ba0117becc02b307e83701e85701a23903b401cd16743930e4cd163c0d742f3c20742b3c1b747380fc48744e80fc5074573c61720224df2c3172d63c0972062c073c0972cc3a063d0373c6e8b600eb51b400cd1a3a16380374b788163803e804018a263903a23903f6d420e0a801750aa8027514a8307499eb27a03a03fec87913a03d03fec8eb0ca03a03403a063d03720230c0e86d00e977ffc606470001cd20a03a03e8b400bafeff8cc83d00087419ba00678b44023d0032760eba0416bef402b307e87b00e947ff5652b80300cd105a5e8b4c028b341e07ff363603a13b0305290150cb0e1fbf0001f3a589d4061f6a000668000131c031db31d231f631ff31edcb8a0e3a03a23a03e808008a0e3a03e80100c3b3073a0e3a037502b37088c804313c3976020407a2180388ce80c603b203be1703e8080088c8e81c0083c60451b402b700cd10ac84c0740bb409b90100cd10fec2ebea59c3b425f6e4055f0389c6c351b41fcdee88e1e8090086c8e8040008c859c3f6d0243f88c480e40f80fc0f75022430c34172726f777320616e6420456e7465722c206f7220697473206b65792e204573633a206469736b004e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e00203120200000000000000000000000000000000000000000000000000000000000000000";
+  // DOS functions that the loader can do
+  const DOS_CALLS = [0x00, 0x01, 0x02, 0x06, 0x07, 0x08, 0x09, 0x0B, 0x0C, 0x25, 0x2C, 0x30, 0x35, 0x4C];
+  const HIGH = "\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u00ec\u00c4\u00c5\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00a2\u00a3\u00a5\u20a7\u0192\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u2310\u00ac\u00bd\u00bc\u00a1\u00ab\u00bb"
+    + "\u2591\u2592\u2593\u2502\u2524\u2561\u2562\u2556\u2555\u2563\u2551\u2557\u255d\u255c\u255b\u2510\u2514\u2534\u252c\u251c\u2500\u253c\u255e\u255f\u255a\u2554\u2569\u2566\u2560\u2550\u256c\u2567\u2568\u2564\u2565\u2559\u2558\u2552\u2553\u256b\u256a\u2518\u250c\u2588\u2584\u258c\u2590\u2580"
+    + "\u03b1\u00df\u0393\u03c0\u03a3\u03c3\u00b5\u03c4\u03a6\u0398\u03a9\u03b4\u221e\u03c6\u03b5\u2229\u2261\u00b1\u2265\u2264\u2320\u2321\u00f7\u2248\u00b0\u2219\u00b7\u221a\u207f\u00b2\u25a0\u00a0";
+
+  const fromHex = text => Uint8Array.from({length: text.length / 2}, (_, i) => parseInt(text.substr(i * 2, 2), 16));
+  const low = n => [n & 255, n >> 8 & 255];
+  function join(list) {
+    const out = new Uint8Array(list.reduce((n, a) => n + a.length, 0));
+    let at = 0;
+    for (const a of list) { out.set(a, at); at += a.length; }
+    return out;
+  }
+  function wordSum(data) {
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 2) sum += data[i] | data[i + 1] << 8;
+    return sum & 0xFFFF;
+  }
+  function loader(length, onExit) {
+    const code = fromHex(LOADERS[onExit][length > SMALL ? 1 : 0]);
+    code.set(low(length + 1 >> 1), COUNT_AT);
+    return code;
+  }
+  function check(program) {
+    const start = String.fromCharCode(program[0], program[1]);
+    if (!program.length) throw Error("the program is empty");
+    if (start === "MZ" || start === "ZM") throw Error("this is an .EXE program; only .COM programs fit the loader");
+  }
+  function fill(image, wait, size) {
+    const fit = SIZES.map(s => s[0]).filter(s => s >= Math.max(size, image.length + 2));
+    if (size && fit[0] !== size) throw Error(`the program needs a ${fit[0] / 1024} KB cartridge`);
+    const out = new Uint8Array(fit[0]).fill(255);
+    out.set(image);
+    if (wait) out[2] |= 32;
+    out.set(low(fit[0] / 4096), 4);
+    out.set([0, 0], fit[0] - 2);
+    out.set(low(-wordSum(out)), fit[0] - 2);
+    return out;
+  }
+  // One program that starts by itself. onExit: next or restart
+  function build(program, {onExit = "next", wait = false, size = 0} = {}) {
+    check(program);
+    const code = loader(program.length, onExit), extra = Math.max(code.length + program.length - ROOM, program.length - MAX_COM);
+    if (extra > 0) throw Error(`the program is ${extra} bytes too big for a cartridge`);
+    return fill(join([code, program]), wait, size);
+  }
+  function text(s) {
+    const raw = Array.from(s, c => c >= " " && c <= "\x7f" ? c.charCodeAt(0) : HIGH.includes(c) ? 128 + HIGH.indexOf(c) : 0);
+    if (!raw.length || raw.length > TEXT || raw.includes(0)) throw Error(`"${s}": a title has 1 to ${TEXT} characters that a PC can show`);
+    return raw.concat(Array(TEXT + 1 - raw.length).fill(0));
+  }
+  // Several, with a menu. programs: [{title, data}, ...]
+  function pack(programs, {heading = "", wait = false, size = 0} = {}) {
+    if (!programs.length || programs.length > MOST) throw Error(`a cartridge menu holds 1 to ${MOST} programs`);
+    const base = fromHex(MENU), length = base.length + 2 + 1 + TEXT + 1 + (4 + TEXT + 1) * programs.length;
+    const code = loader(length, "menu"), table = [], body = length & 1 ? [[0]] : [];
+    let at = code.length + length + (length & 1);
+    for (const {title, data} of programs) {
+      try { check(data); } catch (e) { throw Error(`${title}: ${e.message}`); }
+      if (data.length > MAX_COM) throw Error(`${title}: the program is ${data.length - MAX_COM} bytes too big`);
+      const even = data.length + (data.length & 1);
+      table.push(...low(at), ...low(even / 2), ...text(title));
+      body.push(data, new Uint8Array(even - data.length));
+      at += even;
+    }
+    if (at > ROOM) throw Error(`these programs are ${at - ROOM} bytes too big for one cartridge`);
+    return fill(join([code, base, low(code.length), [programs.length], text(heading || "Choose a program"), table, ...body]), wait, size);
+  }
+
+  // DOS functions that the program seems to use and the loader lacks. makecart.py follows the program
+  // from its start. This only looks for INT 21h and the last value for AH before it.
+  function missingCalls(data) {
+    const found = new Set();
+    for (let i = 0; i + 1 < data.length; i++) {
+      if (data[i] !== 0xCD || data[i + 1] !== 0x21) continue;
+      for (let k = i - 2; k >= Math.max(0, i - 12); k--) {
+        const ah = data[k] === 0xB4 ? data[k + 1] : data[k] === 0xB8 && k <= i - 3 ? data[k + 2] : -1;
+        if (data[k] === 0xCD && data[k + 1] === 0x21) break;
+        if (ah < 0 || ah > 0x62) continue;
+        if (!DOS_CALLS.includes(ah)) found.add(ah);
+        break;
+      }
+    }
+    return Array.from(found).sort((a, b) => a - b).map(n => `INT 21h function ${n.toString(16).toUpperCase().padStart(2, "0")}h`);
+  }
+
+  // [lines of text, whether the BIOS would start it]
+  function describe(image) {
+    if (image.length < 16 || image[0] !== 65 || image[1] !== 68) return [["not a cartridge program: it does not start with AD"], false];
+    const flags = image[2] | image[3] << 8, checked = (image[4] & 63) * 4096, half = image.slice(0, Math.min(checked, 0x10000));
+    const lines = [`type:       ${["?", "ROM", "RAM", "ROM and RAM"][flags & 3]}${flags & 256 ? ", file-structured" : ""}`,
+      `size:       ${image[4] * 4} KB${image[5] ? ` + ${image[5] * 4} KB` : ""} in the header, ${Math.floor(image.length / 1024)} KB in the file`,
+      `wait state: ${flags & 32 ? 1 : 0}`];
+    let good = checked > 0 && checked <= Math.max(image.length, 0x10000);
+    if (!good) lines.push("checksum:   cannot be checked, the size in the header is wrong");
+    else {
+      good = half.length >= Math.min(checked, 0x10000) && wordSum(half) === 0;
+      lines.push(`checksum:   ${good ? "ok" : "WRONG, the BIOS will say Bad Cartridge"}`);
+    }
+    const starts = (flags & 17) === 17;
+    lines.push(`starts:     ${starts ? "yes" : "no, the BIOS will skip it"}`);
+    return [lines, good && starts];
+  }
+  const half = (image, odd) => image.filter((_, i) => (i & 1) === odd);
+  return {SIZES, MOST, ROOM, build, pack, missingCalls, describe, half, check, loader};
+})();
+</script>
+
+<script>
+"use strict";
+const M = Mindset, $ = id => document.getElementById(id);
+let programs = [], image = null, opened = null;
+
+function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : "soft"; }
+const upper = text => text[0].toUpperCase() + text.slice(1);
+const kb = n => n.toLocaleString("en");
+const menu = () => programs.length > 1 || $("exit").value === "menu";
+
+function update() {
+  const options = {wait: $("wait").checked, size: +$("size").value, heading: $("heading").value};
+  image = null;
+  $("exit-row").hidden = programs.length > 1;
+  $("heading-row").hidden = $("preview").hidden = !programs.length || !menu();
+  if (!programs.length) say("Add one program, or several to get a menu");
+  else try {
+    image = menu() ? M.pack(programs, options) : M.build(programs[0].data, {...options, onExit: $("exit").value});
+    const chip = M.SIZES.find(s => s[0] === image.length)[1];
+    say(`Ready: a ${image.length / 1024} KB cartridge, for two ${chip} EPROMs`);
+  } catch (e) { say(upper(e.message), true); }
+  document.querySelectorAll("[data-save]").forEach(b => { b.disabled = !image; });
+  drawBar();
+  drawMenu();
+}
+function drawBar() {
+  const used = programs.reduce((n, p) => n + p.data.length + (p.data.length & 1), 0);
+  const own = programs.length ? M.loader(0, "menu").length + (menu() ? 660 + 37 * programs.length : 0) : 0;
+  const total = Math.max(65536, own + used), parts = programs.length ? [["Loader and menu", own], ...programs.map(p => [p.title, p.data.length])] : [];
+  $("bar").replaceChildren(...parts.map(([name, size]) => {
+    const s = document.createElement("span");
+    s.style.width = `${size / total * 100}%`;
+    s.title = `${name}: ${kb(size)} bytes`;
+    return s;
+  }));
+  $("bar").ariaLabel = `${kb(used)} of about 62,000 bytes used`;
+  $("space").textContent = `${kb(used)} bytes of programs. A cartridge holds about 62,000.`;
+}
+function drawMenu() {
+  const pre = $("screen").firstElementChild, rows = Array.from({length: 25}, () => "");
+  rows[1] = "    " + ($("heading").value || "Choose a program");
+  rows[23] = " Arrows and Enter, or its key. Esc: disk";
+  pre.replaceChildren();
+  rows.forEach((row, y) => {
+    const p = programs[y - 3];
+    if (p) {
+      const line = document.createElement(y === 3 ? "b" : "span");
+      line.textContent = ` ${key(y - 3)}  ${p.title}`;
+      pre.append("   ", line, "\n");
+    } else pre.append(row + "\n");
+  });
+}
+const key = i => String.fromCharCode(i < 9 ? 49 + i : 56 + i);
+
+function drawList() {
+  $("list").replaceChildren(...programs.map((p, i) => {
+    const li = document.createElement("li"), number = document.createElement("span"), title = document.createElement("input");
+    const buttons = document.createElement("span"), info = document.createElement("span");
+    number.className = "key"; number.textContent = i < M.MOST ? key(i) : "\u2013";
+    title.type = "text"; title.maxLength = 32; title.value = p.title; title.ariaLabel = `Title of ${p.file}`;
+    title.oninput = () => { p.title = title.value; update(); };
+    buttons.className = "row";
+    const button = (label, name, off, act) => {
+      const b = document.createElement("button");
+      b.textContent = label; b.title = name; b.ariaLabel = `${name}: ${p.title}`; b.disabled = off;
+      b.onclick = () => { act(); drawList(); update(); };
+      buttons.append(b);
+    };
+    const move = by => () => { programs.splice(i, 1); programs.splice(i + by, 0, p); };
+    button("\u2191", "Move up", !i, move(-1));
+    button("\u2193", "Move down", i === programs.length - 1, move(1));
+    button("\u00d7", "Remove", false, () => programs.splice(i, 1));
+    info.className = "info soft"; info.textContent = `${p.file}, ${kb(p.data.length)} bytes`;
+    if (p.calls.length) {
+      const warn = document.createElement("span");
+      warn.className = "warn";
+      warn.textContent = `. May need DOS, which a cartridge does not have: ${p.calls.join(", ")}`;
+      info.append(warn);
+    }
+    li.append(number, title, buttons, info);
+    return li;
+  }));
+  $("drop").hidden = programs.length > 0;
+}
+
+async function add(files) {
+  const wrong = [];
+  for (const file of files) {
+    const data = new Uint8Array(await file.arrayBuffer());
+    if (data[0] === 65 && data[1] === 68 || /\.(bin|rom)$/i.test(file.name)) { inspect(file.name, data); continue; }
+    try {
+      M.check(data);
+      if (data.length > 65536) throw Error("too big for a cartridge");
+      const base = file.name.replace(/\.[^.]*$/, "") || "Program";
+      programs.push({file: file.name, data, title: upper(base.toLowerCase()).slice(0, 32), calls: M.missingCalls(data)});
+    } catch (e) { wrong.push(`${file.name}: ${e.message}`); }
+  }
+  drawList();
+  update();
+  if (wrong.length) say(wrong.join(". "), true);
+}
+function inspect(name, data) {
+  opened = {base: name.replace(/\.[^.]*$/, "").replace(/[^a-z0-9_-]/gi, "").slice(0, 8) || "cart", data};
+  const [lines, good] = M.describe(data);
+  $("check-title").textContent = `${name}: ${good ? "a working cartridge" : "the Mindset would not start this"}`;
+  $("checked").textContent = lines.join("\n");
+  $("split-lo").disabled = $("split-hi").disabled = !good;
+  $("check").hidden = false;
+}
+function save(data, name) {
+  const url = URL.createObjectURL(new Blob([data])), a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  say(`Saved ${name}`);
+}
+
+$("open").onclick = () => $("file").click();
+$("file").onchange = () => { const files = Array.from($("file").files); $("file").value = ""; add(files); };
+for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e => {
+  e.preventDefault();
+  document.querySelector("main").classList.toggle("over", type === "dragover");
+  if (type === "drop") add(Array.from(e.dataTransfer.files));
+});
+for (const id of ["size", "exit", "wait"]) $(id).onchange = update;
+$("heading").oninput = update;
+document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
+  const base = $("name").value.replace(/[^a-z0-9_-]/gi, "") || "cart", kind = b.dataset.save;
+  if (kind === "all") save(image, `${base}.bin`);
+  else save(M.half(image, kind === "hi" ? 1 : 0), `${base}_${kind}.bin`);
+});
+$("split-lo").onclick = () => save(M.half(opened.data, 0), `${opened.base}_lo.bin`);
+$("split-hi").onclick = () => save(M.half(opened.data, 1), `${opened.base}_hi.bin`);
+$("close").onclick = () => { $("check").hidden = true; };
+drawList(); update();
+</script>
+</body>
+</html>

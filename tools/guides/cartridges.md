@@ -36,6 +36,16 @@ The Mindset then starts with a menu. Choose with the arrow keys and `Enter`, wit
 
 The menu is [`examples/cartmenu.asm`](../examples/cartmenu.asm).
 
+## Cartridge builder in the browser
+
+Open `cartbuilder.html` in a web browser. It works offline, straight from your copy of this folder, and your files stay on your computer.
+
+1. Add your `.COM` files. One program starts by itself. Several get a menu, and you can change the names and the order.
+2. The bar shows how full the cartridge is, and the small screen shows the menu.
+3. Save the `.BIN` and [try it in an emulator](#cartridges). For real chips, save the low and the high EPROM file too.
+
+You can also open a `.BIN` to check it and split it. The files are the same as from `makecart.py` with the same settings. The page looks for DOS calls in a simpler way than `makecart.py build`, so its warnings can differ. It checks only `INT 21h`, and data can look like a call.
+
 ## Cartridge speed
 
 ```bash

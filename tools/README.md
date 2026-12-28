@@ -74,6 +74,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 
 | Tool | What it does |
 | :--- | :--- |
+| [`cartbuilder.html`](cartbuilder.html) | Build a cartridge in a web browser, with a menu for several programs, or check one |
 | [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk, or several into one with a menu |
 | [`cartspeed.py`](cartspeed.py) | A program that measures cartridges and finds chips that are too slow |
 | [`ramcart.py`](ramcart.py) | A program that copies cartridge files into a RAM cartridge, to try them without EPROMs |
