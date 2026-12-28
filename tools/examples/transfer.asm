@@ -101,6 +101,8 @@ commands:
         dw      hello
         db      'F'
         dw      first
+        db      'G'
+        dw      folders
         db      'N'
         dw      next
         db      'O'
@@ -115,6 +117,8 @@ commands:
         dw      end_file
         db      'D'
         dw      discard
+        db      'X'
+        dw      delete
         db      'Q'
         dw      end_program
         db      0
@@ -136,9 +140,14 @@ hello:  call    close_file
         ret
 
 ; List files. first: data = name or wildcards. The answer has 22 bytes for each file, as DOS gives
-; them: attribute, time, date, size (4), name (13). No bytes: that was all.
-first:  mov     dx,request_data
-        mov     cx,1                    ; plain and read-only files
+; them: attribute, time, date, size (4), name (13). No bytes: that was all. folders: the same, with
+; folders among the files.
+folders:
+        mov     cx,11h                  ; plain and read-only files, and folders
+        jmp     short start_search
+first:  mov     cx,1                    ; only files
+start_search:
+        mov     dx,request_data
         mov     ah,4Eh
         mov     di,answer_data
         jmp     short search
@@ -275,6 +284,17 @@ end_file:
 ; Give up on the file that is being written, and delete it.
 discard:
         call    close_file
+        xor     al,al
+        jmp     nothing
+
+; Delete the file with this name.
+delete: call    close_file
+        mov     dx,deleting_text
+        call    print_name
+        mov     dx,request_data
+        mov     ah,41h
+        int     21h
+        jc      failed
         xor     al,al
         jmp     nothing
 
@@ -653,6 +673,7 @@ ready_text      db 'Ready. Now start transfer.py on the',13,10
                 db 'other computer. Esc ends.',13,10,'$'
 receiving_text  db 'Receiving $'
 sending_text    db 'Sending $'
+deleting_text   db 'Deleting $'
 line_text       db 13,10,'$'
 bye_text        db 'Transfer ended.',13,10,'$'
 

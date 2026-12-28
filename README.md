@@ -26,7 +26,8 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | [**Mindset II (`M1000II` / `M1500`)**](docs/mindset-ii.md) | Complete Mindset II documentation and side-by-side comparison with Mindset I (`M1001`): 512 KB mandatory RAM cartridge, 128 KB VRAM (`640×400` 4-color double-buffered), 40 KB BIOS v2.10, analog RGB, `M1011` genlock, and `M42xx` software |
 | [**ROM BIOS Reference**](docs/bios-reference.md) | Interrupt Vector Table, IBM PC compatibility & incompatibilities, complete `INT EFh` (`0x00–0x26`) Graphics API, complete `INT EEh` (`0x00–0x38`) System/RTC/Cart/Sound/RS-232/Misc API, System Configuration screen, and POST errors |
 | [**BIOS Walkthrough**](docs/bios-walkthrough.md) | What happens from power-on to the DOS prompt, step by step: self-tests, module detection, boot order, and how BIOS 1.07 and 2.10 differ |
-| [**Running PC Software**](docs/running-pc-software.md) | **Start here to run a PC program.** A start-up disk for PC programs, checking, starting, and finding out why one hangs, with GEM as an example |
+| [**Running PC Software**](docs/running-pc-software.md) | **Start here to run a PC program.** A start-up disk for PC programs, checking, starting, and finding out why one hangs |
+| [**GEM on the Mindset**](docs/gem-guide.md) | A desktop with windows and a mouse: making the disk for GEM 1.2, using it, and what to do when it hangs |
 | [**PC Compatibility Guide**](docs/pc-compatibility.md) | Which IBM PC programs run and why others fail, what to try, and how to write a program that works on both |
 | [**Software Catalog**](docs/software-catalog.md) | Programs made for the Mindset, with their 1986 prices, and which copies still start. Also what owners reported about PC programs in 1985 |
 | [**Tested PC Programs**](docs/tested-programs.md) | About 100 IBM PC programs started on an emulated Mindset: which work, which do not, and why |

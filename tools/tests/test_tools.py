@@ -1373,6 +1373,8 @@ class Embedded(unittest.TestCase):
 class PretendMindset:
     """What transfer.asm does, on one end of a line that can damage bytes."""
 
+    folders = ()                                        # full names; an old TRANSFER.COM: None
+
     def __init__(self, noise=0, room=1 << 20):
         self.files, self.last, self.reply = {}, None, b""
         self.noise, self.room, self.random = noise, room, random.Random(1)
@@ -1417,6 +1419,19 @@ class PretendMindset:
             names, self.found = self.found[:46], self.found[46:]
             return 0, b"".join(struct.pack("<BHHI13s", 32, *self.files[n][1], len(
                 self.files[n][0]), n.encode()) for n in names)
+        if command in "GX" and self.folders is None:
+            return transfer.UNKNOWN, b""
+        if command == "G":                              # as DOS: . and .. in all but the main folder
+            path = data.decode()[:-len("*.*")]
+            inside = [n[len(path):] for n in self.folders if n.startswith(path)]
+            names = [n for n in inside if n and "\\" not in n]
+            if path[:-1] in self.folders:
+                names = [".", ".."] + names
+            return 0, b"".join(struct.pack("<BHHI13s", 16, 0, 33, 0, n.encode()) for n in names) + b"".join(
+                struct.pack("<BHHI13s", 32, *f[1], len(f[0]), n[len(path):].encode())
+                for n, f in self.files.items() if n.startswith(path) and "\\" not in n[len(path):])
+        if command == "X":
+            return (0, b"") if self.files.pop(data.decode(), None) else (2, b"")
         if command == "C":
             name = data[1:].decode()
             if name in self.files and not data[0]:
@@ -1586,7 +1601,7 @@ class DriveA(PretendMindset):
     """A pretend Mindset that is asked for files on drive A:."""
 
     def do(self, command, data):
-        return super().do(command, data.replace(b"A:", b"") if command in "FCO" else data)
+        return super().do(command, data.replace(b"A:\\", b"") if command in "FGCOX" else data)
 
 
 class CommanderTest(unittest.TestCase):
@@ -1703,6 +1718,39 @@ class CommanderTest(unittest.TestCase):
         self.assertEqual(os.path.getmtime(os.path.join(self.dir, "GAME.COM")), 1e9)
         with self.assertRaisesRegex(ToolError, "same place"):
             self.copy(self.MINDSET, {"kind": "mindset", "path": "a:"}, ["GAME.COM"])
+
+    def test_mindset_folders_and_deleting(self):
+        mindset = DriveA()
+        mindset.folders = ("GAMES", "GAMES\\OLD")
+        mindset.files = {n: (b"x", (0, 33)) for n in ("A.TXT", "B.TXT", "GAMES\\C.COM")}
+        self.connect(mindset)
+        self.assertEqual(self.names(self.MINDSET), ["GAMES", "A.TXT", "B.TXT"])
+        games = {"kind": "mindset", "path": "a:\\games"}
+        shown = self.c.do_list({"place": games})
+        self.assertEqual([(e["name"], e["dir"]) for e in shown["entries"]], [("OLD", True), ("C.COM", False)])
+        self.assertEqual(shown["up"], {"kind": "mindset", "path": "A:"})
+        self.assertEqual(self.names({"kind": "mindset", "path": "A:\\GAMES\\OLD"}), [])
+        with self.assertRaisesRegex(ToolError, "no such folder"):
+            self.names({"kind": "mindset", "path": "A:\\NONE"})
+        self.write("games", b"")
+        with self.assertRaisesRegex(ToolError, "is a folder"):
+            self.copy(self.folder, self.MINDSET, ["games"], replace=True)
+        self.c.do_delete({"place": games, "names": ["C.COM"]})
+        self.c.do_delete({"place": self.MINDSET, "names": ["A.TXT"]})
+        self.assertEqual(list(mindset.files), ["B.TXT"])
+        for bad in ("*.*", "..", "GAMES\\X"):
+            with self.assertRaises(ToolError):
+                self.c.do_delete({"place": self.MINDSET, "names": [bad]})
+
+    def test_older_transfer(self):
+        mindset = DriveA()
+        mindset.folders, mindset.files = None, {"A.TXT": (b"x", (0, 33))}
+        self.connect(mindset)
+        shown = self.c.do_list({"place": self.MINDSET})
+        self.assertEqual([e["name"] for e in shown["entries"]], ["A.TXT"])
+        self.assertTrue(shown["old"])
+        with self.assertRaisesRegex(ToolError, "update it"):
+            self.c.do_delete({"place": self.MINDSET, "names": ["A.TXT"]})
 
     def test_mindset_errors(self):
         mindset = DriveA(room=2000)

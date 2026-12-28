@@ -188,7 +188,7 @@ class Side {
   constructor(index) {
     this.index = index;
     this.place = null; this.shown = null; this.entries = []; this.picked = new Set(); this.last = 0; this.turn = 0;
-    this.lastLocal = null; this.lastMindset = { kind: "mindset", path: "A:" };
+    this.lastLocal = null; this.lastMindset = { kind: "mindset", path: "A:\\" };
     const box = this.box = $("side").content.cloneNode(true).firstElementChild;
     $("sides").append(box);
     box.setAttribute("aria-label", index ? "Right side" : "Left side");
@@ -247,7 +247,7 @@ class Side {
     this.part("connect").hidden = !joining;
     this.part("files").hidden = this.box.querySelector("form").hidden = joining;
     for (const [name, on] of Object.entries({ new: kind === "folder", check: kind === "disk", convert: kind === "disk",
-      program: kind === "disk", delete: kind === "disk", disconnect: kind === "mindset" && connected,
+      program: kind === "disk", delete: kind !== "folder" && !joining, disconnect: kind === "mindset" && connected,
       copy: !joining, fresh: !joining })) this.button(name).hidden = !on;
     this.path.value = kind === "disk" ? this.place.path + (this.place.folder ? " : " + this.place.folder : "")
       : this.shown ? this.shown.title : this.place.path;
@@ -330,7 +330,7 @@ class Side {
     const fixed = this.shown?.fixed;
     for (const b of this.box.querySelectorAll("button")) b.disabled = busy;
     this.button("copy").disabled = busy || !this.picked.size || !this.other?.shown || this.other.shown.fixed;
-    this.button("delete").disabled = busy || !this.picked.size || fixed;
+    this.button("delete").disabled = busy || !this.picked.size || fixed || this.shown?.old;
     this.button("program").disabled = busy || fixed;
     this.button("up").disabled = busy || !this.shown?.up;
   }
@@ -340,7 +340,7 @@ class Side {
     if (busy) return;
     if (e.dir) return this.show(this.place.kind === "disk"
       ? { ...this.place, folder: (this.place.folder ? this.place.folder + "/" : "") + e.name }
-      : { kind: "folder", path: this.join(e.name) });
+      : { kind: this.place.kind, path: this.join(e.name) });
     if (e.image) return this.show({ kind: "disk", path: this.join(e.name), folder: "" });
   }
   join(name) { const p = this.shown.title, s = p.includes("\\") ? "\\" : "/"; return p.endsWith(s) ? p + name : p + s + name; }
@@ -444,12 +444,17 @@ class Side {
     await refresh();
   }
   async delete() {
-    const names = [...this.picked];
-    if (!names.length || !await ask({ title: `Delete ${plural(names.length, "file")} from this disk?`, yes: "Delete", text: names.slice(0, 12).join("\n")
+    const names = [...this.picked], real = this.place.kind === "mindset";
+    if (!names.length || !await ask({ title: `Delete ${plural(names.length, "file")} from ${real ? "the Mindset" : "this disk"}?`, yes: "Delete",
+      text: (real ? "They cannot be brought back from here.\n\n" : "") + names.slice(0, 12).join("\n")
       + (names.length > 12 ? `\nand ${names.length - 12} more` : "") })) return;
-    await call("delete", { place: this.place, names });
+    busy = true; buttons();
+    let problem;
+    try { await call("delete", { place: this.place, names }); } catch (e) { problem = e; }
+    busy = false;
+    await refresh();                                    // also after a problem: some may be gone
+    if (problem) throw problem;
     say(`Deleted ${plural(names.length, "file")}.`);
-    await refresh();
   }
 }
 

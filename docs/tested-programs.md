@@ -118,17 +118,7 @@ GEM 1.2 (the edition for Tandy computers) hangs when started from its own first 
 1. **No picture driver.** `ASSIGN.SYS` on the first disk names `TD2000H3`, a driver that is not on that disk. GEM does not notice, gets a screen of size 0 and calculates forever. The driver for the Tandy 1000 works.
 2. **No mouse driver.** GEM calls `INT 33h`, where MS-DOS 2.11 has nothing. [`mouse.asm`](../tools/README.md#mouse-driver-for-pc-programs) is a driver for the Mindset's own mouse.
 
-The disk held `GEMVDI.EXE`, `GEM.EXE`, `GEM.RSC`, `DESKTOP.APP`, `DESKTOP.RSC`, `DESKHI.ICN`, `DESKLO.ICN`, `TD1000H3.SYS`, `IBMLSS10.FNT`, `IBMLSS14.FNT`, `DESKFPY.INF` renamed to `DESKTOP.INF`, `MOUSE.COM`, and this `ASSIGN.SYS`:
-
-```
-01 TD1000H3;Tandy 1000
-  IBMLSS10;
-  IBMLSS14;
-```
-
-Start it with `MOUSE` and then `GEMVDI`. The pointer moves, menus open, a double-click opens a disk, windows can be dragged, and *Quit* goes back to MS-DOS. A small program without graphics was started from the desktop and came back to it. GEM's own programs, such as GEM Paint, were not tried. The pointer moves in small jumps, because the driver looks at the mouse only 18 times a second.
-
-Without a mouse, use [`GUARD`](../tools/README.md#guard-for-empty-interrupts) in place of `MOUSE`. It answers that there is none. The desktop then appears, but there is little to do in it.
+**[GEM on the Mindset](gem-guide.md)** shows how to make the disk, how to use it, and what was tried.
 
 ### Other versions of GEM
 

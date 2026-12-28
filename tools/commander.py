@@ -256,25 +256,35 @@ class Mindset:
         if not link:
             raise ToolError("not connected to a Mindset")
         self.link, self.path = link, path.strip().upper().replace("/", "\\") or "A:"
-        if not re.fullmatch(r"[A-Z]:(\\?[^\\:*?]+)*\\?", self.path):
+        if self.path[-1] == ":":                        # DOS would take the folder it was last in
+            self.path += "\\"
+        if not re.fullmatch(r"[A-Z]:\\?([^\\:*?]+\\)*[^\\:*?]*", self.path):
             raise ToolError(f"{path}: write a drive or folder, such as B: or A:\\GAMES")
-        self.prefix = self.path if self.path[-1] in ":\\" else self.path + "\\"
+        self.prefix = self.path if self.path[-1] == "\\" else self.path + "\\"
         self.key = ("mindset", self.prefix)
 
     def list(self):
-        entries = [{"name": name, "size": size, "dir": False, "image": False,
+        entries = [{"name": name, "size": size, "dir": is_dir, "image": False,
                     "date": date_text(transfer.unix_time(t, d))}
-                   for name, size, t, d in self.link.list(self.prefix + "*.*")]
-        up = None
-        if self.path[-1] != ":":
-            up = {"kind": "mindset", "path": self.prefix[:-1].rpartition("\\")[0] or self.prefix[:2]}
-        return {"title": self.path, "entries": entries, "up": up,
-                "note": "Folders are not shown, but you can type one, such as A:\\GAMES."}
+                   for name, size, t, d, is_dir in self.link.list_all(self.prefix + "*.*")]
+        up = {"kind": "mindset", "path": self.prefix[:-1].rpartition("\\")[0]} if self.prefix[3:] else None
+        return {"title": self.path, "entries": entries, "up": up, "old": self.link.old,
+                "note": "This is an older TRANSFER. Put the new one on the Mindset to see folders and "
+                        "delete files." if self.link.old else "" if entries else
+                "An empty disk looks the same as a drive that does not exist."
+                if len(self.prefix) == 3 else ""}
+
+    def delete(self, names):
+        for name in names:
+            self.link.delete(self.prefix + transfer.local_name(name))
 
     names = Floppy.names
 
     def taken(self, names):
-        there = {f[0] for f in self.link.list(self.prefix + "*.*")}
+        there = {f[0]: f[4] for f in self.link.list_all(self.prefix + "*.*")}
+        for name in names:
+            if there.get(name):
+                raise ToolError(f"{name} is a folder there")
         return [n for n in names if n in there]
 
     def read(self, name, progress):
@@ -420,7 +430,8 @@ class Commander:
             new, question = self.fit(b, names, q.get("renames", {}))
             if question:
                 return question
-            if not q.get("replace") and (taken := b.taken(new)):
+            taken = b.taken(new)                        # this also refuses names of folders
+            if taken and not q.get("replace"):
                 return {"taken": taken}
 
         def work(note):
@@ -497,10 +508,11 @@ class Commander:
         return {}
 
     def do_delete(self, q):
-        place = self.place(q["place"])
-        if not isinstance(place, Floppy):
-            raise ToolError("only files on a disk image can be deleted here")
-        place.delete([str(n) for n in q["names"]])
+        with self.using(q["place"]):
+            place = self.place(q["place"])
+            if isinstance(place, Folder):
+                raise ToolError("delete files of this computer in its own file manager")
+            place.delete([str(n) for n in q["names"]])
         return {}
 
     def image_path(self, q):

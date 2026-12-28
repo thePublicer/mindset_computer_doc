@@ -308,12 +308,13 @@ To copy, drag files to the other side, or select them and press *Copy*. You can 
 | Convert | Saves the image as the other kind, `.img` or `.imd`. The old one stays |
 | Add TRANSFER.COM | Puts the Mindset's half of the serial transfer on this disk |
 | Send TRANSFER over the cable | The same without a disk. Type `CTTY AUX` on the Mindset first. Takes about half a minute at 9600 baud |
-| Delete | Deletes files from a disk image |
+| Delete | Deletes files from a disk image or from the Mindset's disk |
 
 **Good to know:**
 
 - **Disk images are changed directly.** The first time, the original is kept next to it with `.bak` at the end. If one file does not fit, none is copied.
-- **On the Mindset** you see files but no folders, because `TRANSFER` does not list them. Type the name of a folder, such as `A:\GAMES`, to open it. Files cannot be deleted there.
+- **On the Mindset** a deleted file is gone; there is no copy. Folders cannot be deleted, only files.
+- **An older `TRANSFER`** on the Mindset works, but without folders and deleting. The window then says so.
 - ***Stop* while replacing a file on the Mindset** loses the old one too.
 - **Unusual disks,** such as copy-protected ones, can be read but not changed.
 - **Only your own computer** can reach the window, and only through the address that the program shows.
@@ -334,6 +335,7 @@ Copy it to a disk and start it on the Mindset with `TRANSFER`. Everything else h
 ./transfer.py list /dev/tty.usbserial-10 'B:*.COM'
 ./transfer.py send /dev/tty.usbserial-10 game.com ode.com --to B:
 ./transfer.py get /dev/tty.usbserial-10 'A:*.BAT' -d outdir
+./transfer.py delete /dev/tty.usbserial-10 B:OLD.TXT # for good; whole names only
 ./transfer.py quit /dev/tty.usbserial-10             # or press Esc on the Mindset
 ```
 
@@ -644,7 +646,7 @@ yasm -f bin examples/mouse.asm -o mouse.com          # nasm works too
 ./makedisk.py create mouse.img mouse.com
 ```
 
-[`examples/mouse.asm`](examples/mouse.asm) lets PC programs under MS-DOS 2.11 use the Mindset's own mouse. Type `MOUSE` once, before the program. It stays in memory until you restart and takes 2.4 KB. With it, [GEM 1.2](../docs/tested-programs.md#gem) can be used.
+[`examples/mouse.asm`](examples/mouse.asm) lets PC programs under MS-DOS 2.11 use the Mindset's own mouse. Type `MOUSE` once, before the program. It stays in memory until you restart and takes 2.4 KB. With it, [GEM 1.2](../docs/gem-guide.md) can be used.
 
 It answers `INT 33h` like Microsoft's driver:
 
@@ -797,7 +799,7 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `cartspeed.py` was run in Mindset_Rust on both BIOS versions, in both slots and from MS-DOS. A modified emulator that sometimes gave wrong data without the wait state stood in for slow chips: the program reported wrong reads there, none with the wait state, and did not crash.
 - `ramcart.py` was run in Mindset_Rust under MS-DOS on BIOS 1.07, with files of 16 and 64 KB, one of them with the wait state, and once on 2.10. The cartridge then held the same bytes as the file, also in a modified emulator where a single byte destroys its neighbor. The 16 KB program started from both slots on 1.07, and the 64 KB one from slot 1 on both versions. A damaged, empty, too big or missing file, a different kind of file, ROM, an empty slot and a cartridge that is too small were all refused. The message about a failed comparison was never provoked. It has **not** been used with a real RAM cartridge.
 - `transfer.py` was run in Mindset_Rust over its TCP connection. A 60,000-byte file and others went there and back unchanged: on BIOS 1.07 at 19200 and 93750 baud, and on 2.10 at 9600 and 46875. So did a file over a line that damaged or lost bytes, and `install` worked on both. A full disk, an empty drive and existing files gave the right message. It has **not** been used with a real serial port, cable or Mindset. The unit tests use a pretend port on Mac and Linux; the Windows part and unusual baud rates on real ports were never run.
-- `commander.py` was used in Chromium on a Mac, with disk images and with Mindset_Rust over its TCP connection: copying both ways, replacing, stopping halfway in both directions on BIOS 1.07 at 19200 baud, and *Send TRANSFER over the cable*, copying to the Mindset and a line that went dead on 2.10 at 9600. The unit tests cover the rest with a pretend Mindset. It has **not** been used with a real serial port, cable or Mindset, on Windows or Linux, or in other browsers.
+- `commander.py` was used in Chromium on a Mac, with disk images and with Mindset_Rust over its TCP connection: copying both ways, replacing, stopping halfway in both directions on BIOS 1.07 at 19200 baud, and *Send TRANSFER over the cable*, copying to the Mindset and a line that went dead on 2.10 at 9600. Folders and deleting were tried in the window on 1.07. Without the window, copying into a folder and deleting 60 files were tried on both versions, and an older `TRANSFER` on 1.07. The unit tests cover the rest with a pretend Mindset. It has **not** been used with a real serial port, cable or Mindset, on Windows or Linux, or in other browsers.
 - `debugger.py` was run in Mindset_Rust over its TCP connection, on BIOS 1.07 and 2.10 at 9600 and 19200 baud, and on 1.07 at 46875. It loaded two `.COM` test programs and the game Catch, and on 1.07 a 70 KB `.EXE` as well. Breakpoints, steps through instructions that change the interrupt flag, steps in the BIOS and DOS, a division by zero, stopping a running game, `detach` and `attach` worked. It could not stop a program with interrupts switched off, and said so. Over a line that damaged one byte in 400, a session of 28 commands gave the right results. The names from the C Starter Kit's map were tried with Brick Break on 1.07. It has **not** been used with a real serial port or Mindset. A real 80186 may treat single steps a little differently.
 - The profiler was run in Mindset_Rust on BIOS 1.07 and 2.10 at 19200 baud. A test program with two loops, one twice as long as the other, got 41% and 22%. Catch, Gem Cave and Brick Break, a program that prints through MS-DOS and one that waits for a key gave sensible results. Counting frames against clock ticks showed that the clock stays right, also with a program that hooks `INT 1Ch` or `INT 08h` or sets its own timer rate. It has **not** been used with a real Mindset.
 - `gfxspeed.py` was run in Mindset_Rust from a cartridge on both BIOS versions, from MS-DOS, and with 32 KB of memory in a modified emulator. It has **not** been run on a real Mindset.

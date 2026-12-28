@@ -113,7 +113,7 @@ Use the original disk image if you have it. If the program asks which display yo
 
 ## An Example: GEM
 
-GEM 1.2 needed nearly all of this. The example is the edition for Tandy computers. [The one for the IBM PC](tested-programs.md#other-versions-of-gem) works in the same way.
+GEM 1.2 needed nearly all of this. (Only want to use it? [GEM on the Mindset](gem-guide.md) has the steps.) The example is the edition for Tandy computers. [The one for the IBM PC](tested-programs.md#other-versions-of-gem) works in the same way.
 
 1. **The first start hangs.** `hangfind.py GEMVDI --disk disk01.img` shows a small loop:
 
@@ -128,7 +128,7 @@ GEM 1.2 needed nearly all of this. The example is the edition for Tandy computer
 
    It halves a number until 1 is left, but the number is 0. The code before shows where the number comes from: the size of the screen. GEM thinks the screen has no size.
 2. **Why?** GEM asks a picture driver for the size. `ASSIGN.SYS`, a text file, names the driver `TD2000H3`, and that file is not on the disk.
-3. **The repair:** a disk with the driver for the Tandy 1000, whose screen works like a PC's, and an `ASSIGN.SYS` that names it. The [list of files](tested-programs.md#gem) is short.
+3. **The repair:** a disk with the driver for the Tandy 1000, whose screen works like a PC's, and an `ASSIGN.SYS` that names it. The list of files is short: see [GEM on the Mindset](gem-guide.md).
 4. **The next start hangs as well**, somewhere else:
 
    ```

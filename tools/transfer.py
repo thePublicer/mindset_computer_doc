@@ -7,6 +7,7 @@
   transfer.py list PORT [B:*.COM]
   transfer.py send PORT game.com pic.com --to B:
   transfer.py get PORT B:NOTES.TXT A:*.BAT -d outdir
+  transfer.py delete PORT B:OLD.TXT                 from the Mindset's disk, for good
   transfer.py quit PORT                             end TRANSFER on the Mindset
 
 PORT is a serial port, such as /dev/tty.usbserial-10 or COM3, or tcp:2323 for an emulator that was
@@ -30,30 +31,30 @@ from mindset import ToolError, run
 
 # examples/transfer.asm, compressed; tests assemble it to check that this is current
 PROGRAM = zlib.decompress(base64.b64decode(
-    "eNpFU1tsE1cQvfvIJVmIg6BKCy1htw2hohBsXqVg8qANBak1wYEGgkIxiQnhEdN9gPhz2EbK4vYHqeWvQEIkRFMpH65k"
-    "L5UdZ8HYUIsmUiFAGoztVms2mAokYhNge9eh7X7cOzpz5szMztwXv+ydq64iOSgnC9KXgO+9RfI3RIzxlS+Sv0K3vKrE"
-    "Oz/GqPcJ1YHLyyBHpLuAvAOqF0j1Fs7ucVdFIRD2nRunTlXcp9wvNvNwHRyF/PKeUXg5hLmrAV+0djE/U1QI7ckAZolq"
-    "hN6I9dyBkukuDIxCMUSqPxASGfgdehAihorUw7i7KgIBf1abGfgV+ouA2oRrp9WzmLocl3+C6hLSBz5DJb1L+jB0b45j"
-    "m15htpn41tW4/ST+8Rm88SFeRxGfrCW21RBAbcPCcAxi3nkxhqzt+QN6zTGmdxz6SWAeVOQE5ceA1xYcg1oBOrxbYww7"
-    "O7ClxF8Knl7o1MPUsQmt0PqSb7QSfIOU60yPQRSmzsHk81A9RaB4H9iAYj7svQolxQcakf2BZBqDUuk4tEQtIz58I4Le"
-    "6o0jJDGNAAOB/kKjAEtU8ZRdhX5Ayih7NXI8kkJGhgEQSFLBlMlfjwoJ1+nAXZWggDBfTpmmM1KS4q2KMQP12mUrzuPa"
-    "z/L3MJAyqVkcUSxRrxVxFqCqwvAaxMyD2ndGHo8pTqGavTUxhsO1k+thnBp4JTwzD6YF3fC7q66hPz/HY0pQntIU5cNQ"
-    "P4YAMFJdg1ehrrMRxP5UV0tQ+elqPQwjhnx6dT5enNL5Bf9zp+Vm5RVQVd7aGKOIV+DO3bua9nzZvHDGDulPtw1izd7t"
-    "aONegptlnrIgHE4erFnoeXOh+BxjN0ilCrR7SoPQlwSxN5rEITggZjwIPB+CmY0bu+MZcYgcIPKQOIRP9NxA88kYNCKT"
-    "VaZRyhKduFjzYOo159wNmPlPEf19BX7bSE1cpPmpfuluJvHkX8gfARMXMYFJ5A7WzKg4Px9UrIfvgLIZfNKcipVa3xbu"
-    "hWEUYllFfl9/VD8rLlaFYAGHz8o9DsPrECAF9RBg7dY+YVLdB9gt1j5+0tokPMx7g+MU2kC1DbAWYyadOUAeX1xbq34B"
-    "WFpdgoaNOMK8wDhleI1HcgKsJ4XCMAmyikoBPwVUE+CyOWXPTjvK/7hJ/2ub0SYmFCRyu3JKeVkhSiM+pCZQ/7uyiuVZ"
-    "3mcTUEj3ldf4JXeqrLDiOkw8yCrBvSWWe91j5kG0l8NxjljNzE5M/vhKETTFMtJv/rtbMevDye5b5pGVZ/aWJB5JvymB"
-    "TqB+jhrrGhHIrkG+WlKkYRkDvjUdXVFhnjiFs5XSneE0FhFHwORTxCjoDUEN7UIIYkCdC9gShBVtFrMEV9AbhFklh56D"
-    "Re+3olFYi/lydDNLzVaKY8ypeilymQKTSSl0SKew2zuxkHgb9GujNikiPTciAwlKnQ36vx7kC7uHvHiM0Z7Kl6C3CG3c"
-    "Ds7R5lxHb7fX2ho21dnp3fscQivNOnhnM737qIvlacuylc3FVGM7f8Al8DR/wHlkHf3RGrOZNphL6WlOMVVuc9H2hmUr"
-    "Vq6gj7hahcNOer9L6GhFJ4uC2rk8sRLx7E5H64lK2uY6TnO8AwXzrKOD2+9kK4+eoF0dRoZiyoVOlm5xHTkq8MhD13Et"
-    "tLOjlZsWaHG2H2vvaKPLGxCWNxC8/bWMwXO2GkQAKACArgPj6+trAshquYmMfwBK8oT+"))
+    "eNpFU11wE1UUvvvTu+lum0TRKChhM5aCCjWBERVCf4ACjhhKCrSUKdqfAOWnYTa7MMz4kLp2pmuKDzrqo9DaGcSO04c4kyxO"
+    "mnSZ0M6YwfYBRHyAFpkt26ZCoUkosN5NUffh3jPf+b7znTP37ONfuhepe8kAlAvg5AUQeW25/BORckRKlstfoVv+2BJeknKo"
+    "GKmKuLwTBojJTiCfgmqSVLM4dyBY/hACofkszXxeyjDBx9t5uB6SFP9WD0ldTGDBCsAXvruCZ0SF0O4PYK4RjdDrsJ4CSjJD"
+    "KkZSYoJU44RExjAqhBAxUah+gQfLH0DAf6cxsSyMFgL1E1z7Uk1g6i5cvg7VHWQE7EAtbSEjGLq338G2FuLbSNxjw3dW4t4z"
+    "+OYevO4hXv0isWUzUf8BsauZAKqIJaGJwsKLUw6yqqeQCjtTjl6aipLAGVeizwGNiGJANjNhz6CJ0grQEd6ZcnDWmGCJ2sDs"
+    "9x36ffrklGZyP+Hr3ARfK+U6Jk0U0qqvY7IC1XMEEkfARqR5p/celJQIqEPxm5LZREk2mnKNuMYi+CYEvdxbhBDzAgIMBEZN"
+    "RheuESVkvwejgJSRewVKTEsJw+EyiFmYQaslWoMaSVbrIFhuZoCwRLZaFhxpSQmXpxwDNdpFN87j2s9yBMasFtVCIIprJOxG"
+    "nKWoqySchZgzrn1t+ITMRYwxcGXKEcC1TzfAImbgqTDnjE8KupEPls+iR3g+ZDYzIZuViWBoHqMAMKwuw3tQ17lhxN6mq6Wo"
+    "/ckKXbUD+VeofoMbZauQ5w8IXqkn4QPDddKeLyvO6/zS/0ssuBTlC6NmDZkiXoL1+/c1HPiocRm1R/or6IFYY3g32skn4Io9"
+    "ZNfg6MSRymWhl5aJjzBuo2Sbgd6QTYORCZB6oUEcggNiOoTAc9MwvWlT1820OEQOEHlIHMKnejLQGU8bNCKdVRZQ2jUydb7y"
+    "1vwzztkMTP9XET3KDDxTR0+dZ/n5fumP9Pj9f6HoMJg6jwmO8dyRSqr03BJQugG+CuwUP+G8nbK5XxFuJOFDiGUVeaU+XVN0"
+    "UyyfhgUBvCg3k4RzEKAK6lHAed19QkZtBtz77j4+424Q7uazgzSDtlM9BDiX8VQdOUCeWlFVpe4FHKu+gXYAcYTFMZoxssZv"
+    "dBpsIAVTkgRZRaVBlAaqGQSyOeVAvRf5zzTod3YZY2JCwXhuX04psZuQjXiXnkLz78sqrrl8ziMgSdelZ/iF4G27qXQOjt/K"
+    "KoPdFteNrj+dcbSuozcDxNsO63jmx6eKoCmusX7n312KUx+d6LrqHFv7bbdlfFr6TYl1APVDNFjnmEB2xvkKSZFGZQxE1rV3"
+    "jgiLxXmcK5Ouj05iw+IYyMwiRkHvNNTgZTgNMaAuApwFYYXbxSwRKOjVYFbJob/Epfe70VO4i/kSdDtWOd10wOG8XSMNX6RB"
+    "ZkJKHNVp7Fo9lhCvgX7td480LD0ylDEzo1pB/2dx3tQ1FMZTDm1WvgrDhWjj9gSaDvnWs7u9VZ7ardVedn9zk9DKck28r5Hd"
+    "f8LP8axr9drGYrqujT/sF3iWP+w7vp59b53TyRrMVewCp5gu8fhZb+3qNWvXsMf9rcIxH3vQL7S3opNDorZAnliGeF5fU+vp"
+    "MtbjP8UG+CYk5rmm9sBBH1d24jTrbzccimk/Ojm2xX/8hMCjDFsdaGF97a2BhQItvraTbe2H2JJahOWDLb5jPj4fIcLuZwUN"
+    "ha/VkABAAwB0HRhfX18DQFHLFRT8A3pifZk="))
 
 BLOCK = 1024
 LEAD = 0.015                        # seconds of A5 first: the Mindset may be busy with its screen
-EXISTS, DISK_FAIL, DISK_FULL, DAMAGED = 80, 0xFD, 0xFE, 0xFF
-ERRORS = {1: "TRANSFER.COM does not know this command; update it", 2: "no such file",
+UNKNOWN, EXISTS, DISK_FAIL, DISK_FULL, DAMAGED = 1, 80, 0xFD, 0xFE, 0xFF
+ERRORS = {UNKNOWN: "TRANSFER.COM does not know this command; update it", 2: "no such file",
           3: "no such folder", 4: "too many open files", 5: "access denied (read-only or no room "
           "in the main folder)", 15: "no such drive", 19: "the disk is write-protected",
           EXISTS: "exists already; use --force to replace it",
@@ -169,6 +170,7 @@ class Link:
     def __init__(self, port, patience=30):
         self.port, self.patience = port, patience       # seconds the disk may take
         self.number, self.buffer, self.repeats = random.randrange(256), b"", 0
+        self.old = False                                # the Mindset's half lacks folders and deleting
 
     def frame(self, command, data):
         body = struct.pack("<BcH", self.number, command, len(data)) + data
@@ -230,13 +232,38 @@ class Link:
     # -- files
 
     def list(self, pattern):
-        files, data = [], self.ask(b"F", dos_path(pattern), pattern)
+        """[(name, size, time, date)] of files."""
+        return [f[:4] for f in self.search(b"F", pattern)]
+
+    def list_all(self, pattern):
+        """The same with folders among them, each with True for a folder at the end."""
+        try:
+            files = self.search(b"G", pattern)
+            if not files and not self.dots and re.search(r"[^:\\/][\\/][^\\/]*$", pattern):
+                raise MindsetError(3, pattern)          # DOS 2 itself does not say so
+            return files
+        except MindsetError as e:
+            if e.code != UNKNOWN:                       # an older TRANSFER.COM
+                raise
+            self.old = True
+            return self.search(b"F", pattern)
+
+    def search(self, command, pattern):
+        self.dots = False                               # DOS lists . and .. in all folders but the main one
+        files, data = [], self.ask(command, dos_path(pattern), pattern)
         while data:
             for i in range(0, len(data) - 21, 22):
-                _, t, d, size, name = struct.unpack_from("<BHHI13s", data, i)
-                files.append((name.split(b"\0")[0].decode("cp437"), size, t, d))
+                attribute, t, d, size, name = struct.unpack_from("<BHHI13s", data, i)
+                name = name.split(b"\0")[0].decode("cp437")
+                if name in (".", ".."):
+                    self.dots = True
+                else:
+                    files.append((name, size, t, d, bool(attribute & 0x10)))
             data = self.ask(b"N", what=pattern)
         return files
+
+    def delete(self, name):
+        self.ask(b"X", dos_path(name), name)
 
     def send(self, data, name, stamp, force=False, progress=lambda done: None):
         self.ask(b"C", bytes([force]) + dos_path(name), name)
@@ -442,6 +469,8 @@ def main():
     s.add_argument("names", nargs="+", help="DOS names; * and ? work")
     s.add_argument("-d", "--dir", default=".", help="folder to put them in")
     s.add_argument("--force", action="store_true", help="replace files here")
+    s = add("delete", "delete files on the Mindset")
+    s.add_argument("names", nargs="+", help="full DOS names, without * or ?")
     add("quit", "end TRANSFER on the Mindset")
     a = p.parse_args()
 
@@ -467,11 +496,19 @@ def main():
             get(link, a)
         elif a.command == "list":
             link.hello()
-            files = link.list(a.pattern)
-            for name, size, t, d in files:
-                print(f"{name:12} {size:8}  {1980 + (d >> 9)}-{d >> 5 & 15:02}-{d & 31:02} "
+            files = link.list_all(a.pattern)
+            for name, size, t, d, is_dir in files:
+                print(f"{name:12} {'<DIR>' if is_dir else size:>8}  {1980 + (d >> 9)}-{d >> 5 & 15:02}-{d & 31:02} "
                       f"{t >> 11:02}:{t >> 5 & 63:02}")
-            print(f"{len(files)} files")
+            print(f"{sum(not f[4] for f in files)} files")
+        elif a.command == "delete":
+            for name in a.names:
+                if re.search(r"[*?]", name):
+                    raise ToolError(f"{name}: write the whole name; * and ? do not work here")
+            link.hello()
+            for name in a.names:
+                link.delete(name)
+                print(f"deleted {name.upper()}")
         else:
             link.ask(b"Q")
             print("TRANSFER has ended")
