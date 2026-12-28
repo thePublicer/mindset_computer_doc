@@ -39,7 +39,7 @@ New here? Start with one of these:
 | C | [C Starter Kit](c-starter-kit.md) |
 | BASIC | [Mindset BASIC Guide](basic-guide.md) |
 
-Pictures, sounds and levels come from the [other tools](../tools/README.md): `makeimage.py`, `animate.py`, `makefont.py`, `makesound.py`, `midi.py`, and the level editor.
+Pictures, sounds and levels come from the [other tools](../tools/README.md): `makeimage.py`, `animate.py`, `makefont.py`, `makesound.py`, `midi.py`, and in the browser from the [picture converter](../tools/guides/graphics.md#picture-converter) and the level editor.
 
 **Keep the source files together** with a small script that builds everything. This one is for a Mac or Linux:
 
@@ -151,7 +151,7 @@ tools/transfer.py send /dev/tty.usbserial-10 catch.com --to B:
 
 Add `--force` to replace the last version. No `TRANSFER` on the Mindset yet? `transfer.py install` sends it over the same cable. Prefer a window? [Mindset Commander](../tools/guides/disks-and-cable.md#mindset-commander) does the same by dragging files.
 
-**With floppies:** write `catch.img` to a real disk. See [Testing on a Real Mindset](real-mindset-testing.md#2-make-a-test-disk).
+**With floppies:** write `catch.img` to a real disk. See [Testing on a Real Mindset](real-mindset-testing.md#2-make-the-test-disk).
 
 **With the debugger:** `debugger.py run`, then `g`. This is the fastest way to try a program for a moment, because nothing is written to a disk.
 

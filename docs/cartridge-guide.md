@@ -294,7 +294,7 @@ With a multimeter, and without chips in the sockets:
 Then:
 
 1. **Switch the Mindset off** at the keyboard, wait 5 seconds, plug the cartridge in and turn the knob. According to the Service Manual, the power cord may stay in for cartridges. It has to come out for modules.
-2. Start with [`hwtest.bin`](real-mindset-testing.md#6-try-a-cartridge). Its menu should come up by itself.
+2. Start with [`hwtest.bin`](real-mindset-testing.md#5-try-a-cartridge). Its menu should come up by itself.
 3. Then use [`cartspeed.bin`](../tools/guides/cartridges.md#cartridge-speed), to see whether your chips are fast enough.
 
 ## When It Does Not Start

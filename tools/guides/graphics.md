@@ -4,12 +4,27 @@
 
 Pictures, fonts, animations and game levels, and how fast a Mindset draws. Run the commands in the `tools` folder.
 
+## Picture converter
+
+Open `pictures.html` in a web browser. It works offline, straight from your copy of this folder, and your picture stays on your computer.
+
+1. **Open, drop or paste a picture** of any kind the browser can show, such as JPEG, PNG, WebP or GIF (its first frame).
+2. **Compare the seven screen modes** in the row below the picture, and click one.
+3. **Adjust** the shape, brightness, contrast and color, and how dots are mixed. *Scattered dots* suits photos. *Regular pattern* looks calmer and suits drawings.
+4. **Change single colors** if you like: click one and move the sliders. *Choose them again* goes back.
+5. **Save** it as `.COM`, a program that shows the picture on the Mindset; as `.ASM` or `.H` for your own program; or as `.PNG`.
+
+- **Which screen do you have?** A TV or analog monitor shows 512 colors. A digital RGB monitor has only 16 fixed ones, so choose it under *For a*: the converter then picks from those.
+- **Sprite** makes a small picture for `BLT COPY`. Clear parts of a PNG stay see-through. For a picture without them, *Make the color of the upper left corner see-through* removes a plain background. Choose a mode with the number of colors that your game uses.
+
+With the same settings it writes the same files as `makeimage.py`, which is better for build scripts.
+
 ## Pictures
 
 ```bash
 ./makeimage.py screen photo.png --mode 2 -o preview.png
 ./makeimage.py screen photo.png --mode 2 -o photo.com
-./makeimage.py sprite ship.png -o ship.h
+./makeimage.py sprite ship.png -o ship.h        # or ship.asm
 ./makeimage.py dump vram.bin --mode 2 -o vram.png
 ```
 

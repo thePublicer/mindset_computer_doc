@@ -22,7 +22,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer, unpack  # noqa: E401,E402
+import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, testdisk, transfer, unpack  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -240,6 +240,88 @@ class Graphics(unittest.TestCase):
         self.assertEqual(index[0][1], 0)
         self.assertTrue(index[0][0] and index[0][2])           # opaque black stays opaque
         self.assertEqual(len(pack_rows(index, 4, even=True)), 2)
+
+
+class Pictures(unittest.TestCase):
+    """pictures.html has its own copy of the converter; it must match makeimage.py."""
+    @classmethod
+    def setUpClass(cls):
+        cls.core = page_core("pictures.html")
+        r = random.Random(5)
+        spots = [(r.randrange(90), r.randrange(70), r.randrange(5, 25), [r.randrange(256) for _ in range(3)]) for _ in range(9)]
+        cls.rows = [[(x * 255 // 89, y * 255 // 69, (x * y) % 256, 255) for x in range(90)] for y in range(70)]
+        for cx, cy, size, color in spots:
+            for y in range(70):
+                for x in range(90):
+                    if (x - cx) ** 2 + (y - cy) ** 2 < size ** 2:
+                        cls.rows[y][x] = (*color, r.choice((255, 255, 130, 127, 0)))
+        cls.source = "const src = {data: %s, width: 90, height: 70};" % json.dumps([v for row in cls.rows for p in row for v in p])
+
+    def js(self, body):
+        return run_js(self, self.core, self.source + body)
+
+    def test_same_screens(self):
+        got = self.js("""const out = [];
+            for (let m = 0; m < 7; m++) {
+              const v = Mindset.screen(src, m, {fit: m % 2 ? "stretch" : "whole", dither: m === 1 || m === 4 ? "none" : "spread"});
+              out.push([Array.from(Mindset.toCom(v)), m === 0 ? Mindset.toHeader(v, "a_b") : "", m === 0 ? Mindset.toAsm(v, "a_b") : ""]);
+            }
+            return out;""")
+        for mode, (com, header, asm) in enumerate(got):
+            w, h, bpp = MODES[mode]
+            rows = makeimage.resize(self.rows, w, h, mode % 2)
+            words = makeimage.default_palette(1) if bpp == 1 else makeimage.choose_palette([p for r in rows for p in r], 1 << bpp)
+            index = makeimage.quantize(rows, words, mode not in (1, 4))
+            with tempfile.TemporaryDirectory() as d:
+                for kind, page in (("com", bytes(com)), ("h", header), ("asm", asm)):
+                    if not page:
+                        continue
+                    path = os.path.join(d, "a_b." + kind)
+                    makeimage.write_screen(path, mode, words, index)
+                    with open(path, "rb") as f:
+                        self.assertEqual(f.read(), page if kind == "com" else page.encode(), (mode, kind))
+
+    def test_same_sprites(self):
+        got = self.js("""return [1, 2, 4].map(bpp => { const v = Mindset.sprite(src, bpp, 90, 70);
+            return [Mindset.toHeader(v, "ship"), Mindset.toAsm(v, "ship")]; });""")
+        for bpp, (header, asm) in zip((1, 2, 4), got):
+            words, index = makeimage.make_sprite(self.rows, bpp)
+            self.assertEqual(header, makeimage.sprite_header("ship", words, index, bpp))
+            self.assertEqual(asm, makeimage.sprite_asm("ship", words, index, bpp))
+
+    def test_only_in_the_page(self):
+        got = self.js("""const M = Mindset, solid = {data: src.data.map((v, i) => i % 4 === 3 ? 255 : v), width: 90, height: 70};
+            const mon = M.screen(src, 2, {monitor: true}), four = M.screen(src, 1, {monitor: true});
+            const flat = {data: [200, 0, 0, 255, 200, 0, 0, 255, 9, 9, 9, 255, 200, 5, 0, 255], width: 2, height: 2};
+            const own = M.screen(src, 2, {words: [0, 0xF1FF]}), fill = M.screen(solid, 2, {fit: "fill", dither: "none", words: [0, 0xF1FF]});
+            const bright = M.screen(solid, 0, {brightness: 100, contrast: 0, dither: "pattern"}), dark = M.screen(solid, 0, {brightness: -100, dither: "none"});
+            return [mon.words, four.words.every(w => M.monitorWord(w >> 12) === w), Array.from(M.sprite(M.clearCorner(flat), 4, 2, 2).index),
+                    own.words, Math.max(...own.index), fill.index.length, bright.index.reduce((a, b) => a + b), dark.index.reduce((a, b) => a + b),
+                    Array.from(M.sprite(src, 4, 9, 7).index).length];""")
+        self.assertEqual(len(set(w >> 12 for w in got[0])), len(got[0]))
+        self.assertTrue(got[1])
+        self.assertEqual(got[2], [0, 0, 1, 0])
+        self.assertEqual(got[3:6], [[0, 0xF1FF], 1, 64000])
+        self.assertGreater(got[6], 50000)
+        self.assertEqual(got[7:], [0, 63])
+
+
+class TestDisk(unittest.TestCase):
+    def test_image(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
+            path = os.path.join(d, "t.img")
+            with mock.patch("sys.argv", ["testdisk.py", path]):
+                testdisk.main()
+                with self.assertRaises(ToolError):
+                    testdisk.main()                             # never replaces a file unasked
+            with open(path, "rb") as f:
+                disk = makedisk.Disk(f.read())
+            names = [e[0] for e in disk.walk()]
+            self.assertEqual(names, [n for n, _ in testdisk.files()])
+            self.assertGreater(len(disk.free()) * disk.per, 100000)     # room for many results
+        for name in names:                                      # the menu knows every program
+            self.assertTrue(name in ("TEST.COM", "README.TXT") or name.encode() + b"\0" in testdisk.MENU, name)
+        self.assertTrue(all(len(line) < 80 for line in testdisk.README.splitlines()))
 
 
 class Stereo(unittest.TestCase):
@@ -1268,7 +1350,8 @@ class Embedded(unittest.TestCase):
     """Programs for the Mindset whose machine code is kept inside a tool."""
     PROGRAMS = {"accuracy": accuracy.PROGRAM, "cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM,
                 "gfxspeed": gfxspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
-                "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM}
+                "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM, "testdisk": testdisk.MENU,
+                "pointer": testdisk.POINTER, "../../examples/first-game/catch": testdisk.CATCH}
 
     @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
     def test_programs_match_their_sources(self):
@@ -1284,7 +1367,7 @@ class Embedded(unittest.TestCase):
     def test_no_386_jumps(self):
         """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
         with tempfile.TemporaryDirectory() as d:
-            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "pointer"):
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse"):
                 listing = os.path.join(d, "x.lst")
                 subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),
                                 "-o", os.path.join(d, "x"), "-l", listing], check=True)

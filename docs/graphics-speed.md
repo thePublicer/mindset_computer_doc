@@ -138,7 +138,7 @@ tools/gfxspeed.py gfxspeed.bin        # or from a cartridge
 
 It takes about a minute, while test pictures flash over the screen. Then it shows the table above. Any key shows the second table, with the time until each call returns.
 
-**If you have a real Mindset, please [tell us your numbers](real-mindset-testing.md#reporting)**, above all for `Box 160 x 100`, `Whole screen` and `Picture 160 x 100`. They would show how fast the graphics chip really is.
+**If you have a real Mindset, please [tell us your numbers](real-mindset-testing.md#3-run-the-tests)**, above all for `Box 160 x 100`, `Whole screen` and `Picture 160 x 100`. They would show how fast the graphics chip really is.
 
 ---
 

@@ -7,12 +7,11 @@ Nothing the [tools](../tools/README.md) here make has been tried on a real Minds
 | Step | You need | Risk |
 | :--- | :--- | :--- |
 | [1. Look at your machine](#1-look-at-your-machine) | The Mindset | None |
-| [2. Make a test disk](#2-make-a-test-disk) | A way to write 360 KB floppies | None |
-| [3. Test the hardware](#3-test-the-hardware) | The disk, MS-DOS for the Mindset | None: it writes to no disk |
-| [4. Try the programs](#4-try-the-programs) | The same | None |
-| [5. Answer an open question](#5-answer-an-open-question) | `DEBUG` from an MS-DOS disk | None |
-| [6. Try a cartridge](#6-try-a-cartridge) | A cartridge board, two EPROMs | Some |
-| [7. Try a changed BIOS](#7-try-a-changed-bios) | Two EPROMs, your own ROM dump | **Highest**: you open the machine |
+| [2. Make the test disk](#2-make-the-test-disk) | A way to write 360 KB floppies | None |
+| [3. Run the tests](#3-run-the-tests) | The disk, MS-DOS for the Mindset | None. Part 4 of the menu can stop the machine until you switch it off and on |
+| [4. Send the results](#4-send-the-results) | The file from the disk | None |
+| [5. Try a cartridge](#5-try-a-cartridge) | A cartridge board, two EPROMs | Some |
+| [6. Try a changed BIOS](#6-try-a-changed-bios) | Two EPROMs, your own ROM dump | **Highest**: you open the machine |
 
 ## Before You Start
 
@@ -33,24 +32,18 @@ Switch it on without a cartridge or disk and write down:
 
 After a while the turning MINDSET logo should appear. If you get the System Configuration screen instead, the machine has lost its settings. That is normal after it was unplugged.
 
-## 2. Make a Test Disk
+## 2. Make the Test Disk
 
-You need Python 3, and [Yasm](https://yasm.tortall.net/) for the game. From the repository root:
+One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), the [graphics speed test](graphics-speed.md) and four small programs. It writes the results to a file by itself. You need Python 3. From the repository root:
 
 ```bash
-tools/hwtest.py hwtest.com
-tools/nvram.py com settings.com
-tools/makesound.py song tools/examples/ode_to_joy.txt -o ode.com
-tools/makesound.py song tools/examples/ode_to_joy.txt -o ode.wav
-tools/makeimage.py testcard -o card.com
-yasm -f bin -o catch.com examples/first-game/catch.asm
-tools/makedisk.py create test.img hwtest.com settings.com ode.com card.com catch.com
+tools/testdisk.py test.img
 ```
 
-Try the image first. Start the emulator with your own `boot.rom` and an MS-DOS disk, and type `b:` and `hwtest`:
+Try the image first, if you like. Start the emulator with your own `boot.rom` and an MS-DOS disk, and type `b:` and `test`:
 
 ```bash
-mindset --bios boot.rom --floppy-a dos.img --floppy-b test.img
+mindset --bios boot.rom --floppy-a dos.img --floppy-b test.img --save-disks
 ```
 
 Then write `test.img` to a double-density (360 KB) floppy. With a [Greaseweazle](https://github.com/keirf/greaseweazle) and a **360 KB drive**, the command should be this one. We have not tried this step ourselves:
@@ -63,78 +56,96 @@ A 1.2 MB drive writes narrower tracks and needs extra options. Its disks often c
 
 More about drives, floppies and copying your old disks: [Floppy Preservation Guide](floppy-preservation.md).
 
-The disk has no MS-DOS on it. Start the Mindset from its own MS-DOS disk, then put the test disk in drive B, or in A after the prompt appears.
+## 3. Run the Tests
 
-## 3. Test the Hardware
+The disk has no MS-DOS on it, and it must **not** be write-protected, because the results go onto it.
 
-```
-B>settings
-```
-
-This prints your settings as four digits, such as `Settings: 346D`, and changes nothing. **Write them down**: with them you can [put everything back](../tools/guides/bios-and-testing.md#saved-settings) later.
+- **Two drives:** start the Mindset from its own MS-DOS disk in drive A. Put the test disk in drive B and type `b:`, Enter, `test`, Enter.
+- **One drive:** start from the MS-DOS disk. When `A>` appears, put in the test disk instead and type `test`. At the end MS-DOS may ask for its own disk again.
 
 ```
-B>hwtest
+MINDSET TEST DISK
+
+The results go to RESULT.TXT on this disk.
+
+  1  Automatic tests, about 4 minutes. Please start with this
+  2  Picture, sound, keyboard, joystick, disks and lights
+  3  Small programs to look at
+  4  Undocumented behavior. This can stop the machine, so do it last
+  5  Write a note, such as your model and monitor
+
+Esc  End
 ```
 
-Press `1` for the automatic test. In the emulator it looks like this:
+A star marks the parts that are done.
 
+1. **Automatic tests.** The screen flickers and shows patterns. Leave a disk in drive A, and hold the space bar for two seconds when the screen asks for it. Otherwise touch nothing, and do not switch off: one test [sets the clock](accuracy-test.md#is-it-safe) and puts it back.
+2. **Picture, sound, keyboard …** Follow what the [tester](../tools/guides/bios-and-testing.md#hardware-tester) says. After each part the menu asks whether everything was right.
+3. **Small programs.** The same with these:
+
+   | Program | You should get |
+   | :--- | :--- |
+   | Test card | 16 color bars, diagonal lines and a checkerboard inside a thin white frame. All four edges are visible |
+   | Ode to Joy | The tune in several voices. To compare, make `ode.wav`: see below |
+   | Ball and pointer | [Nothing flickers](sprites-and-pointer.md), until you press the space bar |
+   | Star Catcher | The game from [Your First Game](first-game.md), with the keys and with a joystick |
+
+4. **Undocumented behavior.** These answers are the most valuable of all, because no document has them. But they can stop the machine: read [the warning](accuracy-test.md#6-undocumented). Everything before is already on the disk.
+5. **A note.** Please write at least your model, monitor or TV, and modules.
+
+You can start `test` again later. New results are added to the end of the file.
+
+To hear on your computer how "Ode to Joy" should sound:
+
+```bash
+tools/makesound.py song tools/examples/ode_to_joy.txt -o ode.wav
 ```
-AUTOMATIC TESTS
-
-BIOS ROM       1.07 OK
-Memory         256 KB OK
-Address lines  OK
-Display memory 32 KB OK
-Graphics chip  OK
-Clock running  OK
-Frames/second  60 OK
-Timer/second   18 OK
-
-Modules in the back: none
-Cartridge 1 none
-Cartridge 2 none
-
-All tests passed.
-```
-
-A Mindset II shows `V2.10`, 512 KB and 128 KB. `Timer/second` may be 18 or 19. Take a photo of the screen. Then press another key for the menu and go through the tests from `2` to `7`: picture, sound, keyboard, joystick and mouse, disk, lights ([details](../tools/guides/bios-and-testing.md#hardware-tester)).
 
 If a test fails, run it again. A real machine can have a real fault, but the test itself could also be wrong. Both are worth a report.
 
-## 4. Try the Programs
+### What the file says
 
-| Type | You should get |
+It begins like this. The answers are those of the emulator with BIOS 1.07:
+
+```
+==== Mindset test disk, version 1 ====
+DOS 2.11
+Memory (KB): 256
+Equipment: 1065
+BIOS at F800, sum 8E78
+Last bytes: BA A0 FF B8 3C E0 EF EA 00 00 00 F8 FF FF FF FF
+Port 201: F0  Port 3DA: 09 00 09 00
+```
+
+| Line | Meaning |
 | :--- | :--- |
-| `card` | 16 color bars, diagonal lines and a checkerboard inside a thin white frame |
-| `ode` | "Ode to Joy". Compare it with `ode.wav` on your computer: same tune, speed and loudness of the voices? The chip may click a little more |
-| `catch` | The game Star Catcher from [Your First Game](first-game.md). Play it with the keys and with a joystick |
+| `BIOS at` | `F800` is the Mindset, `F000` the Mindset II. The sum is `8E78` for version 1.07 and `924C` for 2.10. **Another number is a BIOS we have not seen** |
+| `Port 201`, `Port 3DA` | We do not know for sure how the Mindset imitates *reading* a PC's ports. The emulator does it [the way the BIOS code suggests](bios-reference.md#emulated-ibm-pc-ports): `F0`, and `09` and `00` in turn, starting with either. This needs the Expansion Unit with the floppy drive |
 
-For the picture, note whether all four edges of the frame are visible and which colors look wrong or alike. A TTL RGB monitor and a TV do not show the same shades.
+Then come the [saved settings](../tools/guides/bios-and-testing.md#saved-settings), four digits that you need if you ever want to put them back, and the text of every test screen. If a `****` title has nothing below it, the machine stopped there. That is a result, too.
 
-## 5. Answer an Open Question
+## 4. Send the Results
 
-We do not know for sure how the Mindset imitates *reading* an IBM PC port. The emulator does it [the way the BIOS code suggests](bios-reference.md#emulated-ibm-pc-ports). `DEBUG` can check it. Start it from an MS-DOS disk and type the lines after the `-`:
+Copy `RESULT.TXT` from the disk. A PC with a 5.25" drive can read it, and so can a Greaseweazle:
 
-```
-A>debug
--i 201
-F0
--i 3da
-09
--i 3da
-00
--i 3da
-09
--q
+```bash
+gw read --format=ibm.360 back.img
+tools/makedisk.py extract back.img -d results
 ```
 
-- **`F0`, and `09` and `00` in turn:** the emulator is right. It does not matter which of the two comes first.
-- **Anything else**, such as `00` or `FF` every time: the emulator is wrong. Please report what you got.
+With a serial cable, [Mindset Commander](../tools/guides/disks-and-cable.md#mindset-commander) gets it without any disk. Then open an [issue](https://github.com/thePublicer/mindset_computer_doc/issues) and add the file. Good news helps as much as bad news.
 
-This needs the Expansion Unit with the floppy drive, because without it the BIOS does not imitate ports.
+The file holds nothing about you except what you type into it. Photos and a sound recording are welcome. Please do **not** attach ROM files or commercial software: they belong to their owners, and issues are public.
 
-## 6. Try a Cartridge
+For cartridges and a changed BIOS, please add:
+
+```
+Cartridge (board, EPROM type, speed):
+Changed BIOS (which patches):
+What was different from this page:
+```
+
+## 5. Try a Cartridge
 
 ```bash
 tools/hwtest.py hwtest.bin
@@ -159,7 +170,7 @@ tools/makecart.py split cartspeed.bin -d eproms
 
 It starts with the wait state on, and shows how many reads went wrong with and without it. Please report the whole screen and what is printed on the chips. We only have [calculated numbers and measurements from an emulator](peripherals-and-storage.md#cartridge-speed).
 
-## 7. Try a Changed BIOS
+## 6. Try a Changed BIOS
 
 Only do this if you have worked with chips in sockets before. With a wrong BIOS the machine will not start until the old one is back. A chip that is put in the wrong way round can be destroyed, and so can what it is connected to.
 
@@ -194,35 +205,15 @@ What to look for with each [patch](../tools/guides/bios-and-testing.md#bios):
 | `ports` | PC programs work as before, and floppy, keyboard and mouse too |
 | `cartstart` | 2.10 only. Needs a cartridge made for it, so a normal start is enough |
 
-## Reporting
-
-Good news helps as much as bad news. Open an [issue](https://github.com/thePublicer/mindset_computer_doc/issues) and copy this:
-
-```
-Model and modules:
-BIOS version:
-Monitor or TV:
-MS-DOS version:
-
-Settings (settings.com):
-hwtest, automatic:         passed / failed at:
-hwtest 2-7:                picture, sound, keyboard, joystick/mouse, disk, lights
-accuracy, the five lines of the summary:
-card / ode / catch:
-DEBUG i 201, i 3da (x3):
-Cartridge (EPROM type, speed):
-Changed BIOS (which patches):
-
-What was different from this page:
-```
-
-Photos and a sound recording are welcome. Please do **not** attach ROM files or commercial software: they belong to their owners, and issues are public.
-
-**An hour to spare?** The [Accuracy Test](accuracy-test.md) asks questions that only a real Mindset can answer. Press `A` in it, and send us the five lines it shows at the end. Put a disk in drive A for page 5. Page 6 asks what no document says and is the most valuable of all, but it can stop the machine: read [its warning](accuracy-test.md#6-undocumented) and run it last.
-
 ## What Has Been Tested
 
-The commands in steps 2, 6 and 7 were run, except `gw`. All five programs and the `DEBUG` lines were run in Mindset_Rust with BIOS 1.07 and 2.10, and the answers above come from there. Nothing on this page was done with a real Mindset, a real floppy or real EPROMs. The advice about handling them is general and not special to the Mindset.
+The commands in steps 2, 5 and 6 were run, except `gw`. In Mindset_Rust under MS-DOS 2.11:
+
+- Part 1 ran to the end on BIOS 1.07 and 2.10, and the file held every screen. The space bar was not held, so those three lines said `not run`.
+- Part 2 was tried with the picture test, part 3 with the test card and the pointer, and parts 4 and 5 on 1.07.
+- A full disk gave a message, and so did starting `TEST` from the wrong drive.
+
+Not tried: changing disks with one drive, a write-protected disk, and a machine that really stops. Nothing on this page was done with a real Mindset, a real floppy or real EPROMs. The advice about handling them is general and not special to the Mindset.
 
 ---
 

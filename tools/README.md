@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Tools for making sound, pictures, games, disks and cartridges for the 1984 Mindset, for running PC programs on it, and for testing it. The command-line ones and Mindset Commander need **Python 3** and nothing else; the sound playground and level editor need only a web browser. Each group has a page that shows how to use it.
+Tools for making sound, pictures, games, disks and cartridges for the 1984 Mindset, for running PC programs on it, and for testing it. The command-line ones and Mindset Commander need **Python 3** and nothing else; the sound playground, picture converter and level editor need only a web browser. Each group has a page that shows how to use it.
 
 Run any command-line tool with `--help` for its options.
 
@@ -42,6 +42,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 
 | Tool | What it does |
 | :--- | :--- |
+| [`pictures.html`](pictures.html) | See a picture in all seven screen modes in a web browser, adjust it, and save it as a program, for a game or as a sprite |
 | [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
 | [`makefont.py`](makefont.py) | A picture of letters to a font for `BLT STRING` |
 | [`animate.py`](animate.py) | PNG frames, sprite sheets and GIFs to moving sprites drawn by the graphics chip |
@@ -116,6 +117,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`logo.py`](logo.py) | Take the turning MINDSET logo out of your BIOS as a GIF or 3D model, or put in your own |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
+| [`testdisk.py`](testdisk.py) | One floppy that tests a real Mindset by itself and writes the results to a file |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |
 

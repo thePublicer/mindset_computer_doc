@@ -101,7 +101,7 @@ If all three are dark, the manual says to replace these one after the other:
 There are no new `U42` and `U43`: Mindset made them itself. You can only try them from another Mindset. So check these before:
 
 - **The memory in the main unit.** We tried it: with a data line or an address line stuck in the first 32 KB, the screen stays **dark, with no message at all**. The BIOS needs this memory to run. One bad *bit*, on the other hand, usually gives `System RAM Test Failed`.
-- **The BIOS chips `U59` and `U60`.** Without them nothing runs. If they are in sockets, press them down. If you can read EPROMs, [read and check them](real-mindset-testing.md#7-try-a-changed-bios).
+- **The BIOS chips `U59` and `U60`.** Without them nothing runs. If they are in sockets, press them down. If you can read EPROMs, [read and check them](real-mindset-testing.md#6-try-a-changed-bios).
 - **`U78` in its socket.** It has a metal cover and a latch. Hold the cover with your thumb when you open it, or it jumps out. One edge of the chip has no notch, and it goes to the same edge of the socket. Clean the contacts.
 
 If the screen has one plain color, such as dark red, the picture memory may be the cause: a stuck data line there gave us exactly that, without a message.
@@ -234,7 +234,7 @@ A disk needs the Expansion Unit, and the Expansion Unit may be the problem. For 
 | Chip | What it is | Can you replace it? |
 | :---: | :--- | :--- |
 | `U78` | 80186 processor, 6 MHz | Yes, a standard part. It must have the same package |
-| `U59`, `U60` | BIOS, high and low half | Yes, [with EPROMs](real-mindset-testing.md#7-try-a-changed-bios) |
+| `U59`, `U60` | BIOS, high and low half | Yes, [with EPROMs](real-mindset-testing.md#6-try-a-changed-bios) |
 | `U16` | 8042 with the sound program | Only with its program inside. An empty 8042 does nothing |
 | `U17` | 8042 for keyboard, clock and settings | The same |
 | `U42`, `U43` | Mindset's own display and graphics chips | Only from another Mindset |

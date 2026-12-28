@@ -3,11 +3,12 @@
 
   makeimage.py screen photo.png -o photo.com      full screen, runs on the Mindset
   makeimage.py screen photo.png --mode 6 -o p.png preview of what it will look like
-  makeimage.py sprite ship.png -o ship.h          BLT COPY bitmap for C
+  makeimage.py sprite ship.png -o ship.h          BLT COPY bitmap for C, or .asm
   makeimage.py testcard -o card.com               16-color test pattern
   makeimage.py dump vram.bin --mode 2 -o vram.png view a frame buffer dump
 
-screen and testcard write .com, .h, .png (preview) or .bin (raw pixels).
+screen and testcard write .com, .h, .asm, .png (preview) or .bin (raw pixels). pictures.html does the
+same in a web browser, with any kind of picture.
 """
 import argparse
 import os
@@ -152,6 +153,15 @@ def preview(path, index_rows, words):
     write_png(path, [[pal[i] for i in row] for row in index_rows])
 
 
+def asm_data(name, words, pixels, stride):
+    """The palette and the pixels for yasm or nasm."""
+    def lines(kind, data, digits, per):
+        return "".join(f"        {kind}      " + ",".join(f"0x{v:0{digits}X}" for v in data[i:i + per]) + "\n"
+                       for i in range(0, len(data), per))
+    return (f"        align   2\n{name}_palette:\n" + lines("dw", words, 4, 8)
+            + f"{name}_pixels:                ; {stride} bytes for each line\n" + lines("db", pixels, 2, 16))
+
+
 def write_screen(path, mode, words, index_rows):
     kind = os.path.splitext(path)[1].lower()
     name = c_name(os.path.splitext(os.path.basename(path))[0])
@@ -169,8 +179,11 @@ def write_screen(path, mode, words, index_rows):
         save(path, f"/* Mindset screen, INT EFh mode {mode} */\n"
              + "static const " + c_array(f"{name}_palette", words, "unsigned short", 8)
              + "static const " + c_array(f"{name}_pixels", pixels))
+    elif kind == ".asm":
+        save(path, f"; Mindset screen, INT EFh mode {mode}\n"
+             + asm_data(name, words, pixels, MODES[mode][0] * bpp // 8))
     else:
-        raise ToolError("output must end in .com, .h, .png or .bin")
+        raise ToolError("output must end in .com, .h, .asm, .png or .bin")
 
 
 def make_sprite(rows, bpp):
@@ -182,6 +195,22 @@ def make_sprite(rows, bpp):
     index = quantize([[p[:3] for p in row] for row in rows], words[1:], False)
     return words, [[i + 1 if p[3] >= 128 else 0 for i, p in zip(ir, row)]
                    for ir, row in zip(index, rows)]
+
+
+def sprite_header(name, words, index, bpp):
+    data, h, w = pack_rows(index, bpp, even=True), len(index), len(index[0])
+    return (f"/* {bpp} bpp sprite; color 0 is transparent. BLT COPY needs it word-aligned. */\n"
+            f"#define {name.upper()}_WIDTH {w}\n#define {name.upper()}_HEIGHT {h}\n"
+            f"#define {name.upper()}_STRIDE {len(data) // h}\n"
+            + "static const " + c_array(f"{name}_palette", words, "unsigned short", 8)
+            + "static const " + c_array(f"{name}_pixels", data))
+
+
+def sprite_asm(name, words, index, bpp):
+    data, h, w = pack_rows(index, bpp, even=True), len(index), len(index[0])
+    return (f"; {bpp} bpp sprite; color 0 is transparent\n"
+            f"{name}_width equ {w}\n{name}_height equ {h}\n{name}_stride equ {len(data) // h}\n"
+            + asm_data(name, words, data, len(data) // h))
 
 
 def main():
@@ -207,20 +236,15 @@ def main():
     a = p.parse_args()
 
     if a.cmd == "sprite":
-        if not a.output.lower().endswith((".h", ".png")):
-            raise ToolError("sprite output must end in .h or .png")
+        if not a.output.lower().endswith((".h", ".asm", ".png")):
+            raise ToolError("sprite output must end in .h, .asm or .png")
         words, index = make_sprite(read_png(a.file), a.bpp)
         if a.output.lower().endswith(".png"):
             preview(a.output, index, words)
         else:
             name = c_name(os.path.splitext(os.path.basename(a.output))[0])
-            data, h, w = pack_rows(index, a.bpp, even=True), len(index), len(index[0])
-            save(a.output, f"/* {a.bpp} bpp sprite; color 0 is transparent. "
-                 "BLT COPY needs it word-aligned. */\n"
-                 f"#define {name.upper()}_WIDTH {w}\n#define {name.upper()}_HEIGHT {h}\n"
-                 f"#define {name.upper()}_STRIDE {len(data) // h}\n"
-                 + "static const " + c_array(f"{name}_palette", words, "unsigned short", 8)
-                 + "static const " + c_array(f"{name}_pixels", data))
+            write = sprite_asm if a.output.lower().endswith(".asm") else sprite_header
+            save(a.output, write(name, words, index, a.bpp))
     elif a.cmd == "dump":
         w, h, bpp = MODES[a.mode]
         words = default_palette(bpp)

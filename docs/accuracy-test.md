@@ -357,6 +357,8 @@ To repeat it:
 
 ## Send in Your Results
 
+**With a real Mindset, the easiest way is the [test disk](real-mindset-testing.md).** It runs this test and others, and writes every screen to a file.
+
 1. Press `A` and wait for the summary.
 2. Take a photo of the screen, or copy the five lines.
 3. If you like, run page 6 afterwards, on its own, and take a photo of it. Read [the warning](#6-undocumented) first.

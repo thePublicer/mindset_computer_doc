@@ -2,7 +2,7 @@
 
 [← All tools](../README.md)
 
-BIOS patches, the logo, saved settings, and tests for emulators and real machines. Run the commands in the `tools` folder.
+BIOS patches, the logo, saved settings, a test disk, and tests for emulators and real machines. Run the commands in the `tools` folder.
 
 ## BIOS
 
@@ -81,6 +81,16 @@ For a real Mindset, make a program and copy it to a disk:
 - If the picture ends up out of sight, press `Alt+Sys Config` and use the arrow keys under *Adjust Screen Position*.
 
 The program is [`examples/setnvram.asm`](../examples/setnvram.asm). Assembled as it is, it only prints the settings.
+
+## Test disk
+
+```bash
+./testdisk.py test.img
+```
+
+One 360 KB floppy image for owners of a real Mindset. `TEST` on it shows a menu, runs the hardware tester, the accuracy test, the graphics speed test and four small programs, and writes what they show to `RESULT.TXT` on the disk. [Testing on a Real Mindset](../../docs/real-mindset-testing.md) shows every step.
+
+The programs are the same as on this page and know nothing about the file. [`examples/testdisk.asm`](../examples/testdisk.asm) takes over the keyboard interrupt, `INT 16h`. When a program waits for a key, its screen is complete: `TEST` copies the text and gives the next key by itself. The lists `auto_list` and `look_list` in the source say what to start and which keys to give, so other text programs can be added the same way.
 
 ## Hardware tester
 
