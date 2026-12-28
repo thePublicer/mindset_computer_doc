@@ -115,8 +115,8 @@ Norton's `SI` 4.50 calls the machine 2.5 times as fast as an IBM XT. The speeds 
 
 GEM 1.2 (the edition for Tandy computers) hangs when started from its own first disk. The [hang finder](../tools/README.md#hang-finder) showed two reasons, and **with both repaired it works**, on BIOS 1.07 and 2.10:
 
-1. **No picture driver.** `ASSIGN.SYS` on the first disk names `TD2000H3`, a driver that is not on that disk. GEM does not notice, gets a screen of size 0 and calculates forever. The driver for the Tandy 1000 works.
-2. **No mouse driver.** GEM calls `INT 33h`, where MS-DOS 2.11 has nothing. [`mouse.asm`](../tools/README.md#mouse-driver-for-pc-programs) is a driver for the Mindset's own mouse.
+1. **No picture driver.** `ASSIGN.SYS` on the first disk names `TD2000H3`, a driver that is not on that disk. GEM does not notice, gets a screen of size 0 and calculates forever. The driver for the Tandy 1000 works, and so does [our own for the Mindset](../tools/README.md#screen-driver-for-gem), which also uses up to 16 colors or 400 lines.
+2. **No mouse driver.** GEM calls `INT 33h`, where MS-DOS 2.11 has nothing. [`mouse.asm`](../tools/README.md#mouse-driver-for-pc-programs) is a driver for the Mindset's own mouse. Our screen driver needs none.
 
 **[GEM on the Mindset](gem-guide.md)** shows how to make the disk, how to use it, and what was tried.
 

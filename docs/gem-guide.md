@@ -14,8 +14,18 @@ GEM's own first disk hangs on a Mindset, for two reasons:
 
 | Problem | Repair |
 | :--- | :--- |
-| **The wrong picture driver.** The text file `ASSIGN.SYS` names a driver that is not on that disk. GEM does not notice and calculates forever | The driver for the Tandy 1000, `TD1000H3.SYS` |
-| **No mouse driver.** GEM calls `INT 33h`, where MS-DOS 2.11 has nothing | Our driver for the Mindset's own mouse, [`MOUSE.COM`](../tools/README.md#mouse-driver-for-pc-programs) |
+| **The wrong picture driver.** The text file `ASSIGN.SYS` names a driver that is not on that disk. GEM does not notice and calculates forever | Our [screen driver for the Mindset](../tools/README.md#screen-driver-for-gem) |
+| **No mouse driver.** GEM's own drivers call `INT 33h`, where MS-DOS 2.11 has nothing | Our screen driver reads the mouse itself |
+
+There are three versions of our driver. Choose one:
+
+| Driver | Screen | Good for |
+| :--- | :--- | :--- |
+| `MINDC200` | 640×200, 4 colors | A steady picture, and programs that use color |
+| `MINDM400` | 640×400, black and white | Twice as much in a window. The picture is interlaced, so it can flicker |
+| `MINDC320` | 320×200, 16 colors | Color. The desktop has a blue background, but only half as much fits across |
+
+With the first two, the desktop itself is black and white. With `MINDC320`, GEM's dialogs are wider than the screen and lose their edges.
 
 How we found out is told in [Running PC Software](running-pc-software.md#an-example-gem).
 
@@ -23,10 +33,10 @@ How we found out is told in [Running PC Software](running-pc-software.md#an-exam
 
 | | Notes |
 | :--- | :--- |
-| **GEM Desktop 1.2 for Tandy computers** | Images of its first two disks. If you have the IBM PC edition instead, you still need `TD1000H3.SYS` from this one |
+| **GEM Desktop 1.2 for Tandy computers** | Images of its first two disks |
 | A Mindset MS-DOS 2.11 disk, as an image | With `IBM80.COM` and `SETEQUIP.COM`, from Mindset's `UTILS` disk |
 | The [tools](../tools/README.md) of this project | With Python 3 |
-| `yasm` or `nasm` | To build the mouse driver |
+| `yasm` or `nasm` | To build the screen driver |
 | A Mindset mouse | GEM is of little use without one |
 
 **Do not use the PC's own CGA driver**, `IBMCHMP3.SYS` of the IBM edition. The desktop begins to appear, then says "Drive B: is not responding". The driver is set up for a mouse on a serial port, and that probably disturbs the Mindset's disk drives.
@@ -38,27 +48,40 @@ In the `tools` folder:
 ```bash
 ./makedisk.py extract disk01.img -d gem
 ./makedisk.py extract disk02.img -d gem
-yasm -f bin examples/mouse.asm -o gem/MOUSE.COM
+yasm -f bin -D LINES=200 examples/gemdrv.asm -o gem/MINDC200.SYS
 cd gem
 mv DESKFPY.INF DESKTOP.INF
 ```
 
+For another version, change the `yasm` line, and use its name in the steps below:
+
+| Version | Options and name |
+| :--- | :--- |
+| 640×400 | `-D LINES=400 examples/gemdrv.asm -o gem/MINDM400.SYS` |
+| 320×200 | `-D WIDTH=320 examples/gemdrv.asm -o gem/MINDC320.SYS` |
+
 `DESKTOP.INF` tells GEM which drives and icons to show. `DESKFPY.INF` is the one for two floppy drives.
 
-Now write a new `ASSIGN.SYS`, which names the picture driver and its two fonts:
+**For 320×200 only**, make the windows narrow enough for the screen:
 
 ```bash
-printf '01 TD1000H3;Tandy 1000\r\n  IBMLSS10;\r\n  IBMLSS14;\r\n' > ASSIGN.SYS
+sed 's/^\(#W....\)..\(..\)../\101\226/' DESKTOP.INF > NEW.INF
+mv NEW.INF DESKTOP.INF
 ```
 
-These are the 13 files that GEM needs:
+Now write a new `ASSIGN.SYS`, which names the picture driver:
+
+```bash
+printf '01 MINDC200;Mindset\r\n' > ASSIGN.SYS
+```
+
+These are the 10 files that GEM needs:
 
 | Files | What they are |
 | :--- | :--- |
 | `GEMVDI.EXE`, `GEM.EXE`, `GEM.RSC` | GEM itself |
 | `DESKTOP.APP`, `DESKTOP.RSC`, `DESKTOP.INF`, `DESKHI.ICN`, `DESKLO.ICN` | The desktop and its icons |
-| `ASSIGN.SYS`, `TD1000H3.SYS`, `IBMLSS10.FNT`, `IBMLSS14.FNT` | The picture driver and its fonts |
-| `MOUSE.COM` | The mouse driver |
+| `ASSIGN.SYS`, `MINDC200.SYS` | The driver for screen and mouse. It has its own fonts |
 
 `CALCLOCK.ACC` is optional: a calculator, a clock and a print spooler in the *Desk* menu. GEM loads them only if there is enough memory. With 256 KB they stayed away, and with 384 and 512 KB they were there.
 
@@ -71,7 +94,7 @@ There are two ways.
 The simple way, if you have two drives:
 
 ```bash
-../makedisk.py create ../gem.img GEMVDI.EXE GEM.EXE GEM.RSC DESKTOP.APP DESKTOP.RSC DESKTOP.INF DESKHI.ICN DESKLO.ICN ASSIGN.SYS TD1000H3.SYS IBMLSS10.FNT IBMLSS14.FNT MOUSE.COM CALCLOCK.ACC
+../makedisk.py create ../gem.img GEMVDI.EXE GEM.EXE GEM.RSC DESKTOP.APP DESKTOP.RSC DESKTOP.INF DESKHI.ICN DESKLO.ICN ASSIGN.SYS MINDC200.SYS CALCLOCK.ACC
 ```
 
 Start MS-DOS from drive A and type:
@@ -80,13 +103,12 @@ Start MS-DOS from drive A and type:
 IBM80
 SETEQUIP
 B:
-MOUSE
 GEMVDI
 ```
 
 ### One Disk That Starts by Itself
 
-This one goes into drive A, and GEM comes up without typing anything. It leaves 76 KB free, and drive B for your own disks.
+This one goes into drive A, and GEM comes up without typing anything. It leaves about 80 KB free, and drive B for your own disks.
 
 1. Make a copy of your MS-DOS disk, here `gemboot.img`. Look at what is on it with `../makedisk.py list ../gemboot.img`.
 2. Delete everything that GEM does not need, to get about 230 KB free. Keep `IO.SYS`, `MSDOS.SYS`, `COMMAND.COM`, `IBM80.COM` and `SETEQUIP.COM`:
@@ -100,12 +122,12 @@ This one goes into drive A, and GEM comes up without typing anything. It leaves 
 
    ```bash
    printf 'FILES=20\r\nBUFFERS=10\r\n' > CONFIG.SYS
-   printf 'echo off\r\nibm80\r\nsetequip\r\nmouse\r\ngemvdi\r\n' > AUTOEXEC.BAT
+   printf 'echo off\r\nibm80\r\nsetequip\r\ngemvdi\r\n' > AUTOEXEC.BAT
    ```
 4. Add them and GEM:
 
    ```bash
-   ../makedisk.py add ../gemboot.img GEMVDI.EXE GEM.EXE GEM.RSC DESKTOP.APP DESKTOP.RSC DESKTOP.INF DESKHI.ICN DESKLO.ICN ASSIGN.SYS TD1000H3.SYS IBMLSS10.FNT IBMLSS14.FNT MOUSE.COM CALCLOCK.ACC CONFIG.SYS AUTOEXEC.BAT --replace --in-place
+   ../makedisk.py add ../gemboot.img GEMVDI.EXE GEM.EXE GEM.RSC DESKTOP.APP DESKTOP.RSC DESKTOP.INF DESKHI.ICN DESKLO.ICN ASSIGN.SYS MINDC200.SYS CALCLOCK.ACC CONFIG.SYS AUTOEXEC.BAT --replace --in-place
    ```
 
 You can also drag the files in with [Mindset Commander](../tools/README.md#mindset-commander), as long as the disk holds the same ones in the end.
@@ -117,7 +139,7 @@ cd ..
 mindset --bios boot.rom --floppy-a gemboot.img --save-disks
 ```
 
-`--save-disks` keeps what GEM writes. In the emulator's window, click once to give it the mouse, and press Ctrl+Shift+G to get it back. The desktop is black and white, with 640×200 dots.
+`--save-disks` keeps what GEM writes. In the emulator's window, click once to give it the mouse, and press Ctrl+Shift+G to get it back.
 
 ## Using GEM
 
@@ -131,31 +153,60 @@ mindset --bios boot.rom --floppy-a gemboot.img --save-disks
 | Use MS-DOS for a moment | *Options*, *Enter DOS Commands*. `EXIT` comes back |
 | Leave GEM | *File*, *Quit* |
 
-- **The pointer moves in small jumps.** Our driver looks at the mouse only 18 times a second. For the same reason, very quick double-clicks can get lost.
 - **Restart the Mindset** before you run a Mindset program. GEM takes `INT EFh` for itself, and that is how programs reach the [Mindset's own graphics](bios-reference.md).
 
 ## If It Does Not Work
 
 | You see | Reason |
 | :--- | :--- |
-| It hangs before the desktop appears | `ASSIGN.SYS` names a driver that is not on the disk, or `MOUSE` was not started |
-| "Drive B: is not responding" | The PC's CGA driver. Use `TD1000H3.SYS` |
+| It hangs before the desktop appears | `ASSIGN.SYS` names a driver that is not on the disk |
+| The Mindset restarts while the desktop loads | Too little memory. GEM does not check for that. With 256 KB, load nothing else before it, and prefer `MINDC200` |
+| "Drive B: is not responding" | The PC's CGA driver. Use ours |
+| Windows hang over the right edge | `DESKTOP.INF` is for 640 dots. See the `sed` command in step 1 |
 | No *Calculator* in the *Desk* menu | Too little memory, or `CALCLOCK.ACC` is missing |
 | No pointer that moves | The mouse. The driver finds it in either socket |
 
-**No mouse at all?** Start [`GUARD`](../tools/README.md#guard-for-empty-interrupts) in place of `MOUSE`. The desktop then appears, but there is little to do in it.
+**No mouse at all?** The desktop appears without one too, but there is little to do in it.
+
+## With the Tandy Driver
+
+Before we had our own driver, GEM ran with the one for the Tandy 1000, and it still does. Take `TD1000H3.SYS`, `IBMLSS10.FNT` and `IBMLSS14.FNT` from GEM's disks and add [`MOUSE.COM`](../tools/README.md#mouse-driver-for-pc-programs). `ASSIGN.SYS` then says:
+
+```
+01 TD1000H3;Tandy 1000
+  IBMLSS10;
+  IBMLSS14;
+```
+
+Type `MOUSE` before `GEMVDI`. The picture is black and white with 640×200 dots, and the pointer moves in small jumps, because `MOUSE.COM` looks at the mouse only 18 times a second.
 
 ## Which Versions Work
 
 | Version | Result |
 | :--- | :--- |
 | 1.2 for Tandy computers | **Works** |
-| 1.2 for the IBM PC (September 1985) | **Works** with the same list of files and `TD1000H3.SYS` from the Tandy edition |
+| 1.2 for the IBM PC (September 1985) | **Works** with `TD1000H3.SYS` from the Tandy edition. Not tried with our driver |
 | 1.1, 2 and 3 | Not tried: we have no copies |
 
 ## What Has Been Tested
 
-In Mindset_Rust 0.1.3, with the Tandy edition and MS-DOS 2.11:
+In Mindset_Rust 0.1.3, with the Tandy edition and MS-DOS 2.11. BIOS 1.07 had 256 KB of memory and 2.10 had 512 KB.
+
+**With our driver:**
+
+| | `MINDC200` | `MINDM400` | `MINDC320` |
+| :--- | :--- | :--- | :--- |
+| Both kinds of disk from step 2 start | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 and 2.10 |
+| Desktop and menus | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 and 2.10 |
+| A disk opened with a double-click | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 and 2.10 |
+| A window dragged | 1.07 and 2.10 | 2.10 | 2.10 |
+| *Quit*, then GEM started again | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 |
+| *Enter DOS Commands* and `EXIT` | 1.07 | 2.10 | 2.10 |
+| With `MOUSE.COM` loaded too | 1.07 | 1.07 and 2.10 | 1.07 |
+
+The calculator, clock and print spooler were in the *Desk* menu with 512 KB, and not with 256 KB. They were not opened. *Save Desktop* was not tried.
+
+**With the Tandy driver:**
 
 | | BIOS 1.07 | BIOS 2.10 |
 | :--- | :--- | :--- |
@@ -172,4 +223,5 @@ A window was dragged, and a small program without graphics was started from the 
 
 - [Running PC Software](running-pc-software.md): the same steps for other programs
 - [Tested PC Programs](tested-programs.md)
+- [Screen driver for GEM](../tools/README.md#screen-driver-for-gem)
 - [Mouse driver](../tools/README.md#mouse-driver-for-pc-programs)

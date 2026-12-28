@@ -1,6 +1,7 @@
 """Run from the repository root:  python3 -m unittest discover tools/tests"""
 import binascii
 import contextlib
+import copy
 import io
 import json
 import os
@@ -2999,6 +3000,394 @@ class MouseDriver(unittest.TestCase):
                 self.assertLessEqual(len({i % 0x2000 // 80 for i in changed}), 9)
             cpu.interrupt(0x33, ax=2)
             self.assertEqual(cpu.mem[0xB8000:0xC0000], noise)   # nothing left behind
+
+
+class GemCpu(SmallCpu):
+    """The processor above with what gemdrv.asm needs on top, and a BIOS that knows a few calls of INT EFh."""
+    SEG, SCREEN = 0x2000, 0x8000
+    JUMPS = {"js": lambda r: r["sf"], "jns": lambda r: not r["sf"], "jl": lambda r: r["sf"] != r["of"],
+             "jg": lambda r: not r["zf"] and r["sf"] == r["of"], "jbe": lambda r: r["cf"] or r["zf"]}
+
+    def __init__(self, image):
+        super().__init__(b"")
+        self.mem[self.SEG * 16:self.SEG * 16 + len(image) - 32] = image[32:]
+        self.mem[0xF8100:0xF810E] = bytes.fromhex("26C706BC03200026C706BE0300F0")   # its INT EFh is at F000:0020
+        self.calls, self.told, self.keys, self.handler, self.ws, self.code = [], [], [], None, 0, {}
+        for n in range(256):                                    # characters: the same byte on all 8 lines
+            self.mem[0xF9000 + 8 * n:0xF9008 + 8 * n] = bytes([n]) * 8
+
+    def vdi(self, op, points=(), numbers=(), sub=0, pointers=(0, 0, 0, 0)):
+        """Call the driver as GEMVDI does. Returns contrl, intout and ptsout."""
+        data = 0x30000
+        control = [op, len(points) // 2, 0, len(numbers), 0, sub, 0, *pointers, 0]
+        for at, values in ((0x100, control), (0x200, numbers), (0x400, points)):
+            for n, value in enumerate(values):
+                self.word(data + at + 2 * n, value)
+        for n, at in enumerate((0x100, 0x200, 0x400, 0x600, 0x800)):
+            self.word(data + 4 * n, at)
+            self.word(data + 4 * n + 2, 0x3000)
+        self.r.update(cs=self.SEG, ip=0, ds=0x3000, dx=0, ax=self.ws, ss=0x5000, sp=0x800, es=0x1234, bp=0x77,
+                      si=0x88, di=0x99)
+        self.go()
+        assert [self.r[k] for k in ("ds", "ss", "sp", "es", "bp", "si", "di")] == \
+            [0x3000, 0x5000, 0x800, 0x1234, 0x77, 0x88, 0x99], self.r
+        control, *answers = [[disasm.signed(self.word(data + at + 2 * n), 16) for n in range(count)]
+                             for at, count in ((0x100, 12), (0x600, 128), (0x800, 32))]
+        if op == 1:
+            self.ws = control[7] & 0xFFFF
+        return control, answers[0], answers[1]
+
+    def go(self, returns=0xF000):
+        self.push(returns)
+        self.push(0)
+        for _ in range(3000000):
+            if (self.r["cs"], self.r["ip"]) == (0xF000, 0):
+                return
+            self.step()
+        raise AssertionError("it does not end")
+
+    def frame(self):
+        """What the BIOS does 60 times a second."""
+        self.r.update(cs=self.handler[0], ip=self.handler[1], ds=0x1111, es=0x2222, ss=0x5000, sp=0x900)
+        before = {k: v for k, v in self.r.items() if k not in ("cs", "ip", "cf", "zf", "sf", "of")}
+        self.go()
+        assert all(self.r[k] == v for k, v in before.items())
+
+    def service(self, vector):
+        r, ah = self.r, self.r["ax"] >> 8
+        if vector == 0x10:
+            self.calls.append((0x10, r["ax"]))
+            if ah == 15:
+                r["ax"] = 0x5003
+        elif vector == 0x16:
+            r["ax"] = 0 if ah == 2 else self.keys.pop(0) if not ah else self.keys[0] if self.keys else 0
+            r["zf"] = int(ah == 1 and not r["ax"])
+        else:
+            super().service(vector)
+
+    def bios(self):
+        r, ah = self.r, self.r["ax"] >> 8
+        self.calls.append((0xEF, r["ax"]))
+        if ah == 0x0E:
+            r["bx"] = self.SCREEN
+        elif ah == 0x0F:
+            self.handler = (r["es"], r["bx"]) if r["es"] else None
+        elif ah == 0x25:
+            r["es"], r["si"], r["di"] = 0xF000, 0x9000, 0x9400
+
+    def step(self):
+        r = self.r
+        at = r["cs"] * 16 + r["ip"]
+        if at not in self.code:
+            self.code[at] = disasm.decode(bytes(self.mem[at:at + 12]), 0, r["ip"])
+        n = self.code[at]
+        name, args = n.name, [a for a in n.args.split(",") if a]
+        a = args[0] if args else ""
+        size = self.size(a)
+        top = 1 << 8 * size
+        after = r["ip"] + n.size
+        if name in self.JUMPS:
+            r["ip"] = n.target if self.JUMPS[name](r) else after
+        elif name in ("shl", "shr", "sar", "rcl", "rcr", "rol", "ror"):
+            value, count = self.get(a, size), self.get(args[1], 1)
+            for _ in range(count & 31):
+                if name in ("shl", "rcl", "rol"):
+                    out = value >> 8 * size - 1
+                    value = value << 1 & top - 1 | {"shl": 0, "rcl": r["cf"], "rol": out}[name]
+                else:
+                    out = value & 1
+                    value = value >> 1 | {"shr": 0, "sar": value & top >> 1, "rcr": r["cf"] * (top >> 1),
+                                          "ror": out * (top >> 1)}[name]
+                r["cf"] = out
+            if name in ("shl", "shr", "sar") and count:
+                self.flags(value, size)
+            self.put(a, value, size)
+        elif name == "adc" or name == "neg":
+            x = self.get(a, size) if name == "adc" else 0
+            y = self.get(args[1], size) if name == "adc" else self.get(a, size)
+            whole = x + y + r["cf"] if name == "adc" else x - y
+            value = whole & top - 1
+            over = (x ^ value) & (y ^ value) if name == "adc" else y & value
+            self.flags(value, size, cf=int(whole != value), of=over >> 8 * size - 1 & 1)
+            self.put(a, value, size)
+        elif name in ("mul", "div") and size == 2 or name == "imul" and len(args) == 1:
+            y = self.get(a)
+            if name == "div":
+                quotient, r["dx"] = divmod(r["dx"] << 16 | r["ax"], y)
+                assert quotient < 0x10000, "division overflow"
+                r["ax"] = quotient
+            else:
+                value = r["ax"] * y if name == "mul" else disasm.signed(r["ax"], 16) * disasm.signed(y, 16)
+                r["ax"], r["dx"] = value & 0xFFFF, value >> 16 & 0xFFFF
+        elif name in ("lds", "les"):
+            at = self.address(args[1])
+            r[a], r[name[1:]] = self.word(at), self.word(at + 2)
+        elif name == "cbw":
+            r["ax"] = disasm.signed(r["ax"] & 0xFF, 8) & 0xFFFF
+        elif name in ("clc", "stc"):
+            r["cf"] = int(name == "stc")
+        elif name == "pushf":
+            self.push(r["cf"] | r["zf"] << 6 | r["sf"] << 7 | r["of"] << 11)
+        elif name == "popf":
+            value = self.pop()
+            r.update(cf=value & 1, zf=value >> 6 & 1, sf=value >> 7 & 1, of=value >> 11 & 1)
+        elif name == "pop":
+            self.put(a, self.pop())
+        elif name.split(" ")[-1] in ("stosb", "stosw", "movsb", "movsw", "scasb", "cmpsw"):
+            rep, _, what = name.rpartition(" ")
+            size = 2 if what[-1] == "w" else 1
+            while not rep or r["cx"]:
+                here, there = r["es"] * 16 + r["di"], r["ds"] * 16 + r["si"]
+                if what[:4] == "stos":
+                    self.mem[here:here + size] = r["ax"].to_bytes(2, "little")[:size]
+                elif what[:4] == "movs":
+                    self.mem[here:here + size] = self.mem[there:there + size]
+                elif what == "scasb":
+                    r["zf"] = int(r["ax"] & 0xFF == self.mem[here])
+                else:
+                    r["zf"] = int(self.mem[here:here + 2] == self.mem[there:there + 2])
+                r["di"] = r["di"] + size & 0xFFFF
+                if what[:4] in ("movs", "cmps"):
+                    r["si"] = r["si"] + size & 0xFFFF
+                if not rep:
+                    break
+                r["cx"] -= 1
+                if rep == "repne" and r["zf"] or rep == "repe" and not r["zf"]:
+                    break
+        elif name == "call" and a.startswith("far"):
+            at = self.address(a.split(" ")[1])
+            target = self.word(at + 2), self.word(at)
+            if target == (0xF000, 0x20):
+                self.pop()                                      # the flags
+                self.bios()
+            elif target[0] == 0xF000:
+                self.told.append((target[1], r["bx"], r["cx"]))
+            else:
+                self.push(r["cs"])
+                self.push(after)
+                r["cs"], r["ip"] = target
+                return
+        elif name == "retf":
+            r["ip"], r["cs"] = self.pop(), self.pop()
+            return
+        else:
+            super().step()
+            return
+        if name not in self.JUMPS:
+            r["ip"] = after
+
+
+@unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+class GemDriver(unittest.TestCase):
+    """gemdrv.asm itself, all versions, run by the small processor above."""
+    BUILDS = {"color": ("LINES=200", 640, 200, 2, 4), "high": ("LINES=400", 640, 400, 1, 6),
+              "16": ("WIDTH=320", 320, 200, 4, 2)}             # option, width, lines, bits for a pixel, mode
+
+    @classmethod
+    def setUpClass(cls):
+        cls.started, cls.listings = {}, {}
+        for name, (option, *_) in cls.BUILDS.items():
+            with tempfile.TemporaryDirectory() as d:
+                path = os.path.join(d, "g.sys")
+                subprocess.run([ASSEMBLER, "-f", "bin", "-D", option,
+                                os.path.join(TOOLS, "examples", "gemdrv.asm"), "-o", path, "-l", path + ".lst"], check=True)
+                with open(path + ".lst") as f:
+                    cls.listings[name] = f.read()
+                with open(path, "rb") as f:
+                    image = f.read()
+            cpu = GemCpu(image)
+            cls.started[name] = image, cpu, cpu.vdi(1, numbers=[1] * 10 + [2])
+
+    def setUp(self):
+        self.cpus = {name: copy.deepcopy(cpu) for name, (_, cpu, _) in self.started.items()}
+
+    def pixel(self, name, x, y):
+        cpu, (_, width, _, depth, _) = self.cpus[name], self.BUILDS[name]
+        byte = cpu.mem[cpu.SCREEN * 16 + (y * width + x) * depth // 8]
+        return byte >> 8 - depth - x * depth % 8 & (1 << depth) - 1
+
+    def dots(self, name, x1, y1, x2, y2):
+        return {(x, y) for y in range(y1, y2 + 1) for x in range(x1, x2 + 1) if self.pixel(name, x, y)}
+
+    def each(self):
+        for name, cpu in self.cpus.items():
+            _, width, lines, depth, _ = self.BUILDS[name]
+            yield name, cpu, width, lines, (1 << depth) - 1     # the last is the pixel value of black
+
+    def test_file(self):
+        for image, _, _ in self.started.values():
+            last, pages, moves, header = struct.unpack_from("<4H", image, 2)
+            self.assertEqual((image[:2], moves, header), (b"MZ", 0, 2))
+            self.assertEqual((pages - 1) * 512 + (last or 512), len(image))
+            self.assertLess(len(image), 32000)                  # GEM has little room on 256 KB
+
+    @unittest.skipUnless(ASSEMBLER and "yasm" in ASSEMBLER, "reads yasm's listing")
+    def test_no_386_jumps(self):
+        for name, listing in self.listings.items():
+            self.assertNotRegex(listing, r"(?m)^ *\d+ [0-9A-F]{8} 0F8", name)
+
+    def test_open_and_close(self):
+        for name, cpu, width, lines, black in self.each():
+            control, numbers, points = self.started[name][2]
+            self.assertEqual((control[2], control[4]), (6, 45))
+            self.assertEqual(numbers[:2], [width - 1, lines - 1])
+            self.assertEqual(numbers[13], black + 1)
+            self.assertNotEqual(numbers[44], 4)
+            self.assertTrue(cpu.ws and control[8])
+            self.assertIn((0xEF, self.BUILDS[name][4]), cpu.calls)
+            self.assertEqual(cpu.handler[0], cpu.SEG)
+            cpu.calls.clear()
+            cpu.vdi(2)
+            self.assertIsNone(cpu.handler)
+            self.assertIn((0x10, 3), cpu.calls)                 # the text mode from before
+
+    def test_no_bios(self):
+        image = self.started["color"][0]
+        cpu = GemCpu(image)
+        cpu.mem[0xF8100] = 0
+        self.assertEqual(cpu.vdi(1, numbers=[1] * 10 + [2])[0][6], 0)
+
+    def test_bar_modes_and_clipping(self):
+        for name, cpu, width, lines, black in self.each():
+            cpu.vdi(23, numbers=[1])
+            cpu.vdi(25, numbers=[1])
+            cpu.vdi(114, (13, 20, 50, 30))
+            want = {(x, y) for x in range(13, 51) for y in range(20, 31)}
+            self.assertEqual(self.dots(name, 0, 15, 70, 35), want)
+            self.assertEqual(self.pixel(name, 13, 20), black)
+            cpu.vdi(32, numbers=[3])
+            cpu.vdi(114, (13, 20, 50, 30))
+            self.assertEqual(self.dots(name, 0, 15, 70, 35), set())
+            cpu.vdi(129, (20, 22, 30, 25), [1])
+            cpu.vdi(114, (-5, -5, 900, 900))
+            self.assertEqual(len(self.dots(name, 0, 0, 100, 60)), 11 * 4)
+
+    def test_colors(self):
+        cpu = self.cpus["color"]
+        cpu.vdi(23, numbers=[1])
+        for color, value in ((0, 0), (1, 3), (2, 1), (3, 2)):
+            cpu.vdi(25, numbers=[color])
+            cpu.vdi(114, (8 * color, 40, 8 * color + 7, 41))
+            self.assertEqual(self.pixel("color", 8 * color, 40), value)
+        cpu, seen = self.cpus["16"], set()
+        cpu.vdi(23, numbers=[1])
+        for color in range(16):
+            cpu.vdi(25, numbers=[color])
+            cpu.vdi(114, (8 * color, 40, 8 * color + 7, 41))
+            seen.add(self.pixel("16", 8 * color, 40))
+            self.assertEqual(cpu.vdi(105, (8 * color, 40))[1][1], color)
+        self.assertEqual(len(seen), 16)
+
+    def test_wide_pattern(self):
+        rows = [0x8001, 0x1234, 0xF00F, 0x00FF] * 4             # the left and right 8 dots differ
+        for name, cpu, width, lines, black in self.each():
+            cpu.vdi(112, numbers=rows)
+            cpu.vdi(23, numbers=[4])
+            cpu.vdi(25, numbers=[1])
+            for x1, x2 in ((3, 5), (18, 90), (100, 163)):
+                cpu.vdi(114, (x1, 16, x2, 31))
+                self.assertEqual(self.dots(name, x1, 16, x2, 31),
+                                 {(x, 16 + n) for x in range(x1, x2 + 1) for n, row in enumerate(rows)
+                                  if row >> 15 - x % 16 & 1})
+
+    def test_lines(self):
+        for name, cpu, width, lines, black in self.each():
+            cpu.vdi(17, numbers=[1])
+            for points in ((10, 10, 30, 15), (30, 40, 25, 60), (50, 10, 50, 30), (90, 50, 60, 50)):
+                cpu.vdi(6, points)
+                x1, y1, x2, y2 = points
+                got = self.dots(name, min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
+                self.assertLessEqual({(x1, y1), (x2, y2)}, got)
+                self.assertEqual(len(got), max(abs(x1 - x2), abs(y1 - y2)) + 1)
+            cpu.vdi(6, (-3000, -3000, 3000, 3000))              # must stay on the screen
+            self.assertTrue(self.pixel(name, 100, 100))
+
+    def test_shapes(self):
+        for name, cpu, width, lines, black in self.each():
+            for op, numbers in ((23, [1]), (25, [1]), (104, [0])):
+                cpu.vdi(op, numbers=numbers)
+            cpu.vdi(9, (100, 100, 140, 100, 100, 140))
+            self.assertAlmostEqual(len(self.dots(name, 90, 90, 150, 150)), 41 * 42 / 2, delta=3)
+            cpu.vdi(11, (200, 100, 0, 0, 40, 0), sub=4)
+            tall = 40 * 338 / 372 * 320 / width * lines / 200
+            self.assertAlmostEqual(len(self.dots(name, 150, 50, 250, 150)), 3.14 * 40 * tall, delta=130)
+
+    def test_text(self):
+        for name, cpu, width, lines, black in self.each():
+            twice = lines // 200
+            cpu.vdi(8, (16, 50), [ord("A"), ord("B")])
+            top = 50 - (6 if lines == 200 else 13)
+            got = self.dots(name, 10, 40 - twice * 8, 60, 70)
+            want = {(16 + 8 * n + bit, top + y) for n, c in enumerate(b"AB") for bit in range(8)
+                    for y in range(8 * twice) if c >> 7 - bit & 1}
+            self.assertEqual(got, want)
+            for x in range(100, 116):                           # any place in a word, and clipped
+                for x1, x2 in ((0, width - 1), (107, 121)):
+                    cpu.vdi(3)
+                    cpu.vdi(129, (x1, 0, x2, lines - 1), [1])
+                    cpu.vdi(8, (x, 50), list(b"TRASH"))
+                    self.assertEqual(self.dots(name, 90, top, 160, top), {
+                        (x + 8 * n + bit, top) for n, c in enumerate(b"TRASH") for bit in range(8)
+                        if c >> 7 - bit & 1 and x1 <= x + 8 * n + bit <= x2}, (name, x, x1))
+            self.assertEqual(cpu.vdi(116, numbers=[65] * 5)[2][:4], [0, 0, 40, 0])
+
+    def test_copy(self):
+        for name, cpu, width, lines, black in self.each():
+            for n in range(300):
+                cpu.mem[cpu.SCREEN * 16 + n * 37 % 4000] = n * 73 & 0xFF
+            screen = struct.pack("<10H", *[0] * 10)
+            cpu.mem[0x40000:0x40014] = screen
+            for dx, dy in ((3, 1), (-4, -2), (17, 0)):          # source and target overlap
+                before = {(x, y): self.pixel(name, x, y) for x in range(5, 60) for y in range(3, 20)}
+                cpu.vdi(109, (5, 3, 59, 19, 5 + dx, 3 + dy, 59 + dx, 19 + dy), [3], pointers=(0, 0x4000, 0, 0x4000))
+                self.assertEqual({(x, y): self.pixel(name, x + dx, y + dy) for x, y in before}, before)
+
+    def test_mouse(self):
+        for name, cpu, width, lines, black in self.each():
+            for op, at in ((125, 0x100), (126, 0x200)):
+                cpu.vdi(op, pointers=(at, 0xF000, 0, 0))
+            empty = 0xFFFF
+            cpu.vdi(122, numbers=[0])
+            shown = self.dots(name, width // 2 - 20, 80, width // 2 + 20, 220)
+            self.assertTrue(shown)
+            cpu.mouse.append((0x303F, empty, empty, 5, 3))      # in socket B
+            cpu.frame()
+            down, across = 3 * lines // 200, 5 * width // 320
+            self.assertEqual(cpu.told, [(0x200, width // 2 + across, lines // 2 + down)])
+            self.assertEqual(self.dots(name, width // 2 - 20, 80, width // 2 + 30, 230), {(x + across, y + down) for x, y in shown})
+            cpu.mouse.append((0x203F, empty, empty, 0, 0))      # its left button
+            cpu.frame()
+            self.assertEqual(cpu.told[1:], [(0x100, 1, cpu.told[1][2])])
+            control, numbers, points = cpu.vdi(124)
+            self.assertEqual((numbers[0], points[:2]), (1, [width // 2 + across, lines // 2 + down]))
+            cpu.vdi(123)
+            self.assertEqual(self.dots(name, width // 2 - 20, 80, width // 2 + 30, 230), set())
+
+    def test_planes(self):
+        """From planes to the screen's form and back, between two places and in the same one."""
+        for name, cpu, width, lines, black in self.each():
+            depth = self.BUILDS[name][3]
+            data = random.Random(1).randbytes(4 * 16 * depth)
+            for there in (0x5000, 0x6000):
+                for at, place, standard in ((0x100, 0x5000, 1), (0x200, there, 0)):
+                    cpu.mem[0x40000 + at:0x40014 + at] = struct.pack("<10H", 0, place, 32, 16, 2, standard, depth, 0, 0, 0)
+                cpu.mem[0x50000:0x50000 + len(data)] = data
+                cpu.vdi(110, pointers=(0x100, 0x4000, 0x200, 0x4000))
+                for n in range(32 * 16):
+                    value = sum((data[4 * 16 * p + n // 16 * 2 + 1 - n // 8 % 2] >> 7 - n % 8 & 1) << p
+                                for p in range(depth))
+                    byte = cpu.mem[there * 16 + n * depth // 8]
+                    self.assertEqual(byte >> 8 - depth - n * depth % 8 & black, value, (name, n))
+                cpu.vdi(110, pointers=(0x200, 0x4000, 0x100, 0x4000))
+                self.assertEqual(cpu.mem[0x50000:0x50000 + len(data)], data)
+
+    def test_keys(self):
+        cpu = self.cpus["color"]
+        cpu.vdi(33, numbers=[4, 2])                             # do not wait for a key
+        self.assertEqual(cpu.vdi(31, numbers=[-1, 0])[0][4], 0)
+        cpu.keys.append(0x1E61)
+        control, numbers, _ = cpu.vdi(31, numbers=[-1, 0])
+        self.assertEqual((control[4], numbers[0]), (1, 0x1E61))
 
 
 class Tutorial(unittest.TestCase):

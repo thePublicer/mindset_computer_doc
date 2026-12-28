@@ -32,6 +32,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
 | [`hangfind.py`](hangfind.py) | Run a program in an emulator and show where it hangs and what it waits for |
 | [`mouse.asm`](examples/mouse.asm) | A driver that lets PC programs use the Mindset's mouse |
+| [`gemdrv.asm`](examples/gemdrv.asm) | A screen and mouse driver for GEM 1.2, with up to 16 colors or 400 lines |
 | [`unpack.py`](unpack.py) | Undo EXEPACK and LZEXE, which many PC programs are packed with |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
 | [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
@@ -670,6 +671,37 @@ It answers `INT 33h` like Microsoft's driver:
 - **Not there:** the blinking cursor as a pointer (function `0Ah` with `BX=1` gives the usual block), a light pen, and functions above `0Fh`. They change nothing.
 - It cannot tell whether a mouse is plugged in, and always says yes.
 
+## Screen driver for GEM
+
+```bash
+yasm -f bin -D LINES=200 examples/gemdrv.asm -o MINDC200.SYS
+yasm -f bin -D LINES=400 examples/gemdrv.asm -o MINDM400.SYS
+yasm -f bin -D WIDTH=320 examples/gemdrv.asm -o MINDC320.SYS
+```
+
+[`examples/gemdrv.asm`](examples/gemdrv.asm) is a driver that lets [GEM 1.2](../docs/gem-guide.md) use the Mindset's own graphics and mouse. One source makes three drivers:
+
+| Driver | Screen | Size |
+| :--- | :--- | :--- |
+| `MINDC200.SYS` | 640×200, 4 colors: white, black, red and green | 28 KB |
+| `MINDM400.SYS` | 640×400, black and white, interlaced | 30 KB |
+| `MINDC320.SYS` | 320×200, 16 colors | 29 KB |
+
+GEM reads the driver's name from `ASSIGN.SYS`. The [guide](../docs/gem-guide.md) shows how.
+
+- **The mouse is built in.** The driver reads it 60 times a second, in either socket. You do not need `MOUSE.COM`. If it is loaded all the same, the driver asks it instead, because two programs cannot share the mouse.
+- **What it draws:** lines, wide lines and markers, filled shapes, circles and arcs, 24 patterns and 12 hatches, two sizes of letters, all of GEM's text effects, text turned by 90 degrees, and copies of pictures. GEM can load more fonts.
+- **Programs can change the colors** with GEM's own call.
+- **Your own version of the letters:** the big ones come from the BIOS. The small ones are in the source, one line of numbers for each pair.
+
+**Limits**
+
+- Text that comes out taller than 45 lines is cut off after part of the screen's width, because the driver keeps its buffers small.
+- With 320×200, GEM's dialogs are wider than the screen and lose their edges. They were made for 640 dots.
+- With 2 colors, a program that draws in red or green gets black.
+- The 640×400 mode with 4 colors of the Mindset II is not used. We know no BIOS call for it.
+- It does not know GEM 2 or 3.
+
 ## Unpacking PC programs
 
 ```bash
@@ -815,6 +847,7 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `hangfind.py` was tried in Mindset_Rust 0.1.3 with MS-DOS 2.11 on `LIST`, `OPTIMIZE`, GEM and eight other programs, two of which did not hang. What it found is in the [list of tested programs](../docs/tested-programs.md). `nomouse.asm` was tried with GEM only.
 - `guard.asm` was tried in Mindset_Rust on BIOS 1.07 with GEM, 11 commands of MS-DOS 4, `KEYBUK`, `PRINT` of MS-DOS 2.11, the mouse driver and a test program for `INT 29h`, and with a few of these on 2.10. `INT 2Ah` was not called by any of them. The unit tests also run its code.
 - `mouse.asm` was run in Mindset_Rust under MS-DOS 2.11 on BIOS 1.07 and 2.10. In GEM 1.2 the pointer moved, menus opened, a double-click opened a disk, a window was dragged, a program was started and came back, and *Quit* ended GEM. A small test program and `MOUSE1.COM`, an old test for Microsoft's driver, showed the right positions, clicks, events and pointers. The mouse was tried in both sockets, also with a joystick in the other. The unit tests run the driver in a small imitation of the processor. No other PC program was tried. A few letters typed while the mouse was moving got lost, but the same ones without the driver. It has **not** been run on a real Mindset or with a real mouse.
+- `gemdrv.asm` was run in Mindset_Rust under MS-DOS 2.11 with GEM 1.2 for Tandy computers. On BIOS 1.07 (256 KB) and 2.10 (512 KB), all three drivers showed the desktop, menus and windows, and followed the mouse. *Quit* came back to MS-DOS, and GEM then started a second time. A test program called the drawing functions directly and its pictures were checked by eye. The unit tests run the driver in a small imitation of the processor. No GEM program other than the desktop was tried. It was built with `yasm` only. It has **not** been run on a real Mindset.
 - `unpack.py` unpacked 24 programs. Eight of them were run in Mindset_Rust before and after, and showed the same screens. For one, an unpacked version by somebody else exists: the program inside is the same.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
