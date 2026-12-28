@@ -61,6 +61,8 @@ gw write --format=ibm.360 test.img
 
 A 1.2 MB drive writes narrower tracks and needs extra options. Its disks often cannot be read in a 360 KB drive, above all if the floppy was used before. Borrow a 360 KB drive if you can.
 
+More about drives, floppies and copying your old disks: [Floppy Preservation Guide](floppy-preservation.md).
+
 The disk has no MS-DOS on it. Start the Mindset from its own MS-DOS disk, then put the test disk in drive B, or in A after the prompt appears.
 
 ## 3. Test the Hardware

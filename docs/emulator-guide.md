@@ -60,6 +60,8 @@ A `boot.rom` of 38 KB is a Mindset, one of 70 KB is a Mindset II. The emulators 
 
 MS-DOS must be the Mindset's own version. A PC-DOS disk usually does not start. The [resources page](resources-and-preservation.md) lists where old disks are kept.
 
+How to copy your own disks: [Floppy Preservation Guide](floppy-preservation.md).
+
 **Work with copies.** [`makedisk.py`](../tools/README.md) lists a disk image, puts files on it, and changes `.imd` to `.img`.
 
 ---

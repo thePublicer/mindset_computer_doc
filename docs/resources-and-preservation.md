@@ -43,6 +43,10 @@ open("boot.rom", "wb").write(out)
 
 ---
 
+## Copying Your Own Disks
+
+How to make good copies of old floppies: [**Floppy Preservation Guide**](floppy-preservation.md).
+
 ## Emulation, FPGA & Modern Software Repositories
 
 Which one to use, and how to set it up: [**Emulator Guide**](emulator-guide.md).

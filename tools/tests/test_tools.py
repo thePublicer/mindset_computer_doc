@@ -1,5 +1,7 @@
 """Run from the repository root:  python3 -m unittest discover tools/tests"""
 import binascii
+import contextlib
+import io
 import json
 import os
 import random
@@ -16,7 +18,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, gameloader, gfxspeed, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
+import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -889,6 +891,126 @@ class Disks(unittest.TestCase):
             go("extract", "c.img", "-d", "out", ok=False)
             self.assertIn("nothing unusual", go("check", "b.imd"))
             self.assertEqual(sorted(os.listdir(d)), ["a.img", "b.imd", "c.img", "new.com", "out"])
+
+
+class DiskCheck(unittest.TestCase):
+    FILES = [("a.com", bytes(range(250)) * 20, 0), ("b.txt", b"hello", 0), ("c.dat", b"C" * 3000, 0)]
+    IMG = makedisk.create(FILES)
+
+    def go(self, *args, **files):
+        """(exit code, output) of diskcheck.py; files are written first."""
+        with tempfile.TemporaryDirectory() as d:
+            for name, data in files.items():
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(data)
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, "diskcheck.py"), *args], cwd=d,
+                               capture_output=True, text=True)
+            self.assertNotIn("Traceback", r.stderr)
+            self.saved = {}
+            for folder, _, names in os.walk(os.path.join(d, "out")):
+                for name in names:
+                    with open(os.path.join(folder, name), "rb") as f:
+                        self.saved[os.path.relpath(os.path.join(folder, name), os.path.join(d, "out"))
+                                   .replace(os.sep, "/")] = f.read()
+            for name, data in files.items():        # the images themselves never change
+                with open(os.path.join(d, name), "rb") as f:
+                    self.assertEqual(f.read(), data)
+            return r.returncode, r.stdout + r.stderr
+
+    def fat(self, change):
+        disk = makedisk.Disk(self.IMG)
+        change(disk, disk.chain(disk.find(0, "A.COM")[4], ""))
+        disk.save_fat()
+        return disk.image()
+
+    def test_healthy(self):
+        blob = imd.encode(self.IMG, imd.header("x"))
+        code, text = self.go("check", "a", "b", a=self.IMG, b=blob)
+        self.assertEqual((code, text.count("No problems found"), text.count("3 files")), (0, 2, 2))
+        self.assertEqual(self.go("compare", "a", "b", a=self.IMG, b=blob)[0], 0)
+
+    def test_file_system(self):
+        fat_set = makedisk.fat_set
+        for want, change in (
+                ("3072 bytes in 1 piece belong to no file", lambda d, a: d.link(d.free()[:3])),
+                ("A.COM: its chain of clusters runs in a circle", lambda d, a: fat_set(d.fat, a[1], a[0])),
+                ("A.COM: its chain of clusters is cut off", lambda d, a: fat_set(d.fat, a[1], 0)),
+                ("leads to a place that does not exist", lambda d, a: fat_set(d.fat, a[1], 0x900)),
+                ("A.COM: 5000 bytes long, but only 2048", lambda d, a: fat_set(d.fat, a[1], 0xFFF)),
+                ("C.DAT shares space with A.COM", lambda d, a: fat_set(d.fat, a[-1], d.find(0, "C.DAT")[4]))):
+            code, text = self.go("check", "a", a=self.fat(change))
+            self.assertEqual(code, 1)
+            self.assertIn(want, text)
+
+    def test_second_file_table(self):
+        img = bytearray(self.IMG)
+        img[512 + 3] ^= 0x55
+        self.assertIn("using the second", self.go("check", "a", a=bytes(img))[1])
+        img[:1536] = bytes(1536)
+        self.go("recover", "a", "-d", "out", a=bytes(img))
+        self.assertEqual(self.saved, {"files/" + n.upper(): d for n, d, _ in self.FILES})
+
+    def test_bad_sectors(self):
+        disk = makedisk.Disk(self.IMG)
+        at = disk.where(disk.find(0, "C.DAT")[4])
+        img = bytearray(self.IMG)
+        img[at:at + 512] = img[-512:] = b"-=[BAD SECTOR]=-" * 32
+        blob = imd.encode(bytes(img), imd.header("x"))
+        for name, data in (("img", bytes(img)), ("imd", blob)):
+            code, text = self.go("check", "a", a=data)
+            self.assertEqual(code, 1)
+            for part in ("2 sectors could not be read", "cylinder 39 side 1: sector 9", "C.DAT: 1 sector", "free space: 1"):
+                self.assertIn(part, text)
+        code, text = self.go("compare", "a", "b", a=self.IMG, b=blob)
+        self.assertEqual(code, 1)
+        self.assertIn("718 sectors are the same", text)
+        self.assertIn("2 sectors good only in a:", text)
+        # an .IMD can say so itself: 0 = no data, 5 = data with a wrong checksum
+        blob = bytearray(imd.encode(bytes(range(256)) * 1440, imd.header("x")))
+        blob[blob.index(b"\x1A") + 1 + 5 + 9] = 5
+        self.assertIn("1 sector read with errors:\n    cylinder 0 side 0: sector 1", self.go("check", "a", a=bytes(blob))[1])
+
+    def test_sizes(self):
+        code, text = self.go("check", "a", a=self.IMG[:200000])
+        self.assertIn("330 sectors missing because the file ends too early", text)
+        self.assertIn("cylinder 22 side 0 to cylinder 39 side 1: all sectors", text)
+        self.assertEqual(self.go("check", "a", a=self.IMG + bytes(1024))[0], 0)
+        self.assertIn("SuperCard", self.go("check", "a", a=b"SCP" + bytes(999))[1])
+        for junk in (b"", b"IMD ", bytes(1000), bytes(368640)):
+            self.go("check", "a", a=junk)
+        self.assertEqual(self.go("check", "nothere")[0], 1)
+
+    def test_recover(self):
+        disk = makedisk.Disk(self.IMG)
+        disk.delete("a.com")
+        disk.link(disk.free()[-2:])
+        disk.save_fat()
+        code, text = self.go("recover", "a", "-d", "out", a=disk.image())
+        self.assertEqual(code, 0)
+        self.assertEqual(self.saved, {"files/B.TXT": b"hello", "files/C.DAT": b"C" * 3000,
+                                      "deleted/_.COM": self.FILES[0][1], "lost/LOST001.BIN": bytes([imd.FILL]) * 2048})
+        self.go("recover", "a", a=disk.image())
+        self.assertEqual(self.saved, {})
+        disk.add("new", b"x", 0)                    # takes the first free cluster
+        self.assertNotIn("deleted/", self.go("recover", "a", a=disk.image())[1])
+
+    def test_never_crashes(self):
+        rng = random.Random(1)
+        blob = imd.encode(self.IMG, imd.header("x"))
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a")
+            for i in range(120):
+                bad = bytearray(rng.choice((self.IMG, blob)))
+                for _ in range(rng.choice((1, 20, 200))):
+                    bad[rng.randrange(rng.choice((60, 6000)))] = rng.randrange(256)
+                with open(path, "wb") as f:
+                    f.write(bad)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    for call in (lambda: diskcheck.check(path), lambda: diskcheck.recover(path, None)):
+                        try:
+                            call()
+                        except ToolError:
+                            pass
 
 
 class Levels(unittest.TestCase):

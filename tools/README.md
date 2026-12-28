@@ -14,6 +14,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`leveleditor.html`](leveleditor.html) | Draw tiles and build game levels in a web browser |
 | [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
 | [`makedisk.py`](makedisk.py) | Make floppy images, copy files in and out, and convert between `.IMD` and `.IMG` |
+| [`diskcheck.py`](diskcheck.py) | Check floppy images for bad sectors and damaged files, compare two copies, and save deleted or lost files |
 | [`makecart.py`](makecart.py) | Turn a `.COM` program into a cartridge that starts without a disk, or several into one with a menu |
 | [`basic.py`](basic.py) | Turn saved GW-BASIC programs into text and back |
 | [`cartspeed.py`](cartspeed.py) | A program that measures cartridges and finds chips that are too slow |
@@ -187,6 +188,25 @@ One project holds one level. Tiles and map must fit in about 63 KB.
 - Copy-protected disks lose their protection as an `.IMG`, so they may not run. `convert` lists everything it left out, and `add` and `delete` refuse such disks.
 - Disks that mix sector sizes cannot become an `.IMG`, and are refused.
 - `add --to FOLDER` copies into a folder that is already on the disk. It cannot make new folders.
+
+### Disk checker
+
+```bash
+./diskcheck.py check dos.imd game.img               # is the copy complete and healthy?
+./diskcheck.py compare first.imd second.imd         # two copies of a disk, sector by sector
+./diskcheck.py recover old.imd                      # what could be saved from a damaged disk
+./diskcheck.py recover old.imd -d saved             # save it into a new folder
+```
+
+`check` names every sector that could not be read and the file it belongs to. It also finds broken, shared and lost clusters, file tables that differ, and images that end too early. In `.IMG` files it recognizes the mark that Greaseweazle leaves in place of a bad sector. Other programs fill such sectors with zeros or `F6h`, and nobody can see that afterwards: **use `.IMD` for old disks**.
+
+`recover` makes three folders:
+
+- `files`: everything that is on the disk, also from damaged files, as far as it can be read
+- `deleted`: deleted files whose space is still free. MS-DOS wipes the first letter of the name, which becomes `_`, and forgets where the pieces were. A file that was in one piece comes back whole. Check it before you trust it
+- `lost`: pieces that belong to no file
+
+The images are never changed. It reads disks of 160 KB to 1.44 MB. For copy-protected disks without MS-DOS files it checks only the sectors. The [Floppy Preservation Guide](../docs/floppy-preservation.md) shows how to use it.
 
 ## Cartridges
 
@@ -628,6 +648,7 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `accuracy.py` was run in Mindset_Rust from both cartridge slots and from MS-DOS on BIOS 1.07, from a cartridge on 2.10, in the simulator of the MiSTer core, and in MAME 0.289 from MS-DOS on 1.07. It was also run in emulators with 77 faults put in on purpose. [What it found](../docs/accuracy-test.md#what-has-been-tested). It has **not** been run on a real Mindset.
 - `debugger.py screen` was compared dot by dot with Mindset_Rust's own screenshot: on BIOS 1.07 in all seven Mindset modes, the second frame buffer, and PC modes 1, 3, 4 and 6; on 2.10 in mode 2, PC mode 3, the second frame buffer, and the second big one that only the Mindset II has. All were the same, apart from the blinking cursor in PC mode 3. On both versions the game Catch ran on after each picture. The same limits apply: no real serial port, no real Mindset.
 - `makedisk.py` was tried on 43 different `.IMD` files. It converted 41 and refused two with mixed sector sizes; two copy-protected ones have no MS-DOS files to list. `mtools` read the same files from 31 of the other 39 (one file name with an unusual character aside). It assumes the wrong layout for the other eight: five 720 KB Tandy 2000 disks and three with an early 320 KB format. On those, every `.EXE` file was checked for the right first bytes instead. MS-DOS 2.11 booted from a converted disk and from one with files added, and its `CHKDSK` agreed on the free space. No image has been written to a **real floppy**.
+- `diskcheck.py` was tried on 22 `.IMD` files of Mindset disks, and found unreadable sectors in four. Images with seven kinds of file system damage were also given to the Mac's own `fsck_msdos`, which found the same faults. MS-DOS deleted three files in Mindset_Rust, on BIOS 1.07 and 2.10, and all came back unchanged. 5,000 images damaged at random did not make it crash. It has **not** been used on images fresh from a real drive.
 - Levels were compared pixel by pixel with their picture in Mindset_Rust after scrolling: six levels, three on each BIOS version, with no differences. The unit tests check that `leveleditor.html` and `makelevel.py` write the same files; that needs Node.js or a Mac.
 - `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.
 - `hwtest.py`: every test was run in Mindset_Rust on both BIOS versions, and the automatic one also from MS-DOS and with 32 to 512 KB of memory. A modified emulator and damaged ROM files supplied faults: wrong BIOS and cartridge checksums, a stuck bit in memory and in display memory, two joined address lines, stopped interrupts and a disk taken out halfway. All were reported. For stuck bits and dead chips at `08000` to `3FFFF` it named the right chips in all the cases tried, except that a dead chip at `08000`, where the program itself runs, stopped it. The chip names come from [Mindset's own diagnostic program](../docs/repair-guide.md#finding-a-bad-memory-chip). With an address line stuck low, the program hung during the memory test. It has **not** been run on a real Mindset, so treat a failure as a hint, not as proof.

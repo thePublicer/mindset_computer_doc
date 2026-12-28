@@ -51,7 +51,11 @@ def tracks(data):
 
 def decode(data):
     """(sector dump, notes about everything the dump cannot hold)"""
-    found = list(tracks(data))
+    return layout(list(tracks(data)))[:2]
+
+
+def layout(found):
+    """(sector dump, notes, the cylinder, head and id of each sector in the dump) from tracks()"""
     shapes = collections.Counter()
     for _, _, size, sectors, _, _ in found:
         if len(sectors) > 1:
@@ -88,8 +92,8 @@ def decode(data):
     if empty:
         notes.append(f"{len(empty)} track(s) were not recorded, from cylinder {empty[0]}")
     blank = bytes([FILL]) * size
-    return b"".join(good.get((c, h), {}).get(n) or blank
-                    for c in range(cylinders) for h in range(heads) for n in wanted), notes
+    places = [(c, h, n) for c in range(cylinders) for h in range(heads) for n in wanted]
+    return b"".join(good.get((c, h), {}).get(n) or blank for c, h, n in places), notes, places
 
 
 def header(comment, when=None):

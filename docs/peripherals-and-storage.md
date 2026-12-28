@@ -115,6 +115,8 @@ Housed inside the stacked **Expansion Unit** (alongside +224 KB of expansion RAM
 
 ### Interrupts & Copy-Protected Disk Formats
 
+To copy such disks, see the [Floppy Preservation Guide](floppy-preservation.md#copy-protected-disks).
+
 - `fdc_int` is latched on the rising edge of `i8272A INTRQ` and routed to **both** 80186 **`INT0`** and System MCU **`~T1`**.
 - Standard Mindset MS-DOS 5.25" disks are 160/180 KB (SSDD, 40×1×8/9) or 320/360 KB (DSDD, 40×2×8/9).
 - Notable original Mindset software copy-protection tracks documented in `Mindset_MiSTer`:
