@@ -18,7 +18,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer  # noqa: E401,E402
+import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer, unpack  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -2069,6 +2069,45 @@ class PcChecker(unittest.TestCase):
         scan = pccheck.check_program(b"\xE9\0\0Converted\0\0\0\0" + bytes(exe), "T.COM")
         self.assertEqual(set(scan.sure), {"version"})
 
+    def exe(self, code, least=0):
+        head = bytearray(32)
+        struct.pack_into("<2s12H", head, 0, b"MZ", (32 + len(code)) % 512, -(-(32 + len(code)) // 512), 0,
+                         2, least, 0xFFFF, 0, 256, 0, 0, 0, 28)
+        return bytes(head) + code
+
+    def test_memory(self):
+        end = bytes.fromhex("B8004C CD21")
+        for kb, verdict in ((100, "nothing found against it"), (300, "runs with limits"),
+                            (600, "probably does not run")):
+            scan = pccheck.check_program(self.exe(end, kb * 64), "T.EXE")
+            self.assertEqual(scan.verdict(), verdict)
+
+    def test_other_processors_and_systems(self):
+        end = "B8004C CD21"
+        self.assertEqual(self.check("90 0F01E0" + end), ("may not run", set()))
+        self.assertEqual(self.check("90 66B800000000" + end)[0], "may not run")
+        self.assertEqual(self.check("54 58 0F01E0" + end)[1], {"cputest"})     # looks at the processor
+        new = bytearray(self.exe(bytes(96)))
+        struct.pack_into("<I", new, 60, 64)
+        for mark, rule in ((b"NE", {"windows"}), (b"PE\0\0", {"windows"}), (b"LE", {"protected"})):
+            new[64:68] = mark.ljust(4, b"\0")
+            self.assertEqual(pccheck.other_system(bytes(new)), *rule)
+
+    def test_gem_is_not_the_mindset(self):
+        self.assertEqual(self.check("B97304 CDEF B8004C CD21"), ("probably does not run", {"gem"}))
+
+    def test_own_text(self):
+        scan = pccheck.check_program(b"\xC3\0This program requires DOS 3.0 or later\0", "T.COM")
+        self.assertEqual((scan.verdict(), len(scan.says)), ("may not run", 1))
+
+    def test_packed_programs(self):
+        noise = random.Random(1).randbytes(4000)
+        scan = pccheck.check_program(b"\xE9\0\0\xC3" + noise, "T.COM")
+        self.assertEqual(scan.verdict(), "cannot tell, it is packed")
+        self.assertIn("unknown packer", scan.lines()[-1])
+        plain = pccheck.check_program(b"\xE9\0\0\xC3" + b"plain text " * 400, "T.COM")
+        self.assertEqual(plain.verdict(), "nothing found against it")
+
     def test_our_programs_know_the_mindset(self):
         self.assertTrue(pccheck.check_program(hwtest.PROGRAM, "H.COM").mindset)
 
@@ -2083,6 +2122,70 @@ class PcChecker(unittest.TestCase):
             self.assertIn("try gameloader.py", scan.verdict(own_disk=True))
         with self.assertRaises(ToolError):
             pccheck.check_boot_disk(bytes([0xF6]) * 368640)
+
+
+class Unpack(unittest.TestCase):
+    CODE = bytes.fromhex("B80F25 CD21 B8004C CD21")
+
+    def file(self, image, ip, cs):
+        head = bytearray(32)
+        struct.pack_into("<2s13H", head, 0, b"MZ", (32 + len(image)) % 512, -(-(32 + len(image)) // 512),
+                         0, 2, 64, 0xFFFF, 0, 256, 0, ip, cs, 28, 0)
+        return bytes(head) + image
+
+    def exepack(self):
+        """32 bytes: the program, then 20 zeros, with one address to correct at 10."""
+        packed = self.CODE.ljust(12, b"\x90") + b"\0" + struct.pack("<HB", 20, 0xB1)
+        packed = packed.ljust(16, b"\xFF")
+        stub = struct.pack("<8H", 0, 0, 0, 0, 128, 2, 2, 1) + b"RB" + b"Packed file is corrupt"
+        return self.file(packed + stub + struct.pack("<2H", 1, 10) + bytes(30), 18, 1)
+
+    def lzexe(self, version=b"LZ91"):
+        """The same program: 12 plain bytes, the zeros as one plain and copies, then the end."""
+        plain = self.CODE.ljust(12, b"\x90") + b"\0"
+        bits, items = [], []
+        for b in plain:
+            bits, items = bits + [1], items + [(len(bits) + 1, bytes([b]))]
+        bits += [0, 1]
+        items.append((len(bits), bytes([0xFF, 0xF8, 18])))       # copy 19 from 1 back
+        bits += [0, 1]
+        items.append((len(bits), bytes([0xFF, 0xF8, 0])))        # the end
+        out, used, fetched = bytearray(), 0, 0
+        bits += [0] * (-len(bits) % 16 + 16)
+        word = lambda k: struct.pack("<H", sum(b << i for i, b in enumerate(bits[k * 16:k * 16 + 16])))
+        out += word(0)
+        fetched = 1
+        for upto, data in items:                 # the next word is read as soon as 16 bits are used up
+            while upto >= fetched * 16:
+                out += word(fetched)
+                fetched += 1
+            out += data
+        out = bytes(out).ljust(32, b"\0")
+        stub = struct.pack("<7H", 0, 0, 128, 2, len(out) // 16, 0, 0)
+        stub = stub.ljust(0x158, b"\x90") + b"\x0A" + b"\0\1\0"
+        file = bytearray(self.file(out + stub + bytes(16), 14, len(out) // 16))
+        file[28:32] = version
+        return bytes(file)
+
+    def test_unpack(self):
+        for packed, who in ((self.exepack(), "EXEPACK"), (self.lzexe(), "LZEXE")):
+            with self.subTest(who=who):
+                self.assertEqual(unpack.packer(packed), who)
+                new = unpack.Exe(unpack.unpack(packed))
+                self.assertEqual(new.image, self.CODE.ljust(12, b"\x90") + bytes(20))
+                self.assertEqual((new.nrel, new.ip, new.cs, new.sp, new.ss), (1, 0, 0, 128, 2))
+                self.assertEqual(struct.unpack_from("<2H", new.head, new.table), (10, 0))
+                self.assertGreaterEqual(new.memory, unpack.Exe(packed).memory - 16)
+                scan = pccheck.check_program(packed, "T.EXE")
+                self.assertEqual((scan.verdict(), scan.opened), ("probably does not run", True))
+
+    def test_refuses(self):
+        plain = self.file(self.CODE, 0, 0)
+        for data in (plain, b"\xC3", self.exepack()[:60], plain[:28] + b"PKLITE" + plain[34:] + bytes(9)):
+            with self.assertRaises(ToolError):
+                unpack.unpack(data)
+        text = plain + b"Packed file is corrupt"                 # LINK.EXE only knows the words
+        self.assertIsNone(unpack.packer(text))
 
 
 class Tutorial(unittest.TestCase):

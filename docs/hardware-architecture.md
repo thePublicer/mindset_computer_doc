@@ -198,6 +198,7 @@ One of the Mindset's cleverest engineering features is its **hardware I/O trap**
 
 ## See Also
 
+- [Memory and Port Map](memory-and-ports.md): everything on one page
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [Accuracy Test](accuracy-test.md)
 - [Peripherals, MCUs & Storage](peripherals-and-storage.md)

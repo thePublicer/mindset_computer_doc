@@ -242,6 +242,7 @@ If you try it, please tell us what worked.
 
 ## See Also
 
+- [Software Catalog](software-catalog.md)
 - [Disk checker](../tools/README.md#disk-checker)
 - [Emulator Guide](emulator-guide.md)
 - [Testing on a Real Mindset](real-mindset-testing.md)

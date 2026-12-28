@@ -107,6 +107,7 @@ Before Mindset's final shutdown, the Mindset II's 512 KB RAM / 128 KB VRAM profe
 
 ## See Also
 
+- [Software Catalog](software-catalog.md)
 - [Hardware Architecture (M1001)](hardware-architecture.md)
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [Peripherals, MCUs & Storage](peripherals-and-storage.md)

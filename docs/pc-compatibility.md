@@ -27,7 +27,7 @@ A Mindset runs MS-DOS, has the PC's BIOS calls and even answers many of the PC's
 | Monochrome (MDA, Hercules), EGA, VGA | **No** | Needs the CGA version of a program |
 | Copy protection | It depends | Not tested |
 
-Period sources put it at about 80% of PC programs of the time ([Mindset II](mindset-ii.md)). The [list of tested programs](tested-programs.md) shows what about 100 of them did.
+Period sources put it at about 80% of PC programs of the time ([Mindset II](mindset-ii.md)). The [list of tested programs](tested-programs.md) shows what about 100 of them did, and what [owners reported in 1985](software-catalog.md#what-owners-reported).
 
 ## If a PC Program Will Not Run
 
@@ -114,6 +114,9 @@ The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. N
 - The PC's DMA controller, interrupt controller mask and real timer chip do not exist.
 - The byte at `FFFF:000E` that tells PC models apart is `FFh`, "original PC", in BIOS 1.07. In 2.10 it is `08h`, which no PC used.
 - The 8×8 font is at `F000:FA6E`, as on a PC.
+- **Memory:** after MS-DOS 2.11 has started, 223 KB are free with 256 KB and 479 KB with 512 KB. AutoCAD 2.62 says "Program too big to fit in memory" on the first and starts on the second.
+- **No instructions of the 286 or 386**, no protected mode, and no math coprocessor.
+- **GEM does not run.** It uses `INT EFh` for its own calls, which is where the Mindset has its graphics. GEM 1.2 hung on both BIOS versions.
 
 ## Why Flight Simulator Does Not Run
 

@@ -95,6 +95,8 @@ Primary historical manuals, schematics, brochures, firmware, and photographs are
 
 ### Application Software Manuals
 
+The programs themselves, with prices and what still runs: [**Software Catalog**](software-catalog.md).
+
 - `100271-001_4-Point_Graphics_Plus_1984.pdf` — 4-Point Graphics Plus (1984)
 - `100294-001_Lumena_Users_Manual_1984.pdf` — Time Arts Lumena User's Manual (1984)
 - `Lumena_1.06_Update.pdf` — Lumena 1.06 Update

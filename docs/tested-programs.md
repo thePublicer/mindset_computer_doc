@@ -109,20 +109,27 @@ The reasons come from reading parts of the code, not from following each program
 
 ## How Well the Checker Did
 
-These programs were also a test for [`pccheck.py`](../tools/README.md#pc-program-checker). At first it was poor: it said "runs with limits" about 13 of the 30 failures and found nothing against the other 17, because it did not look at DOS versions. It now looks for DOS version checks, for `INT 2Fh` and for IBM's ROM BASIC:
+These programs were also a test for [`pccheck.py`](../tools/README.md#pc-program-checker). Its rules were written with them in view, so it was also tried on programs that it had not seen: AutoCAD 2.62, GEM 1.2, ImageDisk, Civilization, Donkey Kong, tests for later PCs and drivers for a graphics card.
 
-| | Before | Now |
+| | Programs above | Other programs |
 | :--- | ---: | ---: |
-| Failing programs it warns about ("does not run" or "may not run") | 0 of 30 | 24 of 30 |
-| Working programs it wrongly warns about | 1 of 71 | 1 of 71 |
+| Failing programs it warns about ("does not run" or "may not run") | 27 of 30 | 14 of 22 |
+| Failing programs where it cannot tell | 0 | 6 |
+| Working programs it wrongly warns about | 1 of 71 | 3 of 46 |
+| Working programs where it cannot tell | 1 | 11 |
 
-The false alarm is CopyWrite, which drives the floppy controller, so its copying may well fail. The six it still misses are `LIST` and five DOS commands that check the version in a way the checker cannot follow.
+- **It cannot tell** when a program is packed in a way that it cannot undo.
+- **It misses** `LIST`, `ATTRIB` and `JOIN` of MS-DOS 3.30, GEM's `GEMVDI`, and a driver for *Doom* over a serial cable.
+- **False alarms:** CopyWrite drives the floppy controller, so its copying may well fail. `CHKCPU` and the network driver `PDIPX` call `INT 2Fh`, and ran anyway. A small test program mentions a DOS version.
 
-The new rules were written with these same programs in view, so expect somewhat worse results with others.
+"Working" is generous for the other programs: many only got as far as asking for a missing file, driver or graphics card. 35 more were left out, because they are parts of something bigger or we could not judge them. The demo *Area 5150* is most of these.
+
+New in this round: **Donkey Kong** (1983) works on both BIOS versions up to its first level. AutoCAD 2.62 starts with 512 KB, but we did not have all its files.
 
 ---
 
 ## See Also
 
+- [Software Catalog](software-catalog.md)
 - [PC Compatibility Guide](pc-compatibility.md)
 - [PC program checker and game loader](../tools/README.md#pc-program-checker)

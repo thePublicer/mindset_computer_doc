@@ -29,6 +29,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
+| [`unpack.py`](unpack.py) | Undo EXEPACK and LZEXE, which many PC programs are packed with |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
 | [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
 | [`biospatch.py`](biospatch.py) | Fix flaws in the BIOS, add a boot menu, and repair the checksum |
@@ -508,6 +509,8 @@ For modules you build yourself, see [`examples/modtest.asm`](examples/modtest.as
 ```bash
 ./pccheck.py GAME.EXE EDIT.COM     # programs
 ./pccheck.py disk.img other.imd    # every program on an MS-DOS disk, or a disk that starts itself
+./pccheck.py games/                # every program in a folder
+./pccheck.py -s games/             # one line for each program
 ./pccheck.py -v GAME.EXE           # list every place in the program
 ```
 
@@ -520,11 +523,30 @@ It reads the program without running it and ends up with one of these:
 | may not run | A serious problem, but in bytes that may not be code |
 | probably does not run | A serious problem in the program's code |
 | starts from its own disk and needs help | A self-starting PC disk. It says whether the [game loader](#pc-game-loader) could help |
+| cannot tell, it is packed | Most of the program is hidden, and nothing bad was seen in the rest |
 | made for the Mindset, or knows it | It calls the Mindset's own BIOS |
 
 Below that come the reasons, with addresses that [`disasm.py`](#disassembler) understands. The [PC Compatibility Guide](../docs/pc-compatibility.md) explains them.
 
-**Take the answer as a hint.** Packed programs hide most of their code; the checker names five common packers. A program may also contain code for hardware that it never uses on your machine, or work out an address in a way the checker cannot follow. It sees only some of the programs that insist on a newer DOS. It does not check for copy protection or for how much memory a program needs.
+It looks for:
+
+- hardware that the Mindset does not have or uses differently
+- instructions of a 286 or 386, protected mode, Windows programs
+- programs that want a newer DOS
+- **memory**: how much an `.EXE` file needs just to start. MS-DOS 2.11 left 223 KB free with 256 KB of memory and 479 KB with 512 KB
+- what the program itself says it needs, such as "requires DOS 3.0"
+
+**Packed programs** hide their code. The checker undoes EXEPACK and LZEXE first. Others, such as PKLITE, it only recognizes.
+
+**Take the answer as a hint.** A program may contain code for hardware that it never uses on your machine, or work out an address in a way the checker cannot follow. It does not check for copy protection. A program may need more memory once it runs.
+
+## Unpacking PC programs
+
+```bash
+./unpack.py GAME.EXE -o GAME2.EXE
+```
+
+Useful before [disassembling](#disassembler) an old program: packed with EXEPACK or LZEXE, it would show only the part that unpacks the rest. The new file runs like the old one but is bigger. A program that checks its own file may refuse to run.
 
 ## PC game loader
 
@@ -656,7 +678,8 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `nvram.py`: files with different settings were read by the System Configuration screens of both BIOS versions, which showed the same values. Three boot orders started the right thing. The `.COM` was run under MS-DOS on both versions, and the emulator's file then held the new settings, and the old ones after undoing them. It has **not** been run on a real Mindset.
 - `hwtest.py`: every test was run in Mindset_Rust on both BIOS versions, and the automatic one also from MS-DOS and with 32 to 512 KB of memory. A modified emulator and damaged ROM files supplied faults: wrong BIOS and cartridge checksums, a stuck bit in memory and in display memory, two joined address lines, stopped interrupts and a disk taken out halfway. All were reported. For stuck bits and dead chips at `08000` to `3FFFF` it named the right chips in all the cases tried, except that a dead chip at `08000`, where the program itself runs, stopped it. The chip names come from [Mindset's own diagnostic program](../docs/repair-guide.md#finding-a-bad-memory-chip). With an address line stuck low, the program hung during the memory test. It has **not** been run on a real Mindset, so treat a failure as a hint, not as proof.
 - `gameloader.py`: Flight Simulator 2.1 and 2.12 (Tandy) reached the runway in Mindset_Rust on both BIOS versions, from a changed disk, the start-up disk and the cartridge. With 2.1 we also took off. No other game was tried.
-- `pccheck.py` went through about 300 programs from Mindset and PC disks without failing. Of about 100 that were also run, it warned about 24 of the 30 that failed and about 1 of the 71 that worked ([details](../docs/tested-programs.md#how-well-the-checker-did)). Its rules were improved with those same programs, so expect worse with others.
+- `pccheck.py` was compared with what programs did in Mindset_Rust. Of the 101 programs that it was improved with, it warned about 27 of the 30 that failed and 1 of the 71 that worked. Of 68 others, it warned about 14 of the 22 that failed and 3 of the 46 that worked, and could not tell for 17 ([details](../docs/tested-programs.md#how-well-the-checker-did)).
+- `unpack.py` unpacked 24 programs. Eight of them were run in Mindset_Rust before and after, and showed the same screens. For one, an unpacked version by somebody else exists: the program inside is the same.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 
 Unit tests, from the repository root:

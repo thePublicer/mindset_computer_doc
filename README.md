@@ -18,6 +18,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | :--- | :--- |
 | [**Full Specifications**](docs/specifications.md) | Size, weight, power, processors, memory, graphics, sound, disks, connectors, modules and prices in one place, with the source of each number |
 | [**Hardware Architecture**](docs/hardware-architecture.md) | System block diagram, clocks, Intel 80186 CPU & Integrated PCB, complete memory map, I/O port map, IRQ/DMA routing, and IBM PC hardware I/O trap |
+| [**Memory and Port Map**](docs/memory-and-ports.md) | Every address on one page: memory, the BIOS data at `0040h`, all ports, and the hardware interrupts |
 | [**Graphics Subsystem (VDP & GCP)**](docs/graphics-vdp-gcp.md) | Video Display Processor (`0x8320–0x8323`), Graphics Co-Processor blitter (`0x8300–0x8301`), native & IBM display modes, VRAM layout, 9-bit TV / RGBI Monitor palette, genlock, VBlank/scanline interrupts, and 14-word blit packet format |
 | [**Packed-Pixel ("Chunky") Graphics**](docs/graphics-packed-pixel.md) | Deep dive into Mindset's MSB-first packed-pixel (1/2/4/8 bpp) memory layout, x86/VDP word endianness, single-pass GCP blitting & maskless transparency, and why Mindset chose packed pixels over bitplanes |
 | [**Sound Subsystem (CSP & Stereo)**](docs/sound-processor.md) | On-board Custom Sound Processor (`i8042` @ 12 MHz), optional Stereo Sound Module (Slot 0, ID `0x13`), 4 synthesis modes, 26-register map, multiplying DAC & analog LPF, and `INT EEh` sound API |
@@ -26,6 +27,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | [**ROM BIOS Reference**](docs/bios-reference.md) | Interrupt Vector Table, IBM PC compatibility & incompatibilities, complete `INT EFh` (`0x00–0x26`) Graphics API, complete `INT EEh` (`0x00–0x38`) System/RTC/Cart/Sound/RS-232/Misc API, System Configuration screen, and POST errors |
 | [**BIOS Walkthrough**](docs/bios-walkthrough.md) | What happens from power-on to the DOS prompt, step by step: self-tests, module detection, boot order, and how BIOS 1.07 and 2.10 differ |
 | [**PC Compatibility Guide**](docs/pc-compatibility.md) | Which IBM PC programs run and why others fail, what to try, and how to write a program that works on both |
+| [**Software Catalog**](docs/software-catalog.md) | Programs made for the Mindset, with their 1986 prices, and which copies still start. Also what owners reported about PC programs in 1985 |
 | [**Tested PC Programs**](docs/tested-programs.md) | About 100 IBM PC programs started on an emulated Mindset: which work, which do not, and why |
 | [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
 | [**Graphics Speed Guide**](docs/graphics-speed.md) | How long each graphics call takes in every mode, how many sprites fit into a frame, and how to make a game faster |

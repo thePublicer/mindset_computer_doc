@@ -278,11 +278,13 @@ INTS = {0x05: "Print Screen", 0x10: "PC video", 0x11: "PC equipment list", 0x12:
         0x1B: "Ctrl-Break", 0x1C: "PC timer tick", 0x20: "DOS exit", 0x21: "DOS",
         0x27: "DOS stay resident"}
 PORTS = [(0x8040, 0x8043, "I/O trap data"), (0x8044, 0x8047, "I/O trap enable"),
-         (0x8048, 0x804B, "I/O trap"), (0x8050, 0x8053, "floppy control"),
+         (0x8048, 0x804B, "I/O trap interrupt clear"), (0x804C, 0x804F, "I/O trap disable"),
+         (0x8050, 0x8053, "floppy control"),
          (0x8054, 0x8057, "floppy DMA data"), (0x8058, 0x805B, "floppy DMA count"),
+         (0x805C, 0x805F, "floppy interrupt clear"),
          (0x8060, 0x8061, "floppy controller status"), (0x8062, 0x8063, "floppy controller data"),
-         (0x8080, 0x80BF, "expansion modules"), (0x8100, 0x813F, "module IDs / sound chip"),
-         (0x8280, 0x8283, "System MCU"), (0x8300, 0x8301, "GCP go"),
+         (0x8080, 0x81FF, "expansion modules"), (0x8280, 0x8283, "System MCU"),
+         (0x82A0, 0x82A3, "sound chip"), (0x8300, 0x8301, "GCP go"),
          (0x8320, 0x8323, "VDP"), (0x8340, 0x8341, "GCP interrupt clear"),
          (0xFF20, 0xFF3F, "80186 interrupt controller"), (0xFF50, 0xFF67, "80186 timers"),
          (0xFFA0, 0xFFA9, "80186 chip selects"), (0xFFC0, 0xFFCB, "80186 DMA 0"),
@@ -545,8 +547,8 @@ def load(data, name, base=None):
             if table + i * 4 + 4 > len(data):
                 raise ToolError(f"{name}: damaged .EXE")
             off, seg = struct.unpack_from("<HH", data, table + i * 4)
-            at = seg * 16 + off
-            if at + 2 > len(image):
+            at = (seg * 16 + off + (load_seg << 4) & 0xFFFFF) - (load_seg << 4)
+            if not 0 <= at <= len(image) - 2:
                 raise ToolError(f"{name}: damaged .EXE")
             struct.pack_into("<H", image, at, (struct.unpack_from("<H", image, at)[0]
                                               + load_seg) & 0xFFFF)

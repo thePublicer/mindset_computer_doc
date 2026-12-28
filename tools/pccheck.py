@@ -3,26 +3,37 @@
 
   pccheck.py GAME.EXE EDIT.COM         check programs
   pccheck.py disk.img other.imd        check every program on a disk, or a disk that starts itself
+  pccheck.py games/                    check every program in a folder
+  pccheck.py -s games/                 one line for each program
   pccheck.py -v GAME.EXE               also list all the places in the program
 
-It reads the code without running it. Code that is packed or built while the program runs stays
-hidden, and code that is found may never be used, so take the answer as a hint. The reasons are
-explained in docs/pc-compatibility.md.
+It reads the code without running it, and undoes EXEPACK and LZEXE first. Code that is built while
+the program runs stays hidden, and code that is found may never be used, so take the answer as a
+hint. The reasons are explained in docs/pc-compatibility.md.
 """
 import argparse
 import collections
+import math
 import os
 import re
+import struct
 
 import disasm
 import imd
 import makedisk
+import unpack
 from mindset import ToolError, run
 
 STOP, LIMIT, NOTE = "problem", "limit", "note"
 HARDWARE = {0x0A: "the memory refresh", 0x0D: "the screen", 0x0E: "the screen"}
 # name: (how bad, what to say). gameloader.py helps with the ones in LOADER.
 RULES = {
+    "windows": (STOP, "is not a DOS program: it needs Windows or OS/2"),
+    "protected": (STOP, "runs in protected mode, which needs a 286 or 386 processor"),
+    "cpu": (STOP, "has instructions of a 286 or 386, which the Mindset's 80186 does not know"),
+    "cputest": (NOTE, "has instructions of a 286 or 386, but looks which processor it runs on"),
+    "memory": (STOP, "needs more memory than a Mindset can have"),
+    "memory256": (LIMIT, "needs more memory than a Mindset with 256 KB has"),
     "keyboard": (STOP, "takes over interrupt 0Fh, which brings the Mindset's keyboard"),
     "hardware": (STOP, "takes over interrupts that the Mindset's own hardware uses"),
     "version": (STOP, "asks for one version of DOS, 3 or later; on 2.11 it stops or hangs"),
@@ -38,6 +49,8 @@ RULES = {
     "mode": (LIMIT, "sets a screen mode that the Mindset does not have"),
     "retrace": (NOTE, "watches port 3DAh; it may crawl, run too fast or, on BIOS 1.07, garble its text"),
     "mask": (NOTE, "uses the PC's interrupt mask, which has no effect"),
+    "gem": (STOP, "needs GEM, whose INT EFh the Mindset uses for its own graphics"),
+    "fpu": (NOTE, "has instructions for a math coprocessor, which the Mindset does not have"),
     "mono": (NOTE, "knows monochrome cards; choose CGA if it asks"),
     "ega": (NOTE, "knows EGA or VGA cards; choose CGA if it asks"),
     "sound": (NOTE, "knows sound cards; choose the PC speaker if it asks"),
@@ -46,8 +59,17 @@ RULES = {
     "ems": (NOTE, "can use expanded memory, which the Mindset does not have"),
 }
 LOADER = {"keyboard", "hardware", "serial", "timer"}
-PACKERS = [(b"Packed file is corrupt", "EXEPACK"), (b"LZ09", "LZEXE"), (b"LZ91", "LZEXE"),
-           (b"PKLITE", "PKLITE"), (b"diet", "DIET")]
+# bytes that MS-DOS 2.11 of the Mindset leaves free, with 256 KB and with 512 KB of memory
+FREE_256, FREE_512 = 228224, 490368
+EXTENDERS = (b"DOS/4G", b"DOS/16M", b"go32stub", b"PMODE/W", b"CauseWay", b"Phar Lap")
+THINGS = (rb"(?:VGA|EGA|MCGA|(?:80)?[1-4]86|8087|co-?processor|hard dis[ck]|DOS (?:version )?[3-6]|"
+          rb"[56]\d\d ?K|[EX]MS)\b")
+SAYS = re.compile(rb"[ -~]*\b(?:(?:requires?|needs?|must have)\b[ -~]*\b" + THINGS +
+                  rb"|" + THINGS + rb"[ -~]*\b(?:required|needed))\b[ -~]*", re.I)
+# what follows the 386's prefix 66h or 67h in real programs
+WIDE_OPS = {0x03, 0x0F, 0x26, 0x2B, 0x2E, 0x33, 0x3B, 0x60, 0x61, 0x66, 0x81, 0x83, 0x87, 0x89, 0x8B,
+            0x98, 0x99, 0x9C, 0x9D, 0xA1, 0xA3, 0xA5, 0xAB, 0xC1, 0xC7, 0xF7,
+            *range(0x50, 0x60), *range(0xB8, 0xC0)}
 WIDE = {"ax": ("al", "ah"), "bx": ("bl", "bh"), "cx": ("cl", "ch"), "dx": ("dl", "dh")}
 INDEX = ("si", "di", "bp", "sp")
 CLOBBER = {"mul": "ax dx", "imul": "ax dx", "div": "ax dx", "idiv": "ax dx", "cbw": "ax", "cwd": "dx",
@@ -150,6 +172,8 @@ class Scan:
         self.vectors, self.eoi, self.latched = {False: {}, True: {}}, {False: [], True: []}, None
         self.asked, self.empty_2f, self.basic = 0, True, {False: [], True: []}
         self.dma, self.calls, self.packer = {False: {}, True: {}}, {False: 0, True: 0}, None
+        self.fpu, self.says, self.memory, self.opened, self.kept = [], [], 0, False, set()
+        self.hidden = False             # packed in a way that cannot be undone
 
     def add(self, rule, at, sure):
         (self.sure if sure else self.maybe)[rule].append(at)
@@ -169,6 +193,9 @@ class Scan:
         followed = set(prog.code)
         if everything:
             prog.trace(everything=True)
+        if looks_packed(prog, followed):
+            self.hidden, self.packer = True, self.packer or "an unknown packer"
+        self.kept = kept_version(prog, sorted(followed))
         for part in (True, False):
             state, end = State(), None
             for lin in sorted(prog.code):
@@ -179,9 +206,16 @@ class Scan:
                 if lin != end or hows & {"call", "table"}:
                     state = State()
                     self.latched, self.asked = None, 0
-                self.look(n, state, prog.addr(lin), part or trust, exact=part)
+                after = prog.code.get(lin + n.size)
+                self.look(n, state, prog.addr(lin), part or trust, part, after[1].name if after else "")
                 state.step(n)
                 end = lin + n.size
+        newer = [prog.addr(at) for at in newer_code(prog, followed)]
+        if newer:
+            tested = tests_cpu(prog, followed)      # a single one may be data after all
+            (self.sure if tested or len(newer) > 1 else self.maybe)["cputest" if tested else "cpu"] = newer
+        if len(self.fpu) > 3:
+            self.sure["fpu"] = self.fpu
         if not self.empty_2f:
             self.sure.pop("int2f", None)
         for sure in (True, False):
@@ -192,17 +226,26 @@ class Scan:
             if len(self.dma[sure]) == 3:            # mask, mode and flip-flop: a real DMA setup
                 self.add("floppy", self.dma[sure][0x0A], sure)
 
-    def look(self, n, s, at, sure, exact):
+    def look(self, n, s, at, sure, exact, after=""):
         """exact: this is certainly code. Elsewhere, believe only what data rarely looks like."""
         name = n.name.split()[-1]
         ah, al = s.get("ah"), s.get("al")
+        if name == "mov" and n.mem and n.mem[1] in self.kept and n.args[:3] in ("ax,", "al,", "ah,"):
+            self.asked = 12
         if self.asked:
             self.asked -= 1
-            if name == "cmp" and n.args.startswith("ax,") and n.imm is not None and late_dos(n.imm):
+            if name == "cmp" and n.imm is not None and (
+                    n.args.startswith("ax,") and late_dos(n.imm) or
+                    n.args.startswith("al,") and 3 <= n.imm <= 6 and after == "jnz"):
                 self.add("version", at, sure)
         if 0xF600 in (n.imm, n.far and n.target[0]) and name in ("mov", "jmp", "call"):
             self.basic[sure].append(at)
+        if name == "esc" and exact:
+            self.fpu.append(at)
         if name == "int":
+            if n.imm == 0xEF and ah is None and s.get("cx") in (0x473, 0xC8):
+                self.add("gem", at, sure)           # GEM's own calls, with these numbers in CX
+                return
             if ah is None and not exact:
                 return
             v = n.imm
@@ -275,6 +318,8 @@ class Scan:
         if self.mindset:
             return "made for the Mindset, or knows it"
         bad = {RULES[r][0] for r in self.sure}
+        if self.memory:
+            bad |= {STOP if self.memory > FREE_512 else LIMIT if self.memory > FREE_256 else NOTE}
         if own_disk:
             return ("starts from its own disk and needs help: "
                     + ("try gameloader.py" if set(r for r in self.sure if RULES[r][0] == STOP) <= LOADER
@@ -283,6 +328,8 @@ class Scan:
             return "probably does not run"
         if STOP in {RULES[r][0] for r in self.maybe}:
             return "may not run"
+        if self.hidden:
+            return "cannot tell, it is packed"
         return "runs with limits" if LIMIT in bad else "nothing found against it"
 
     def lines(self, verbose=False):
@@ -295,12 +342,21 @@ class Scan:
                 sure = bool(self.sure.get(rule))
                 numbers = [v for v in sorted(self.vectors[sure]) if v in HARDWARE]
                 text += " (" + ", ".join(f"{v:02X}h: {HARDWARE[v]}" for v in numbers) + ")"
-            hint = "" if self.sure.get(rule) else " (perhaps: in bytes that may not be code)"
+            if rule.startswith("memory"):
+                out.append(f"  {level:<8} {text}: {-(-self.memory // 1024)} KB for the program alone")
+                continue
+            hint = "" if self.sure.get(rule) else " (perhaps: %s)" % (
+                "in bytes that may not be code" if found[0] else "going by its text")
             shown = found if verbose else found[:1]
             more = f" and {len(found) - 1} more" if len(found) > len(shown) else ""
-            out.append(f"  {level:<8} {text}{hint}\n{'':11}at {', '.join(shown)}{more}")
+            out.append(f"  {level:<8} {text}{hint}")
+            if shown[0]:
+                out.append(f"{'':11}at {', '.join(shown)}{more}")
+        out += [f'  {NOTE:<8} its own text says: "{text}"' for text in self.says[:3]]
         if self.packer:
-            out.append(f"  {NOTE:<8} packed with {self.packer}: most of the program cannot be seen")
+            out.append(f"  {NOTE:<8} packed with {self.packer}: " +
+                       ("unpacked, so addresses are those of unpack.py's file" if self.opened else
+                        "most of the program cannot be seen"))
         return out
 
 
@@ -308,11 +364,99 @@ def check_program(data, name):
     scan = Scan()
     if data[3:12] == b"Converted" and data[16:18] == b"MZ":
         data, name = data[16:], "inside " + name    # Microsoft made this .COM out of an .EXE
-    prog = disasm.load(data, name)
-    scan.packer = next((who for mark, who in PACKERS if mark in data[:0x400] or
-                        (who == "EXEPACK" and mark in data)), None)
-    scan.program(prog)
+    scan.packer = unpack.packer(data)
+    if data[:2] in (b"MZ", b"ZM"):
+        scan.memory = unpack.Exe(data).memory
+        for rule, limit in (("memory", FREE_512), ("memory256", FREE_256)):
+            if scan.memory > limit:
+                scan.sure[rule] = [""]
+                break
+        kind = other_system(data)
+        if kind:
+            scan.sure[kind] = [""]
+    try:
+        if scan.packer:
+            data, scan.opened = unpack.unpack(data), True
+    except ToolError:
+        pass
+    found = dict.fromkeys(m[0].decode("latin1").strip() for m in SAYS.finditer(data))
+    scan.says = [text for text in found if len(text) < 150]
+    for rule, sign in (("cpu", r"\b(80)?[234]86\b"), ("version", r"\bDOS (version )?[3-6]")):
+        if any(re.search(sign, text, re.I) for text in scan.says):
+            scan.maybe[rule] = [""]
+    if re.search(rb"MS DOS Version [3-6]\.\d", data):    # Microsoft's mark in the commands of DOS 4
+        scan.maybe["version"] = [""]
+    if "windows" not in scan.sure:
+        scan.program(disasm.load(data, name))
+    scan.hidden |= bool(scan.packer) and not scan.opened
     return scan
+
+
+def looks_packed(prog, followed):
+    """Packed data is close to random, and the code in front of it is tiny."""
+    size = len(prog.data)
+    if size < 2048 or sum(prog.code[at][1].size for at in followed) > size / 50:
+        return False
+    counts = collections.Counter(prog.data).values()
+    return -sum(n / size * math.log2(n / size) for n in counts) > 7.4
+
+
+def other_system(data):
+    """Windows and protected-mode programs begin like a DOS .EXE file."""
+    if any(mark in data for mark in EXTENDERS):
+        return "protected"
+    at = struct.unpack_from("<I", data.ljust(64, b"\0"), 60)[0]
+    kind = data[at:at + 2] if at >= 64 else b""
+    if kind == b"NE" and b"Not enough memory to load program" in data[:at]:
+        return None                                 # one file for both OS/2 and DOS
+    return {b"NE": "windows", b"LX": "windows", b"LE": "protected"}.get(
+        kind, "windows" if data[at:at + 4] == b"PE\0\0" else None)
+
+
+def newer_code(prog, followed):
+    """Places where followed code runs into an instruction of a 286 or 386."""
+    found = set()
+    for lin in followed:
+        n = prog.code[lin][1]
+        # a call or DOS function that never returns can have data behind it
+        nexts = [] if n.name.split()[-1] in (*disasm.ENDS, "call", "int") else [lin + n.size]
+        if n.target is not None:
+            nexts.append(prog.linear(*n.target) if n.far else prog.linear(prog.code[lin][0], n.target))
+        for at in nexts:
+            if at in prog.code or not prog.inside(at + 1):
+                continue
+            a, b, c, d = prog.data[at - prog.start:][:4].ljust(4, b"\0")
+            if a in (0x66, 0x67):
+                real = b in WIDE_OPS and not all(32 <= x < 127 or x in (10, 13) for x in (a, b, c, d))
+            else:
+                real = a == 0x0F and (b == 1 and c >> 3 & 7 in (2, 3, 4, 6) or b in (6, 0xA2, 0xB6, 0xB7)
+                                      or b in (0x20, 0x22) and c >= 0xC0
+                                      or 0x80 <= b < 0x90 and d in (0, 1, 0xFE, 0xFF))
+            if real:
+                found.add(at)
+    return sorted(found)
+
+
+def kept_version(prog, followed):
+    """Where programs in C keep the version of DOS for later."""
+    names, kept = [prog.code[lin][1] for lin in followed], set()
+    for i, n in enumerate(names[1:-1], 1):
+        if n.name == "int" and n.imm == 0x21 and names[i - 1].imm in (0x30, 0x3000) \
+                and names[i + 1].name == "mov" and names[i + 1].args.endswith("],ax"):
+            kept.add(names[i + 1].mem and names[i + 1].mem[1])
+    return kept - {None}
+
+
+def tests_cpu(prog, followed):
+    """Does it try out the flags or PUSH SP, by which programs tell processors apart?"""
+    names = [prog.code[lin][1] for lin in sorted(followed)]
+    for i, n in enumerate(names):
+        if n.name == "push" and n.args == "sp" and names[i + 1:] and names[i + 1].name == "pop":
+            return True
+        if n.name == "popf" and names[i - 1].name == "push" and \
+                any(m.name == "pushf" for m in names[i + 1:i + 5]):
+            return True
+    return False
 
 
 def check_boot_disk(data):
@@ -340,20 +484,29 @@ def programs(data):
     return [(p, b) for p, b in files if p.upper().endswith((".COM", ".EXE"))]
 
 
-def report(name, scan, verbose, own_disk=False):
+def report(name, scan, a, own_disk=False):
     print(f"{name}: {scan.verdict(own_disk)}")
-    for line in scan.lines(verbose):
+    if a.short:
+        return
+    for line in scan.lines(a.verbose):
         print(line)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("files", nargs="+", help=".com and .exe programs, .img and .imd disks")
+    p.add_argument("files", nargs="+", help=".com and .exe programs, .img and .imd disks, folders")
     p.add_argument("-v", "--verbose", action="store_true", help="list every place that was found")
+    p.add_argument("-s", "--short", action="store_true", help="only one line for each program")
     a = p.parse_args()
-    failed = False
+    failed, paths = False, []
     for path in a.files:
+        found = [os.path.join(folder, name) for folder, _, names in os.walk(path) for name in names
+                 if name.lower().endswith((".com", ".exe"))]
+        if os.path.isdir(path) and not found:
+            raise ToolError(f"{path} has no .com or .exe file in it")
+        paths += sorted(found) or [path]
+    for path in paths:
         with open(path, "rb") as f:
             data = f.read()
         name = os.path.basename(path)
@@ -364,12 +517,12 @@ def main():
         else:
             todo = programs(data)
             if todo is None:
-                report(name, check_boot_disk(data), a.verbose, own_disk=True)
+                report(name, check_boot_disk(data), a, own_disk=True)
                 continue
             print(f"{name}: an MS-DOS disk with {len(todo)} program(s)")
         for title, body in todo:
             try:
-                report(title, check_program(body, title), a.verbose)
+                report(title, check_program(body, title), a)
             except ToolError as e:
                 print(f"{title}: cannot be checked ({e})")
                 failed = True
