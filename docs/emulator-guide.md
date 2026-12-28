@@ -78,7 +78,7 @@ How to copy your own disks: [Floppy Preservation Guide](floppy-preservation.md).
    cargo build --release
    ```
 
-   **Build it yourself if you can.** The newest release, 0.1.2, is older than some repairs: ports of the IBM PC that are read through `NMI`, disks with unusual sectors, and the four faults that the [accuracy test](accuracy-test.md#results-so-far) found.
+   **Use version 0.1.3 or newer.** Older ones lack several repairs: ports of the IBM PC that are read through `NMI`, disks with unusual sectors, and the four faults that the [accuracy test](accuracy-test.md#results-so-far) found.
 
 2. Start it. It asks for the `boot.rom` and remembers it. The packages are not signed, so macOS and Windows warn you the first time.
 3. Choose a disk in the menu. On Linux, click the right mouse button for the menu.
