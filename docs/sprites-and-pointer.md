@@ -113,7 +113,7 @@ frame:  mov     ax,[frames]     ; wait until the last line has been shown
 
 ## A Mouse Pointer in Your Program
 
-**Reading the mouse:** `INT EEh`, `AH=1Fh` gives the movement since the last call, for both sockets, and the buttons. There is no position: add up the movement and stop at the edges yourself. [`read_mouse`](../tools/examples/pointer.asm) shows it, and also how to notice in which socket the mouse is.
+**Reading the mouse:** `INT EEh`, `AH=1Fh` gives the movement since the last call, for both sockets, and the buttons. There is no position: add up the movement and stop at the edges yourself. [`read_mouse`](../tools/examples/pointer.asm) shows it, and also how to notice in which socket the mouse is. If the pointer is slower to the left and up, [your program is not to blame](peripherals-and-storage.md#mouse--joystick-interfaces).
 
 **Before you draw anything else, hide the pointer.** Otherwise the copy under it becomes out of date, and putting it back damages the new drawing:
 

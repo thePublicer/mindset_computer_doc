@@ -96,6 +96,12 @@ Bit `8` of rows `K05` (`Caps Lock`) and `K09` (`Scroll Lock`) is sensed on `T1`:
 - **Joystick**: Active-low 6-bit port (`!src[13]`): Up, Down, Left, Right, Button 1, Button 2.
 - **BIOS Access**: `INT EEh / AH = 1Fh` (`JOYSTICK/MOUSE I/O`) returns switches for Port A (`AL`) & Port B (`AH`) plus relative deltas (`BX/CX` for Port A, `DX/SI` for Port B) since the previous call.
 
+**Slow movement left or up can get lost.** The keyboard's own program ignores a reading when nothing changed since the last one and both hex digits of each movement byte are the same. That is how it passes over joysticks and empty sockets. But a mouse that moves by -1 (`FF`) again and again looks just like that. In Mindset_Rust, on both BIOS versions, 100 steps of +1 arrived as 100, and 100 steps of -1 as 53. Steps of -2 all arrived.
+
+- A program cannot repair this: the steps are gone before the BIOS sees them.
+- The rule was read from the firmware, `kbd_v3.0`. How the counters of a *real* mouse behave is not known, so we cannot say whether owners would notice.
+- The window of Mindset_Rust sends such steps in pairs, so nothing is lost there. This is newer than version 0.1.3.
+
 ---
 
 ## Floppy Disk Controller (`i8272A` / µPD765A)

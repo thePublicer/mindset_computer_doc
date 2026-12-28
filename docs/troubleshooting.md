@@ -74,6 +74,7 @@ Start with what you see. Each answer is short and leads to the page that knows m
 | **`Ctrl`+`Alt`+`Del`** does nothing | It is `Alt`+`Reset` here |
 | **Strange letters** when you move the mouse or joystick | Some PC programs take their data for keys. Unplug them, or use the [`joystick` patch](../tools/guides/bios-and-testing.md#bios) |
 | The **mouse** does nothing | It needs a program that knows the Mindset's mouse, or a [driver for PC programs](pc-compatibility.md#if-a-pc-program-will-not-run). Try the other socket |
+| The **pointer** goes left and up more slowly than right and down | [The keyboard loses single steps](peripherals-and-storage.md#mouse--joystick-interfaces). Move the mouse a little faster |
 | **No beep** from DOS or BASIC's `BEEP` | The beeper is off unless you switch it on: `Alt`+`Sys Config`, *Beeper* |
 | **No music** | It comes from the sockets at the back, not from the beeper. Check volume and cable. `hwtest` plays every voice |
 | Music from **one side** only | Some programs need the [Stereo Module](sound-processor.md) |
