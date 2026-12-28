@@ -205,7 +205,7 @@ The Greaseweazle reads each track back and compares it.
 - **Do not use a 1.2 MB drive** if you can avoid it. Its narrow head leaves the edges of the old track in place, and the Mindset's wide head reads both. If you must, use a floppy that has never been written, and add `--tracks=step=2`.
 - Start the Mindset from the new floppy, and keep the original in its box.
 
-[`makedisk.py`](../tools/README.md#disks) makes disks from your own files. MS-DOS must come from a Mindset MS-DOS disk.
+[`makedisk.py`](../tools/README.md#disks), or [Mindset Commander](../tools/README.md#mindset-commander) in a window, makes disks from your own files. MS-DOS must come from a Mindset MS-DOS disk.
 
 ---
 

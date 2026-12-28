@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Tools for making sound, pictures, animations, levels and disks for the 1984 Mindset. The command-line ones need **Python 3** and nothing else; the sound playground and level editor need only a web browser. Most preview on your computer and also write `.COM` programs for the Mindset itself.
+Tools for making sound, pictures, animations, levels and disks for the 1984 Mindset. The command-line ones and Mindset Commander need **Python 3** and nothing else; the sound playground and level editor need only a web browser. Most preview on your computer and also write `.COM` programs for the Mindset itself.
 
 | Tool | What it does |
 | :--- | :--- |
@@ -19,6 +19,7 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`basic.py`](basic.py) | Turn saved GW-BASIC programs into text and back |
 | [`cartspeed.py`](cartspeed.py) | A program that measures cartridges and finds chips that are too slow |
 | [`ramcart.py`](ramcart.py) | A program that copies cartridge files into a RAM cartridge, to try them without EPROMs |
+| [`commander.py`](commander.py) | The same and the inside of floppy images in one window: drag files between them and your computer |
 | [`transfer.py`](transfer.py) | Send files to and from a Mindset over a serial cable |
 | [`debugger.py`](debugger.py) | Stop a program on the Mindset, step through it, look at its memory, find out what makes it slow, and save its screen as a PNG, all from this computer |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
@@ -283,6 +284,41 @@ On the Mindset, under MS-DOS:
 - It needs about 128 KB of memory.
 
 The program is [`examples/ramcart.asm`](examples/ramcart.asm). How to use it while you develop: [Trying Out a Program Without EPROMs](../docs/cartridge-guide.md#trying-out-a-program-without-eproms).
+
+## Mindset Commander
+
+`commander.py` does the work of `makedisk.py`, `diskcheck.py check` and `transfer.py` in a window, without typing commands:
+
+```bash
+./commander.py
+```
+
+It opens in your web browser. The program behind the window must keep running; *Quit* ends it. Each side shows one of these:
+
+- **A folder on your computer.** Double-click a folder to open it.
+- **The inside of a floppy image.** Double-click an `.img` or `.imd` file, as if it were a folder.
+- **A Mindset.** Press *Mindset*, choose the serial port and connect. `TRANSFER` must be running there. Cable, speed and Windows are as for [`transfer.py`](#serial-file-transfer).
+
+To copy, drag files to the other side, or select them and press *Copy*. You can also drag files in from your computer's own file manager. It asks before it replaces a file, and suggests a short name when MS-DOS cannot use the long one.
+
+| Button | What it does |
+| :--- | :--- |
+| New disk image | Makes an empty 360 KB floppy in this folder |
+| Check disk | Looks for bad sectors and damaged files |
+| Convert | Saves the image as the other kind, `.img` or `.imd`. The old one stays |
+| Add TRANSFER.COM | Puts the Mindset's half of the serial transfer on this disk |
+| Send TRANSFER over the cable | The same without a disk. Type `CTTY AUX` on the Mindset first. Takes about half a minute at 9600 baud |
+| Delete | Deletes files from a disk image |
+
+**Good to know:**
+
+- **Disk images are changed directly.** The first time, the original is kept next to it with `.bak` at the end. If one file does not fit, none is copied.
+- **On the Mindset** you see files but no folders, because `TRANSFER` does not list them. Type the name of a folder, such as `A:\GAMES`, to open it. Files cannot be deleted there.
+- ***Stop* while replacing a file on the Mindset** loses the old one too.
+- **Unusual disks,** such as copy-protected ones, can be read but not changed.
+- **Only your own computer** can reach the window, and only through the address that the program shows.
+
+You can say what to show at the start: `./commander.py ~/mindset demo.img`, or a port such as `tcp:2323` for an [emulator](../docs/emulator-guide.md).
 
 ## Serial file transfer
 
@@ -761,6 +797,7 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `cartspeed.py` was run in Mindset_Rust on both BIOS versions, in both slots and from MS-DOS. A modified emulator that sometimes gave wrong data without the wait state stood in for slow chips: the program reported wrong reads there, none with the wait state, and did not crash.
 - `ramcart.py` was run in Mindset_Rust under MS-DOS on BIOS 1.07, with files of 16 and 64 KB, one of them with the wait state, and once on 2.10. The cartridge then held the same bytes as the file, also in a modified emulator where a single byte destroys its neighbor. The 16 KB program started from both slots on 1.07, and the 64 KB one from slot 1 on both versions. A damaged, empty, too big or missing file, a different kind of file, ROM, an empty slot and a cartridge that is too small were all refused. The message about a failed comparison was never provoked. It has **not** been used with a real RAM cartridge.
 - `transfer.py` was run in Mindset_Rust over its TCP connection. A 60,000-byte file and others went there and back unchanged: on BIOS 1.07 at 19200 and 93750 baud, and on 2.10 at 9600 and 46875. So did a file over a line that damaged or lost bytes, and `install` worked on both. A full disk, an empty drive and existing files gave the right message. It has **not** been used with a real serial port, cable or Mindset. The unit tests use a pretend port on Mac and Linux; the Windows part and unusual baud rates on real ports were never run.
+- `commander.py` was used in Chromium on a Mac, with disk images and with Mindset_Rust over its TCP connection: copying both ways, replacing, stopping halfway in both directions on BIOS 1.07 at 19200 baud, and *Send TRANSFER over the cable*, copying to the Mindset and a line that went dead on 2.10 at 9600. The unit tests cover the rest with a pretend Mindset. It has **not** been used with a real serial port, cable or Mindset, on Windows or Linux, or in other browsers.
 - `debugger.py` was run in Mindset_Rust over its TCP connection, on BIOS 1.07 and 2.10 at 9600 and 19200 baud, and on 1.07 at 46875. It loaded two `.COM` test programs and the game Catch, and on 1.07 a 70 KB `.EXE` as well. Breakpoints, steps through instructions that change the interrupt flag, steps in the BIOS and DOS, a division by zero, stopping a running game, `detach` and `attach` worked. It could not stop a program with interrupts switched off, and said so. Over a line that damaged one byte in 400, a session of 28 commands gave the right results. The names from the C Starter Kit's map were tried with Brick Break on 1.07. It has **not** been used with a real serial port or Mindset. A real 80186 may treat single steps a little differently.
 - The profiler was run in Mindset_Rust on BIOS 1.07 and 2.10 at 19200 baud. A test program with two loops, one twice as long as the other, got 41% and 22%. Catch, Gem Cave and Brick Break, a program that prints through MS-DOS and one that waits for a key gave sensible results. Counting frames against clock ticks showed that the clock stays right, also with a program that hooks `INT 1Ch` or `INT 08h` or sets its own timer rate. It has **not** been used with a real Mindset.
 - `gfxspeed.py` was run in Mindset_Rust from a cartridge on both BIOS versions, from MS-DOS, and with 32 KB of memory in a modified emulator. It has **not** been run on a real Mindset.

@@ -149,7 +149,7 @@ There is no need to copy the program to a disk first. After a change, build agai
 tools/transfer.py send /dev/tty.usbserial-10 catch.com --to B:
 ```
 
-Add `--force` to replace the last version. No `TRANSFER` on the Mindset yet? `transfer.py install` sends it over the same cable.
+Add `--force` to replace the last version. No `TRANSFER` on the Mindset yet? `transfer.py install` sends it over the same cable. Prefer a window? [Mindset Commander](../tools/README.md#mindset-commander) does the same by dragging files.
 
 **With floppies:** write `catch.img` to a real disk. See [Testing on a Real Mindset](real-mindset-testing.md#2-make-a-test-disk).
 

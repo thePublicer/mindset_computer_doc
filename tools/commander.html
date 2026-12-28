@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Commander</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --pick: #ecd3e2; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; --pick: #55304a; color-scheme: dark; } }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1400px; height: 100%; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+h1 { font-size: 24px; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: 17px; margin: 0 0 6px; }
+p { margin: 0; } .soft { color: var(--soft); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:not([type=checkbox]), select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 4px 7px; }
+input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; vertical-align: -2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+#status { min-height: 1.5em; overflow-wrap: anywhere; }
+#status.bad { color: var(--accent); font-weight: 600; }
+#sides { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.side { display: flex; flex-direction: column; gap: 8px; min-height: 0; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 12px; }
+.side.over { outline: 3px solid var(--accent); outline-offset: -1px; }
+.path { display: flex; gap: 8px; } .path input { flex: 1; }
+.files { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--case); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { position: sticky; top: 0; background: var(--case); text-align: left; font-weight: 600; border-bottom: 1px solid var(--line); z-index: 1; }
+th, td { padding: 4px 8px; white-space: nowrap; }
+th:first-child, td:first-child { width: 32px; }
+td:nth-child(2) { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.size { text-align: right; } td.size, td.date { color: var(--soft); }
+tbody tr { cursor: default; user-select: none; -webkit-user-select: none; }
+tbody tr:focus-visible { outline-offset: -2px; }
+tr[aria-selected=true] { background: var(--pick); } tr[aria-selected=true] td { color: var(--ink); }
+.opens td:nth-child(2) { font-weight: 600; }
+.kind { font-weight: 400; color: var(--soft); }
+.empty { padding: 24px 16px; color: var(--soft); text-align: center; }
+.connect { flex: 1; overflow: auto; padding: 4px; } .connect label { display: block; margin-top: 10px; }
+.connect input { width: 100%; max-width: 320px; display: block; } .connect .row { margin: 14px 0; }
+.connect ol { padding-left: 20px; margin: 6px 0; }
+#job { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+#job progress { flex: 1 1 160px; height: 14px; accent-color: var(--accent); }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px;
+  width: min(620px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+dialog .row { margin-top: 14px; } dialog input { width: 100%; margin-top: 8px; }
+#ask-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; }
+#ask-text.report { font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+code { font: 13px ui-monospace, Menlo, Consolas, monospace; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) { main, html, body { height: auto; } #sides { grid-template-columns: minmax(0, 1fr); }
+  .files { height: 46vh; flex: none; } .date { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="row">
+    <h1>Mindset Commander</h1><span class="gap"></span>
+    <button id="quit" title="Ends the program behind this window">Quit</button>
+  </div>
+  <p id="status" role="status" class="soft">Starting</p>
+  <div id="sides"></div>
+  <div id="job" class="row" hidden>
+    <span id="job-text"></span><progress id="job-bar" max="1"></progress><button id="stop">Stop</button>
+  </div>
+  <dialog id="ask">
+    <h2 id="ask-title"></h2>
+    <p id="ask-text"></p>
+    <input id="ask-input" autocomplete="off" spellcheck="false" aria-labelledby="ask-title">
+    <div class="row"><button class="main" id="ask-yes"></button><button id="ask-no">Cancel</button></div>
+  </dialog>
+</main>
+
+<template id="side">
+  <section class="side">
+    <div class="row">
+      <div class="row" role="group" aria-label="What this side shows">
+        <button data-do="computer">This computer</button><button data-do="mindset">Mindset</button>
+      </div>
+      <span class="gap"></span>
+      <button data-do="fresh">Refresh</button>
+    </div>
+    <form class="path">
+      <button type="button" data-do="up">Up</button>
+      <input autocomplete="off" spellcheck="false" aria-label="Folder, disk image or drive"><button>Go</button>
+    </form>
+    <div class="files" data-part="files">
+      <table aria-multiselectable="true" role="grid">
+        <thead><tr><th><input type="checkbox" data-do="all" aria-label="Select all files"></th><th>Name</th>
+          <th class="size">Size</th><th class="date">Date</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty" hidden>No files here.</p>
+    </div>
+    <div class="connect" data-part="connect" hidden>
+      <h2>Connect to a Mindset</h2>
+      <p class="soft">Connect its RS-232 module to this computer with a null-modem cable, and start <code>TRANSFER</code> on it.</p>
+      <label>Serial port <input data-part="port" autocomplete="off" spellcheck="false" placeholder="tcp:2323 for an emulator"></label>
+      <datalist></datalist>
+      <label>Baud rate <input data-part="baud" inputmode="numeric" value="9600"></label>
+      <div class="row"><button class="main" data-do="connect">Connect</button><button data-do="install">Send TRANSFER over the cable</button></div>
+      <p class="soft">No TRANSFER.COM on the Mindset yet? Open a disk image on the other side and choose "Add TRANSFER.COM". Or send
+        it over the cable:</p>
+      <ol class="soft"><li>On the Mindset, go to a disk with some room and type <code>CTTY AUX</code>.</li>
+        <li>Press "Send TRANSFER over the cable". It needs DEBUG.COM on the Mindset,
+          and the baud rate of AUX there: 9600 unless it was changed.</li></ol>
+    </div>
+    <p class="soft" data-part="note"></p>
+    <div class="row">
+      <button class="main" data-do="copy"></button><span class="gap"></span>
+      <button data-do="new">New disk image</button>
+      <button data-do="check">Check disk</button><button data-do="convert">Convert</button>
+      <button data-do="program">Add TRANSFER.COM</button><button data-do="delete">Delete</button>
+      <button data-do="disconnect">Disconnect</button>
+    </div>
+  </section>
+</template>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let token = location.hash.slice(1);
+try {
+  if (token) sessionStorage.setItem("mindset-commander", token);
+  else token = sessionStorage.getItem("mindset-commander") || "";
+} catch { /* works without, until the page is loaded again */ }
+history.replaceState(null, "", location.pathname);
+addEventListener("hashchange", () => location.reload());       // the address of a later start, in the same tab
+
+let connected = null, home = "", busy = false, dragged = null;
+const sides = [];
+
+function say(text, bad) {
+  // A message that starts with a file name keeps it as it is.
+  $("status").textContent = !text || text.includes(": ") ? text : text[0].toUpperCase() + text.slice(1);
+  $("status").className = bad ? "bad" : "soft";
+}
+async function send(name, body, headers = {}) {
+  let answer;
+  try {
+    answer = await fetch("/" + name, { method: "POST", headers: { "X-Token": token, ...headers }, body });
+  } catch { throw new Error("commander.py is not running any more. Start it again and use its new address."); }
+  const data = await answer.json();
+  if (!answer.ok) throw new Error(data.error);
+  return data;
+}
+const call = (name, q = {}) => send(name, JSON.stringify(q));
+async function attempt(f) { try { return await f(); } catch (e) { say(e.message, true); } }
+
+// A question. Gives true or the text for yes, and null for no.
+function ask({ title, text = "", yes = "OK", input = null, report = false, only = false }) {
+  $("ask-title").textContent = title;
+  $("ask-text").textContent = text;
+  $("ask-text").className = report ? "report" : "";
+  $("ask-yes").textContent = yes;
+  $("ask-no").hidden = only;
+  $("ask-input").hidden = input === null;
+  $("ask-input").value = input || "";
+  const box = $("ask");
+  box.showModal();
+  if (input !== null) $("ask-input").select(); else (only ? $("ask-yes") : $("ask-no")).focus();
+  return new Promise(done => { answered = yes => { answered = null; box.close(); done(!yes ? null : input === null ? true : $("ask-input").value.trim()); }; });
+}
+let answered = null;
+$("ask-yes").onclick = () => answered?.(true);
+$("ask-no").onclick = () => answered?.(false);
+$("ask-input").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); answered?.(true); } };
+$("ask").onclose = () => { if (!$("ask").open) answered?.(false); };     // the Esc key
+
+const bytes = n => n.toLocaleString("en-US");
+const plural = (n, word) => `${bytes(n)} ${word}${n === 1 ? "" : "s"}`;
+const base = path => path.split(/[\\/]/).pop();
+const folderOf = path => path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"), 0)) || "/";
+
+class Side {
+  constructor(index) {
+    this.index = index;
+    this.place = null; this.shown = null; this.entries = []; this.picked = new Set(); this.last = 0; this.turn = 0;
+    this.lastLocal = null; this.lastMindset = { kind: "mindset", path: "A:" };
+    const box = this.box = $("side").content.cloneNode(true).firstElementChild;
+    $("sides").append(box);
+    box.setAttribute("aria-label", index ? "Right side" : "Left side");
+    this.part = name => box.querySelector(`[data-part=${name}]`);
+    this.button = name => box.querySelector(`[data-do=${name}]`);
+    this.path = box.querySelector(".path input");
+    this.body = box.querySelector("tbody");
+    const list = box.querySelector("datalist");
+    list.id = "ports-" + index;
+    this.part("port").setAttribute("list", list.id);
+    this.button("copy").textContent = index ? "← Copy to the left" : "Copy to the right →";
+    for (const b of box.querySelectorAll("[data-do]")) if (b.type !== "checkbox") b.onclick = () => attempt(() => this[b.dataset.do]());
+    this.button("all").onchange = e => {
+      this.picked = new Set(e.target.checked ? this.entries.filter(x => !x.dir).map(x => x.name) : []);
+      this.mark();
+    };
+    box.querySelector("form").onsubmit = e => { e.preventDefault(); attempt(() => this.go(this.path.value.trim())); };
+    box.addEventListener("dragover", e => {
+      if (busy || !(dragged ? dragged !== this : [...e.dataTransfer.types].includes("Files"))) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = "copy"; box.classList.add("over");
+    });
+    box.addEventListener("dragleave", e => { if (!box.contains(e.relatedTarget)) box.classList.remove("over"); });
+    box.addEventListener("drop", e => {
+      e.preventDefault(); box.classList.remove("over");
+      if (busy) return;
+      if (dragged) attempt(() => dragged.copy()); else attempt(() => this.drop([...e.dataTransfer.files]));
+    });
+  }
+  get other() { return sides[1 - this.index]; }
+
+  async show(place) {
+    const turn = ++this.turn;
+    if (place.kind === "mindset" && !connected) {
+      this.place = place; this.shown = null; this.entries = []; this.picked.clear();
+      this.draw();
+      const found = await call("ports");
+      if (turn !== this.turn) return;
+      this.box.querySelector("datalist").replaceChildren(...found.ports.map(p => new Option(p, p)));
+      if (!this.part("port").value && found.ports.length === 1) this.part("port").value = found.ports[0];
+      if (found.note) say(found.note, true);
+      return;
+    }
+    const shown = await call("list", { place });
+    if (turn !== this.turn) return;                     // something else was chosen meanwhile
+    const same = JSON.stringify(place) === JSON.stringify(this.place);
+    this.place = place; this.shown = shown; this.entries = shown.entries;
+    if (place.kind === "mindset") this.lastMindset = place; else this.lastLocal = place;
+    this.picked = new Set(same ? this.entries.filter(e => this.picked.has(e.name)).map(e => e.name) : []);
+    if (!same) { this.last = 0; this.part("files").scrollTop = 0; }
+    this.draw();
+  }
+  draw() {
+    const kind = this.place.kind, joining = kind === "mindset" && !connected;
+    this.button("computer").setAttribute("aria-pressed", kind !== "mindset");
+    this.button("mindset").setAttribute("aria-pressed", kind === "mindset");
+    this.part("connect").hidden = !joining;
+    this.part("files").hidden = this.box.querySelector("form").hidden = joining;
+    for (const [name, on] of Object.entries({ new: kind === "folder", check: kind === "disk", convert: kind === "disk",
+      program: kind === "disk", delete: kind === "disk", disconnect: kind === "mindset" && connected,
+      copy: !joining, fresh: !joining })) this.button(name).hidden = !on;
+    this.path.value = kind === "disk" ? this.place.path + (this.place.folder ? " : " + this.place.folder : "")
+      : this.shown ? this.shown.title : this.place.path;
+    this.body.replaceChildren(...this.entries.map((e, i) => this.line(e, i)));
+    this.box.querySelector(".empty").hidden = this.entries.length > 0;
+    this.mark();
+  }
+  line(e, i) {
+    const tr = document.createElement("tr"), tick = document.createElement("input");
+    const cells = [0, 1, 2, 3].map(() => tr.insertCell());
+    tick.type = "checkbox"; tick.tabIndex = -1; tick.hidden = e.dir;
+    tick.setAttribute("aria-label", e.name);
+    cells[0].append(tick);
+    cells[1].textContent = e.name; cells[1].title = e.name;
+    if (e.dir || e.image) {
+      tr.className = "opens";
+      const s = document.createElement("span");
+      s.className = "kind"; s.textContent = e.dir ? "  folder" : "  disk image";
+      cells[1].append(s);
+    }
+    cells[2].className = "size"; cells[2].textContent = e.dir ? "" : bytes(e.size);
+    cells[3].className = "date"; cells[3].textContent = e.date;
+    tr.draggable = !e.dir;
+    tr.onclick = ev => this.pick(i, ev.target === tick || ev.ctrlKey || ev.metaKey, ev.shiftKey);
+    tr.ondblclick = () => attempt(() => this.open(e));
+    tr.onkeydown = ev => this.key(ev, i);
+    tr.ondragstart = ev => {
+      if (busy) { ev.preventDefault(); return; }
+      if (!this.picked.has(e.name)) this.pick(i);
+      dragged = this; ev.dataTransfer.effectAllowed = "copy"; ev.dataTransfer.setData("text/plain", [...this.picked].join("\n"));
+    };
+    tr.ondragend = () => { dragged = null; for (const s of sides) s.box.classList.remove("over"); };
+    return tr;
+  }
+  pick(i, add, range) {
+    const from = this.last, name = this.entries[i].name;
+    if (range) {
+      if (!add) this.picked.clear();
+      for (let n = Math.min(from, i); n <= Math.max(from, i); n++) if (!this.entries[n].dir) this.picked.add(this.entries[n].name);
+    } else {
+      const had = this.picked.has(name);
+      if (!add) this.picked.clear();
+      if (add && had) this.picked.delete(name); else if (!this.entries[i].dir) this.picked.add(name);
+      this.last = i;
+    }
+    this.mark();
+  }
+  key(ev, i) {
+    const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: this.entries.length - 1 }[ev.key];
+    if (next !== undefined) {
+      const row = this.body.rows[Math.max(0, Math.min(next, this.entries.length - 1))];
+      for (const r of this.body.rows) r.tabIndex = -1;
+      row.tabIndex = 0; row.focus();
+    } else if (ev.key === " ") this.pick(i, true);
+    else if (ev.key === "Enter") attempt(() => this.open(this.entries[i]));
+    else if (ev.key === "Backspace") attempt(() => this.up());
+    else return;
+    ev.preventDefault();
+  }
+  mark() {
+    let size = 0;
+    const files = this.entries.filter(e => !e.dir);
+    this.entries.forEach((e, i) => {
+      const on = this.picked.has(e.name), row = this.body.rows[i];
+      row.setAttribute("aria-selected", on);
+      row.cells[0].firstChild.checked = on;
+      row.tabIndex = i === Math.min(this.last, this.entries.length - 1) ? 0 : -1;
+      if (on) size += e.size;
+    });
+    const n = this.picked.size, all = this.button("all"), s = this.shown;
+    all.checked = n > 0 && n === files.length; all.indeterminate = n > 0 && n < files.length; all.disabled = !files.length;
+    const text = [n ? `${bytes(n)} of ${plural(files.length, "file")} selected, ${bytes(size)} bytes.` : plural(files.length, "file") + "."];
+    if (s?.free !== undefined) text.push(`${bytes(s.free)} of ${bytes(s.size)} bytes free.`);
+    if (s?.label) text.push(`Disk name: ${s.label}.`);
+    if (s?.note) text.push(s.note);
+    this.part("note").textContent = s ? text.join(" ") : "";
+    buttons();
+  }
+  enable() {
+    const fixed = this.shown?.fixed;
+    for (const b of this.box.querySelectorAll("button")) b.disabled = busy;
+    this.button("copy").disabled = busy || !this.picked.size || !this.other?.shown || this.other.shown.fixed;
+    this.button("delete").disabled = busy || !this.picked.size || fixed;
+    this.button("program").disabled = busy || fixed;
+    this.button("up").disabled = busy || !this.shown?.up;
+  }
+
+  // -- the buttons
+  async open(e) {
+    if (busy) return;
+    if (e.dir) return this.show(this.place.kind === "disk"
+      ? { ...this.place, folder: (this.place.folder ? this.place.folder + "/" : "") + e.name }
+      : { kind: "folder", path: this.join(e.name) });
+    if (e.image) return this.show({ kind: "disk", path: this.join(e.name), folder: "" });
+  }
+  join(name) { const p = this.shown.title, s = p.includes("\\") ? "\\" : "/"; return p.endsWith(s) ? p + name : p + s + name; }
+  async go(text) {
+    say("");
+    if (this.place.kind === "mindset") return this.show({ kind: "mindset", path: text });
+    const disk = /^(.*\.(?:img|ima|dsk|imd))(?: : (.*))?$/i.exec(text);
+    if (!disk) return this.show({ kind: "folder", path: text });
+    try { await this.show({ kind: "disk", path: disk[1], folder: disk[2] || "" }); }
+    catch (e) {                                         // a folder may have such a name too
+      try { await this.show({ kind: "folder", path: text }); } catch { throw e; }
+    }
+  }
+  computer() { return this.show(this.lastLocal || { kind: "folder", path: home }); }
+  mindset() { return this.show(this.lastMindset); }
+  async up() { if (this.shown?.up) await this.show(this.shown.up); }
+  async fresh() { say(""); await this.show(this.place); }
+  serial() { return { port: this.part("port").value.trim(), baud: Number(this.part("baud").value) || 0 }; }
+  async connect() {
+    say("Connecting. This can take a few seconds.");
+    busy = true; buttons();
+    try { connected = (await call("connect", this.serial())).connected; }
+    finally { busy = false; buttons(); }
+    say("Connected.");
+    await this.show(this.place);
+    if (this.other.place.kind === "mindset") await this.other.show(this.other.place);
+  }
+  async disconnect() {
+    await call("disconnect"); connected = null; say("Disconnected. TRANSFER is still running on the Mindset; Esc ends it there.");
+    for (const s of sides) if (s.place.kind === "mindset") await s.show(s.place);
+  }
+  async install() {
+    const debug = await ask({ title: "Where is DEBUG on the Mindset?", input: "DEBUG", yes: "Send",
+      text: "Type CTTY AUX on the Mindset first. Its keyboard then stops until this is done. If DEBUG.COM is on another disk, write that too, such as A:DEBUG." });
+    if (debug === null) return;
+    await call("install", { ...this.serial(), debug });
+    follow();
+  }
+  async copy() {
+    const names = [...this.picked], q = { from: this.place, to: this.other.place, names,
+      sizes: Object.fromEntries(this.entries.map(e => [e.name, e.size])) };
+    if (!names.length) return;
+    say("");
+    if (await this.other.settle(more => call("copy", { ...q, ...more }))) follow();
+  }
+  // Repeat a request until its questions are answered: a shorter name, or whether to replace files.
+  async settle(request) {
+    const more = { renames: {} };
+    for (;;) {
+      const answer = await request(more);
+      if (answer.rename) {
+        const name = await ask({ title: "This name is too long for MS-DOS", input: answer.suggest, yes: "Use this name",
+          text: `${answer.rename}\n\nMS-DOS allows 8 characters, a point and 3 more, without spaces. Name there:` });
+        if (!name) return false;
+        more.renames[answer.rename] = name;
+      } else if (answer.taken) {
+        if (!await this.replacing(answer.taken)) return false;
+        more.replace = true;
+      } else return true;
+    }
+  }
+  replacing(names) {
+    return ask({ title: names.length === 1 ? "Replace this file?" : `Replace ${names.length} files?`, yes: "Replace",
+      text: `Already there, in ${this.shown.title}\n\n${names.slice(0, 12).join("\n")}${names.length > 12 ? `\nand ${names.length - 12} more` : ""}` });
+  }
+  async drop(files) {
+    if (!files.length || !this.shown) return;
+    let count = 0;
+    busy = true; buttons();
+    try {
+      for (const f of files) {
+        if (f.size > 32 << 20) throw new Error(`${f.name} is too large for a Mindset`);
+        if (await this.settle(more => send("drop", f, { "X-Drop": encodeURIComponent(JSON.stringify({ place: this.place, name: f.name, ...more })) }))) count++;
+      }
+      say(`Copied ${plural(count, "file")}.`);
+    } finally { busy = false; await refresh(); }
+  }
+  async new() {
+    const name = await ask({ title: "New disk image", text: "An empty 360 KB floppy for MS-DOS, in this folder.", input: "disk.img", yes: "Make it" });
+    if (!name) return;
+    await this.show((await call("new", { folder: this.shown.title, name })).place);
+    say("Made an empty disk.");
+    await this.other.fresh();
+  }
+  async check() {
+    const r = await call("check", { path: this.place.path });
+    await ask({ title: r.good ? "This disk looks healthy" : "This disk has problems", text: r.report.trim(), report: true, yes: "Close", only: true });
+  }
+  async convert() {
+    const imd = /\.imd$/i.test(this.place.path), to = base(this.place.path).replace(/\.[^.]*$/, "") + (imd ? ".img" : ".imd");
+    const name = await ask({ title: "Save as another kind of image", input: to, yes: "Save",
+      text: "The end of the name decides the kind: .img is a plain copy of the sectors, .imd is ImageDisk's format. The old image stays as it is." });
+    if (!name) return;
+    const r = await call("convert", { path: this.place.path, folder: folderOf(this.place.path), name });
+    await this.show(r.place);
+    say(r.notes.length ? "Saved, but the new image lacks: " + r.notes.join("; ") : "Saved.");
+  }
+  async program() {
+    await call("program", { place: this.place });
+    say("TRANSFER.COM is on the disk. Start it on the Mindset with TRANSFER.");
+    await refresh();
+  }
+  async delete() {
+    const names = [...this.picked];
+    if (!names.length || !await ask({ title: `Delete ${plural(names.length, "file")} from this disk?`, yes: "Delete", text: names.slice(0, 12).join("\n")
+      + (names.length > 12 ? `\nand ${names.length - 12} more` : "") })) return;
+    await call("delete", { place: this.place, names });
+    say(`Deleted ${plural(names.length, "file")}.`);
+    await refresh();
+  }
+}
+
+function buttons() { for (const s of sides) s.enable(); }
+async function refresh() {
+  connected = (await call("start")).connected;
+  for (const s of sides) await attempt(() => s.show(s.place));
+  buttons();
+}
+async function follow() {
+  busy = true; buttons();
+  try {
+    for (;;) {
+      const j = await call("job");
+      if (!j.running) {
+        const text = j.error || j.text || "";
+        for (const s of sides) s.picked.clear();
+        await refresh();
+        say(text, Boolean(j.error));
+        break;
+      }
+      $("job").hidden = false;
+      $("job-text").textContent = !j.name ? "Starting" : (j.of > 1 ? `${j.count + 1} of ${j.of}: ` : "") + j.name
+        + (j.size ? `  ${bytes(j.done)} of ${bytes(j.size)} bytes` : "");
+      if (j.size) $("job-bar").value = j.done / j.size; else $("job-bar").removeAttribute("value");
+      await new Promise(r => setTimeout(r, 200));
+    }
+  } catch (e) { say(e.message, true); }
+  $("job").hidden = true; $("stop").disabled = false;
+  busy = false; buttons();
+}
+$("stop").onclick = () => { $("stop").disabled = true; attempt(() => call("cancel")); };
+$("quit").onclick = () => attempt(async () => {
+  if (busy && !await ask({ title: "Stop copying and quit?", yes: "Quit" })) return;
+  await call("quit");
+  document.querySelector("main").replaceChildren(Object.assign(document.createElement("h1"), { textContent: "Mindset Commander has ended. You can close this window." }));
+});
+// A file dropped beside the two sides must not replace this page.
+for (const name of ["dragover", "drop"]) addEventListener(name, e => { if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = "none"; } });
+
+attempt(async () => {
+  const s = await call("start");
+  home = s.home; connected = s.connected;
+  sides.push(new Side(0)); sides.push(new Side(1));
+  for (const side of sides) {
+    side.place = { kind: "folder", path: home };
+    side.part("baud").value = s.baud;
+  }
+  say("Double-click a folder or a disk image to open it. Drag files across, or select them and press Copy.");
+  for (const side of sides) {
+    const first = s.sides[side.index];
+    if (first?.port) side.part("port").value = first.port;
+    const { port, ...place } = first || side.place;
+    await attempt(() => side.show(place));
+    if (port && !connected) await attempt(() => side.connect());
+  }
+  if (s.job.running) follow();
+});
+</script>
+</body>
+</html>

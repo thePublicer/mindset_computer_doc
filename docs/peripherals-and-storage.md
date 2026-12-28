@@ -154,7 +154,7 @@ The [Module Maker's Guide](module-guide.md) has the connector's pins and explain
 
 ## RS-232-C Serial Module (Slot 1, ID `0x73` / `0xF3`)
 
-[`transfer.py`](../tools/README.md#serial-file-transfer) copies files to and from another computer with it.
+[`transfer.py`](../tools/README.md#serial-file-transfer) copies files to and from another computer with it, and [Mindset Commander](../tools/README.md#mindset-commander) does so in a window.
 
 > **Lost bytes:** in text modes the BIOS compares the whole screen in every frame interrupt (`INT 0Dh`), which can take several milliseconds. At 9600 baud a byte arrives every millisecond and the UART holds only one, so a program that asks the UART itself loses some. [`transfer.asm`](../tools/examples/transfer.asm) masks the screen interrupts at port `FF28h` while a block arrives.
 

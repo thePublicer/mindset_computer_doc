@@ -391,7 +391,11 @@ def get(link, a):
         finish(f"got {path}", len(data), start)
 
 
-def install(port, debug):
+def show_line(done, count):
+    show(f"line {done} of {count}")
+
+
+def install(port, debug, progress=show_line):
     dos = Prompt(port)
     dos.until(b"\0", 0.5)                               # the prompt from CTTY itself
     dos.type("", b">")
@@ -405,12 +409,11 @@ def install(port, debug):
         got = dos.type(line, b":" if line == "R CX" else b"-")
         if b"rror" in got or b"nsufficient" in got:
             raise ToolError(f"DEBUG said {got.decode('cp437').strip()!r}")
-        show(f"line {i + 1} of {len(lines)}")
+        progress(i + 1, len(lines))
     dos.type("Q", b">")
     for char in b"CTTY CON\r":                          # its answer goes to the screen
         port.write(bytes([char]))
         port.read(0.5)
-    show("TRANSFER.COM is on the Mindset. Type TRANSFER there.", True)
 
 
 def main():
@@ -457,6 +460,7 @@ def main():
         link = Link(port)
         if a.command == "install":
             install(port, a.debug)
+            show("TRANSFER.COM is on the Mindset. Type TRANSFER there.", True)
         elif a.command == "send":
             send(link, a)
         elif a.command == "get":

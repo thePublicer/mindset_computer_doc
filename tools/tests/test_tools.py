@@ -12,13 +12,16 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
+import urllib.error
+import urllib.request
 import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer, unpack  # noqa: E401,E402
+import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer, unpack  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -1568,12 +1571,227 @@ class PretendPort:
     def __init__(self, mindset):
         self.mindset, self.waiting = mindset, b""
 
+    def close(self):
+        pass
+
     def write(self, data):
         self.waiting += self.mindset.take(data)
 
     def read(self, seconds):
         data, self.waiting = self.waiting[:100], self.waiting[100:]
         return data
+
+
+class DriveA(PretendMindset):
+    """A pretend Mindset that is asked for files on drive A:."""
+
+    def do(self, command, data):
+        return super().do(command, data.replace(b"A:", b"") if command in "FCO" else data)
+
+
+class CommanderTest(unittest.TestCase):
+    MINDSET = {"kind": "mindset", "path": "A:"}
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = d.name
+        self.folder = {"kind": "folder", "path": d.name}
+        self.c = commander.Commander()
+        self.write("one.txt", b"1" * 3000)
+        self.write("My long letter.text", b"hello")
+
+    def write(self, name, data):
+        with open(os.path.join(self.dir, name), "wb") as f:
+            f.write(data)
+        os.utime(os.path.join(self.dir, name), (1e9, 1e9))
+
+    def read(self, name):
+        with open(os.path.join(self.dir, name), "rb") as f:
+            return f.read()
+
+    def disk(self, name="a.img", files=((("OLD.TXT", b"old", 1e9)),)):
+        self.write(name, makedisk.create(list(files)))
+        return {"kind": "disk", "path": os.path.join(self.dir, name), "folder": ""}
+
+    def connect(self, mindset):
+        with mock.patch.object(transfer, "SerialPort", lambda name, baud: PretendPort(mindset)):
+            self.assertEqual(self.c.do_connect({"port": "COM9"}), {"connected": "COM9"})
+
+    def copy(self, source, target, names, **more):
+        answer = self.c.do_copy({"from": source, "to": target, "names": names, **more})
+        if answer != {"started": True}:
+            return answer
+        limit = time.monotonic() + 20
+        while self.c.job["running"]:
+            self.assertLess(time.monotonic(), limit)
+            time.sleep(0.005)
+        return self.c.job.get("error") or self.c.job["text"]
+
+    def names(self, place):
+        return [e["name"] for e in self.c.do_list({"place": place})["entries"]]
+
+    def test_disk_both_ways(self):
+        disk = self.disk()
+        before = self.read("a.img")
+        self.assertEqual(self.copy(self.folder, disk, ["one.txt"]), "Copied 1 file.")
+        self.assertEqual(self.names(disk), ["OLD.TXT", "ONE.TXT"])
+        self.assertEqual(self.read("a.img.bak"), before)
+        self.assertEqual(self.copy(self.folder, disk, ["one.txt"]), {"taken": ["ONE.TXT"]})
+        self.assertEqual(self.copy(self.folder, disk, ["one.txt"], replace=True), "Copied 1 file.")
+        self.assertEqual(self.read("a.img.bak"), before)        # still the first one
+        self.assertEqual(self.copy(disk, self.folder, ["OLD.TXT"]), "Copied 1 file.")
+        self.assertEqual(self.read("OLD.TXT"), b"old")
+        self.assertEqual(os.path.getmtime(os.path.join(self.dir, "OLD.TXT")), 1e9)
+        self.c.do_delete({"place": disk, "names": ["OLD.TXT"]})
+        self.assertEqual(self.names(disk), ["ONE.TXT"])
+        with self.assertRaises(ToolError):
+            self.c.do_delete({"place": self.folder, "names": ["one.txt"]})
+
+    def test_all_or_nothing_on_a_disk(self):
+        disk = self.disk()
+        self.write("big.bin", bytes(400000))
+        before = self.read("a.img")
+        self.assertIn("does not fit", self.copy(self.folder, disk, ["one.txt", "big.bin"]))
+        self.assertEqual(self.read("a.img"), before)
+
+    def test_does_not_undo_what_another_program_wrote(self):
+        disk = self.disk()
+        place = commander.Floppy(disk["path"])
+        self.write("a.img", makedisk.blank())
+        with self.assertRaisesRegex(ToolError, "another program"), place.writing() as put:
+            put("NEW.TXT", b"new", None, False, None)
+        self.assertEqual(self.read("a.img"), makedisk.blank())
+
+    def test_long_names(self):
+        disk, long = self.disk(files=[("MYLONGLE.TEX", b"", 1e9)]), "My long letter.text"
+        question = self.copy(self.folder, disk, ["one.txt", long])
+        self.assertEqual(question, {"rename": long, "suggest": "MYLONG~1.TEX"})
+        self.assertEqual(self.copy(self.folder, disk, [long], renames={long: "letter.txt"}), "Copied 1 file.")
+        self.assertIn("LETTER.TXT", self.names(disk))
+        self.assertEqual(commander.shorten("...", set()), "FILE")
+        self.assertEqual(commander.shorten(".a b", set()), "AB")
+
+    def test_new_convert_and_check(self):
+        disk = self.c.do_new({"folder": self.dir, "name": "new"})["place"]
+        self.c.do_program({"place": disk})
+        self.assertEqual(self.names(disk), ["TRANSFER.COM"])
+        with self.assertRaises(ToolError):
+            self.c.do_new({"folder": self.dir, "name": "new.img"})
+        for bad in ("../x.img", "a/b.img", ""):
+            with self.assertRaises(ToolError):
+                self.c.do_new({"folder": self.dir, "name": bad})
+        other = self.c.do_convert({"path": disk["path"], "folder": self.dir, "name": "b.imd"})["place"]
+        self.assertTrue(imd.is_imd(self.read("b.imd")))
+        self.assertEqual(self.names(other), ["TRANSFER.COM"])
+        self.copy(self.folder, other, ["one.txt"])
+        self.assertTrue(imd.is_imd(self.read("b.imd")))         # it stays the same kind of file
+        report = self.c.do_check({"path": other["path"]})
+        self.assertTrue(report["good"])
+        self.assertIn("2 files", report["report"])
+
+    def test_mindset_both_ways(self):
+        with self.assertRaisesRegex(ToolError, "not connected"):
+            self.c.do_list({"place": self.MINDSET})
+        self.connect(DriveA(noise=0.02))
+        disk = self.disk(files=[("GAME.COM", bytes(range(256)) * 40, 1e9)])
+        self.assertEqual(self.copy(disk, self.MINDSET, ["GAME.COM"]), "Copied 1 file.")
+        self.assertEqual(self.copy(disk, self.MINDSET, ["GAME.COM"]), {"taken": ["GAME.COM"]})
+        self.assertEqual(self.names(self.MINDSET), ["GAME.COM"])
+        self.assertEqual(self.copy(self.MINDSET, self.folder, ["GAME.COM"]), "Copied 1 file.")
+        self.assertEqual(self.read("GAME.COM"), bytes(range(256)) * 40)
+        self.assertEqual(os.path.getmtime(os.path.join(self.dir, "GAME.COM")), 1e9)
+        with self.assertRaisesRegex(ToolError, "same place"):
+            self.copy(self.MINDSET, {"kind": "mindset", "path": "a:"}, ["GAME.COM"])
+
+    def test_mindset_errors(self):
+        mindset = DriveA(room=2000)
+        self.connect(mindset)
+        self.assertIn("disk is full", self.copy(self.folder, self.MINDSET, ["one.txt"]))
+        self.assertEqual(mindset.files, {})
+        self.assertTrue(self.c.link)                            # the line itself is fine
+        self.c.link.port.port.read = mock.Mock(side_effect=OSError("unplugged"))
+        with self.assertRaisesRegex(ToolError, "unplugged"):
+            self.c.do_list({"place": self.MINDSET})
+        self.assertIsNone(self.c.link)
+
+    def test_stop(self):
+        mindset, c = DriveA(), self.c
+        self.connect(mindset)
+        self.write("big.bin", bytes(20000))
+        take = mindset.take
+
+        def stop_later(data):
+            if len(mindset.files.get("BIG.BIN", (b"",))[0]) > 5000:
+                c.do_cancel({})
+                mindset.take = take
+            return take(data)
+        mindset.take = stop_later
+        # What transfer.asm does with an unfinished file at the next H
+        hello = mindset.do
+        mindset.do = lambda command, data: (command == "H" and mindset.files.clear(), hello(command, data))[1]
+        self.assertIn("Stopped", self.copy(self.folder, self.MINDSET, ["big.bin"]))
+        self.assertEqual(mindset.files, {})
+        self.assertEqual(self.copy(self.folder, self.MINDSET, ["one.txt"]), "Copied 1 file.")
+
+    def test_one_at_a_time(self):
+        self.connect(DriveA())
+        with self.c.using(self.MINDSET):
+            caught = []
+
+            def other():
+                try:
+                    self.c.do_list({"place": self.MINDSET})
+                except ToolError as e:
+                    caught.append(str(e))
+            t = threading.Thread(target=other)
+            t.start()
+            t.join()
+        self.assertIn("busy", caught[0])
+
+    def test_only_our_own_window(self):
+        s = commander.server(self.c, "secret")
+        t = threading.Thread(target=s.serve_forever)
+        t.start()
+        self.addCleanup(s.server_close)
+        self.addCleanup(t.join)
+        self.addCleanup(s.shutdown)
+        self.assertEqual(s.server_address[0], "127.0.0.1")
+        address = f"http://127.0.0.1:{s.server_address[1]}/"
+
+        def get(path, data=None, **headers):
+            headers = {k.replace("_", "-"): v for k, v in headers.items()}
+            try:
+                with urllib.request.urlopen(urllib.request.Request(address + path, data, headers), timeout=10) as r:
+                    return r.status, r.read()
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, e.read()
+        self.assertIn(b"Mindset Commander", get("")[1])
+        self.assertNotIn(b"secret", get("")[1])
+        self.assertEqual(get("", Host="evil.example")[0], 403)
+        self.assertEqual(get("start", b"{}")[0], 403)
+        self.assertEqual(get("start", b"{}", X_Token="wrong")[0], 403)
+        self.assertEqual(get("start", b"{}", X_Token="secret", Host="evil.example")[0], 403)
+        self.assertEqual(get("start", b"{}", X_Token="secret")[0], 200)
+        self.assertEqual(get("disconnect", b"[", X_Token="secret")[0], 400)
+        for path in ("place", "__init__", "nothing", "../README.md"):
+            self.assertEqual(get(path, b"{}", X_Token="secret")[0], 404)
+        self.assertEqual(get("commander.py")[0], 404)
+        drop = json.dumps({"place": self.folder, "name": "dropped.txt"})
+        self.assertEqual(get("drop", b"abc", X_Token="secret", X_Drop=drop), (200, b"{}"))
+        self.assertEqual(self.read("dropped.txt"), b"abc")
+        self.assertEqual(get("drop", b"xyz", X_Token="secret", X_Drop=drop), (200, b'{"taken": ["dropped.txt"]}'))
+        self.assertEqual(get("drop", b"x", X_Token="secret", X_Drop=drop.replace("dropped", "../dropped"))[0], 400)
+        self.assertEqual(self.read("dropped.txt"), b"abc")
+
+    def test_sides(self):
+        self.disk()
+        self.assertEqual(commander.side(self.dir)["kind"], "folder")
+        self.assertEqual(commander.side(os.path.join(self.dir, "a.img"))["kind"], "disk")
+        self.assertEqual(commander.side("tcp:2323")["port"], "tcp:2323")
+        with self.assertRaises(ToolError):
+            commander.side(os.path.join(self.dir, "one.txt"))
 
 
 class DebuggerTest(unittest.TestCase):

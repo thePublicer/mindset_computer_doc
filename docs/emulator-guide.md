@@ -62,7 +62,7 @@ Use the Mindset's own MS-DOS. Some disks from an IBM PC start too, such as PC-DO
 
 How to copy your own disks: [Floppy Preservation Guide](floppy-preservation.md).
 
-**Work with copies.** [`makedisk.py`](../tools/README.md) lists a disk image, puts files on it, and changes `.imd` to `.img`.
+**Work with copies.** [`makedisk.py`](../tools/README.md) lists a disk image, puts files on it, and changes `.imd` to `.img`. [Mindset Commander](../tools/README.md#mindset-commander) does the same in a window.
 
 ---
 
