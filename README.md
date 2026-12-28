@@ -19,6 +19,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | Try a Mindset without owning one | [Emulator Guide](docs/emulator-guide.md) |
 | Run a PC program | [Running PC Software](docs/running-pc-software.md) |
 | Make a game | [Your First Game](docs/first-game.md), or [Mindset BASIC](docs/basic-guide.md) without assembly |
+| Draw, make sounds or build a cartridge without typing commands | [Browser tools](tools/README.md#in-the-browser) |
 | Show a picture on a Mindset | [Picture converter](tools/guides/graphics.md#picture-converter) |
 | Copy files to or from a Mindset or a floppy image | [Mindset Commander](tools/guides/disks-and-cable.md#mindset-commander) |
 | Test a real Mindset | [Testing on a Real Mindset](docs/real-mindset-testing.md) |

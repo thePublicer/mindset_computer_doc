@@ -38,7 +38,7 @@ The menu is [`examples/cartmenu.asm`](../examples/cartmenu.asm).
 
 ## Cartridge builder in the browser
 
-Open `cartbuilder.html` in a web browser. It works offline, straight from your copy of this folder, and your files stay on your computer.
+Open `cartbuilder.html` in a web browser, or choose it on the start page, `index.html`. It works offline, straight from your copy of this folder, and your files stay on your computer.
 
 1. Add your `.COM` files. One program starts by itself. Several get a menu, and you can change the names and the order.
 2. The bar shows how full the cartridge is, and the small screen shows the menu.

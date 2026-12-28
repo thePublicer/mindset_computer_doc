@@ -507,6 +507,27 @@ class Animate(unittest.TestCase):
             animate.build([[[(0, 0, 0, 255)] * 321]], None)
 
 
+class StartPage(unittest.TestCase):
+    """index.html opens every browser tool, and each one links back."""
+    def read(self, name):
+        with open(os.path.join(TOOLS, name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_links(self):
+        page = self.read("index.html")
+        pages = {n for n in os.listdir(TOOLS) if n.endswith(".html")} - {"index.html", "commander.html"}   # needs commander.py
+        self.assertEqual(set(re.findall(r'<h2><a href="([^"]+)" target="_blank">', page)), pages)
+        for name in pages:
+            self.assertIn('<a href="index.html" target="_blank">All tools</a>', self.read(name), name)
+
+    def test_guides_exist(self):
+        for path, anchor in re.findall(r'href="https://github.com/thePublicer/mindset_computer_doc/blob/main/([^"#]+)#?([^"]*)"',
+                                       self.read("index.html")):
+            text = self.read(os.path.join("..", path))
+            slugs = [re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.M)]
+            self.assertTrue(not anchor or anchor in slugs, path + "#" + anchor)
+
+
 class SpriteEditor(unittest.TestCase):
     """spriteeditor.html has its own copy of animate.py's program; the files must be the same."""
     BALL = animate.load([os.path.join(TOOLS, "examples", "ball.png")], (8, 1))[0]

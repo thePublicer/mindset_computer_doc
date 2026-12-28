@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Tools</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 18px; line-height: 1.3; margin: 0; }
+p { margin: 0; } .soft { color: var(--soft); }
+a { color: var(--accent); }
+ul { list-style: none; margin: 24px 0 36px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 18px; }
+li { position: relative; display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+li > :not(img) { margin: 0 16px; }
+li img { width: 100%; height: auto; margin-bottom: 8px; image-rendering: pixelated; }
+li h2 a { color: inherit; text-decoration: none; }
+li h2 a::after { content: ""; position: absolute; inset: 0; }
+li:hover { border-color: var(--accent); } li:hover h2 a { text-decoration: underline; }
+li:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; } li h2 a:focus { outline: none; }
+li p:last-child { margin-top: auto; }
+.guide { position: relative; }
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+dl { margin: 12px 0 36px; display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 16px; max-width: 760px; }
+dt { font-weight: 600; } dd { margin: 0; }
+@media (max-width: 560px) { dl { grid-template-columns: 1fr; gap: 2px; } dd { margin-bottom: 10px; } }
+code { font: 13px ui-monospace, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mindset Tools</h1>
+  <p class="soft">Make pictures, games and sounds for the 1984 Mindset in your web browser. Your files stay on your computer.</p>
+  <ul>
+    <li>
+      <img src="data:image/png;base64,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" alt="" width="160" height="90">
+      <h2><a href="pictures.html" target="_blank">Picture Converter</a></h2>
+      <p>See a photo or drawing as the Mindset shows it, in all seven screen modes.</p>
+      <p class="soft">Saves: Program, assembly, C, PNG</p>
+      <p><a class="guide" href="https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/guides/graphics.md#picture-converter" target="_blank">Guide<span class="hide"> to the Picture Converter</span></a></p>
+    </li>
+    <li>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABaBAMAAADN6EBhAAAAFVBMVEX/////20n/kiTbbQCSAAAAALYAAG0owhKDAAAB1klEQVR42u2YwW2DQBBFH9i5ezuIRunALbiAXNKCq3QLK6WCkTtYCohxDixgFkIQttFYYo94Gf/Zmf+Zv9mRx66cNeAacA24BhxY2/teVxDDCBV8cHRBGkKoEZ6ng9EAwlhY9e0jfwPRBkLqo6tW+Dr5BuJIwPJMr22fVGUFHBAcwUHALdCHCSkVuHyHbAeQv4/HEA9av25AvmRyys1mBX8tXNMdm/LfrO+psjStCNICkQWYEv+sPPtkz8WzKSXZWJ1IbMGbTrTAZa0OLcAh1A+dDAes+jmJEN4+Txc/tdDz1EYElHDaR3xLKLaU5xqAAygLByFzQOBWTYgAEfQQf7P21ZMakYAeUm63KefUWfcCeEDzUp7EZRmVHvt6+DoDp/ZK3BVSpnL5hVJusrsWANkH14IskrhPZ9sp63TqCUh5DsBPLZ7VynbyxOmrMwelTuWZehg//7kohG6+SVfr7dCSOBUrPkUrZg44lW0335bFB65FnDimj14zEYpWvTjoVB5+htlxhq1QjQRvfMDXib1YqrL87VRGAuayFELVEadiXw+t3dv0nYoVhEKtmalTMYEwnpcOOhUrCCOhB5yKqT4cdCpLKva8O05zXO59dNaL8TXgjPUL/UuWB0JKRTAAAAAASUVORK5CYII=" alt="" width="160" height="90">
+      <h2><a href="spriteeditor.html" target="_blank">Sprite Editor</a></h2>
+      <p>Draw sprites and animations, and watch them move.</p>
+      <p class="soft">Saves: Program, assembly, C, BASIC, PNG</p>
+      <p><a class="guide" href="https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/guides/graphics.md#sprites" target="_blank">Guide<span class="hide"> to the Sprite Editor</span></a></p>
+    </li>
+    <li>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABaBAMAAADN6EBhAAAAJFBMVEX//////wBJ2yRJkv8A//8kkiSSSST/AABtbW0ASbZtJABtAADHSp6XAAABU0lEQVR42u2YMU7DMBRAnxN3YiAVMwL1BEY9AEHqisTSIwCH4CScoQsHQGoHRnyFgMQBIoZOSRFDW5RIbewQS6D0W3Keh+g7+e9bdqLGdG4fp9sLEBG46RBBMmAQMuAUeAoZ0FbGwXMoUg5BysFbzhjV2NXyV857lZ2lvA2Jq+wuZVDUKUuvtRRV1Nk54DlcV+ktJcuynZaj6TodW3aXYndkuY+b1GQ9uprv4YPsev2xvNrH1lJsaCl5Qw3O5XzYh5WyrsNVUy0+t82hDS1lJpbl00ykiBSRIpZl6YkUkSJSfn6EjBh63pr7PaHxnzwmBuNgRIy1+HSDMRjiZuoT7CP3ePSzi1KZOIFGqtvlpecbv34eqzxhedTISJXF5tTuIgmTG6VKB+8Y/6J8/+m+rCF1MtIe2duwRL+gHfzjHGo3WwRMNSWpi5FfDRYzWJSkLFz8BpaYz+KK7epcAAAAAElFTkSuQmCC" alt="" width="160" height="90">
+      <h2><a href="leveleditor.html" target="_blank">Level Editor</a></h2>
+      <p>Draw tiles and build scrolling levels for a game.</p>
+      <p class="soft">Saves: Program, assembly, C</p>
+      <p><a class="guide" href="https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/guides/graphics.md#levels" target="_blank">Guide<span class="hide"> to the Level Editor</span></a></p>
+    </li>
+    <li>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABaAgMAAABCqLXBAAAADFBMVEX//1VV//8ASZIKDRQqB+xLAAABRUlEQVR42u1Xu27DMAw8G+aiKf/VRYu8dNGnceqgLPq0Tlo4tINlIJElM24EFHl4oR+nI+9IG/Lwg9uOES8APL2k6nuA4p9QdfLdGFPfGifALme+H2M+6OMgY8OmSurUvYVWBXqN8Rrg1dRUQOcSSNdLqS6+Iob2U2/ds/5OH0v7PDVrTHs9HJvNpfX+vGG01SLS4utYPkiNpuuqvUsboM88vtL2UR0bWpyfACB9WgiBLqJ8AZRmt9Q9G55ADhEAHHBeowAghzOilfx8BICQswTJEQAYCJyvA2cxUtTFcYlGAK7Zw9pQMBAv75rtysLwWBLFWALNoffarJySoxHzxwmPhQ5eS1mtPMpoDn+k5PCnWRQgN11tiuEbgUZjFEWMSGsqmql5H8gZYP5xqxC6McbeNeoDOTR29qfv99b1QYDDM/2c/QKEdlFNyIn7AAAAAABJRU5ErkJggg==" alt="" width="160" height="90">
+      <h2><a href="playground.html" target="_blank">Sound Playground</a></h2>
+      <p>Make sound effects and songs, and hear them as you go.</p>
+      <p class="soft">Saves: Program, WAV, C, song text</p>
+      <p><a class="guide" href="https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/guides/sound.md#sound-playground" target="_blank">Guide<span class="hide"> to the Sound Playground</span></a></p>
+    </li>
+    <li>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABaBAMAAADN6EBhAAAAJFBMVEX////b29v/20n2iBuSkpIkbSQASUmSAG2SAAAkJCQAALYAAG30es8BAAABH0lEQVR42u2ZQWrCUBCGv5gqXTbH6E4YvIEHCJTZFwoewn3vUAIF96GQ7j2B8iDH8AgSCXTj0mgaBxJ1XjYhj/mYf2b4eeRFC2zXCAc60IE9AJ+aNvILgdq3ZLkUKP+VfBYaOtTwfNgQuuyS70jyDbsNMHlv2KhW9yoZ5ie/rn1sHNhy1cEMGADCZhnK6wf7eIYQwteIbPIxtZGchzoDqL6taphvANhVpQkwhd/kJYkSEpsMZ+nx5ZWfwdkXANsCQEvQ2CTDAlKeDy0Ooa0l64x9AYyN5lAlVoDxm00NVUA4lBpPbYACIPWn2LpNLO7YDuzJbdaPJrnKfGyG1RTxGj5Al7XRbuZXZRhOPJ0yDF1/RfjYDBAY+X2KAx3YYv0BSkE8w4WpXOUAAAAASUVORK5CYII=" alt="" width="160" height="90">
+      <h2><a href="cartbuilder.html" target="_blank">Cartridge Builder</a></h2>
+      <p>Put programs on a cartridge that starts without a disk, with a menu if there are several.</p>
+      <p class="soft">Saves: Cartridge image, EPROM files</p>
+      <p><a class="guide" href="https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/guides/cartridges.md#cartridge-builder-in-the-browser" target="_blank">Guide<span class="hide"> to the Cartridge Builder</span></a></p>
+    </li>
+  </ul>
+
+  <h2>From here to a Mindset</h2>
+  <dl>
+    <dt>In an emulator</dt>
+    <dd><a href="https://github.com/thePublicer/Mindset_Rust" target="_blank">Mindset_Rust</a> runs cartridges and disks. You need your own ROM files (<a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/emulator-guide.md" target="_blank">emulator guide</a>).</dd>
+    <dt>On a cartridge</dt>
+    <dd>Save a program (.COM) in any tool above and add it in the Cartridge Builder.</dd>
+    <dt>On a floppy</dt>
+    <dd>Put it on a disk image: <code>./makedisk.py create demo.img fish.com</code></dd>
+    <dt>Over a cable</dt>
+    <dd>Mindset Commander copies files to disk images and to a Mindset. It opens in the browser too, but Python has to start it: <code>./commander.py</code></dd>
+  </dl>
+  <p class="soft">The commands need Python 3 and run in the <code>tools</code> folder. There are <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/README.md" target="_blank">many more tools</a> for the command line.</p>
+</main>
+</body>
+</html>

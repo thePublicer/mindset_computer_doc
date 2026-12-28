@@ -2,9 +2,13 @@
 
 [← Back to README](../README.md)
 
-Tools for making sound, pictures, games, disks and cartridges for the 1984 Mindset, for running PC programs on it, and for testing it. The command-line ones and Mindset Commander need **Python 3** and nothing else; the sound playground, picture converter and level editor need only a web browser. Each group has a page that shows how to use it.
+Tools for making sound, pictures, games, disks and cartridges for the 1984 Mindset, for running PC programs on it, and for testing it. The command-line ones and Mindset Commander need **Python 3** and nothing else; the [browser tools](#in-the-browser) need only a web browser. Each group has a page that shows how to use it.
 
 Run any command-line tool with `--help` for its options.
+
+## In the browser
+
+Open [`index.html`](index.html) from your copy of this folder in a web browser. It shows all the tools that need no typing: picture converter, sprite editor, level editor, sound playground and cartridge builder. They work offline. (GitHub only shows the source of these pages.)
 
 ## Quick start
 
