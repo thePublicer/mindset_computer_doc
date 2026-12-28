@@ -394,9 +394,11 @@ def report(tail, again, code, seconds):
             if found and found[2].name == "int":
                 out += ["", f"So {interrupt(before[-1], found[2])} is the last thing it asked for. "
                             "Nothing useful is installed there."]
+                if found[2].imm in (0x29, 0x2A, 0x2F):
+                    out.append("examples/guard.asm gives such calls an answer. Start it first.")
                 if found[2].imm == 0x33:
                     out.append("That is the mouse. Start the driver examples/mouse.asm first, or "
-                               "examples/nomouse.asm, which answers that there is none.")
+                               "examples/guard.asm, which answers that there is none.")
         return out
     if len(counts) == 0:
         before, _, _ = again()

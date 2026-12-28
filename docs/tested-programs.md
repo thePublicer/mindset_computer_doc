@@ -107,6 +107,8 @@ Norton's `SI` 4.50 calls the machine 2.5 times as fast as an IBM XT. The speeds 
 
 `ATTRIB`, `MEM`, `TREE` and `XCOPY` of MS-DOS 4, `JOIN`, `KEYBUK`, `LIST` and `OPTIMIZE` were followed to the place where they fail, with the [hang finder](../tools/README.md#hang-finder). The other reasons come from reading parts of the code. Of the MS-DOS 4 programs, only `MEM` was tried on 2.10 as well, where it also hung.
 
+**With [`GUARD`](../tools/README.md#guard-for-empty-interrupts)** loaded first, nothing hangs at `INT 2Fh` any more. The MS-DOS 4 commands say "Incorrect DOS version" (all but `COMMAND` were tried, and `JOIN` too), and `KEYBUK` of 3.20 loads. `ATTRIB`, `MEM` and `XCOPY` did the same on 2.10. The table shows them without it.
+
 **`OPTIMIZE` and the emulator:** the program changes the instruction that comes next. A real processor has fetched that one already and runs the old version. Mindset_Rust 0.1.3 runs the new one, and the program jumps into nowhere. With a trial change to the emulator it got past that point and stopped at a later one. So a real Mindset may do better here.
 
 ## GEM
@@ -126,7 +128,7 @@ The disk held `GEMVDI.EXE`, `GEM.EXE`, `GEM.RSC`, `DESKTOP.APP`, `DESKTOP.RSC`, 
 
 Start it with `MOUSE` and then `GEMVDI`. The pointer moves, menus open, a double-click opens a disk, windows can be dragged, and *Quit* goes back to MS-DOS. A small program without graphics was started from the desktop and came back to it. GEM's own programs, such as GEM Paint, were not tried. The pointer moves in small jumps, because the driver looks at the mouse only 18 times a second.
 
-Without a mouse, [`nomouse.asm`](../tools/examples/nomouse.asm) in place of `MOUSE` answers that there is none. The desktop then appears, but there is little to do in it.
+Without a mouse, use [`GUARD`](../tools/README.md#guard-for-empty-interrupts) in place of `MOUSE`. It answers that there is none. The desktop then appears, but there is little to do in it.
 
 All this was in the emulator. Neither GEM nor the driver has run on a real Mindset. GEM also takes `INT EFh` away from the Mindset's own graphics, so expect trouble with Mindset programs until you restart.
 

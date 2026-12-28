@@ -82,7 +82,7 @@ Start with what you see. Each answer is short and leads to the page that knows m
 
 ## PC Programs
 
-Many PC programs do not run on a real Mindset either.
+Many PC programs do not run on a real Mindset either. [Running PC Software](running-pc-software.md) shows the whole way, with a start-up disk that avoids the usual problems.
 
 1. Look for it in the [list of tested programs](tested-programs.md).
 2. Let [`pccheck.py`](../tools/README.md#pc-program-checker) look at it.
@@ -92,7 +92,7 @@ Many PC programs do not run on a real Mindset either.
 | You see | Probably |
 | :--- | :--- |
 | "I need an 80x25 display" | It needs [`SETEQUIP`](pc-compatibility.md#if-a-pc-program-will-not-run) |
-| `Incorrect DOS version`, or a DOS command hangs | It belongs to another DOS. Use the one from your Mindset's disk |
+| `Incorrect DOS version`, or a DOS command hangs | It belongs to another DOS. Use the one from your Mindset's disk. [`GUARD`](../tools/README.md#guard-for-empty-interrupts) prevents the hang |
 | A game ignores every key | It takes over the keyboard in a way that a Mindset does not know: [PC game loader](../tools/README.md#pc-game-loader) |
 | It runs far too fast | It counts loops, or waits for the screen in a way that [does not slow it down](pc-compatibility.md#graphics) here |
 

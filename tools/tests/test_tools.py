@@ -2233,7 +2233,7 @@ class HangFinder(unittest.TestCase):
         lost = [self.line(n, 0) for n in range(0, 40, 2)]
         text = self.explain(bytes.fromhex("33C0 90 CD33 C3"), lost,
                             [self.line(0x100), self.line(0x102), self.line(0x103)])
-        for part in ("left the program", "astray at 0000:0000", "INT 33h", "nomouse.asm"):
+        for part in ("left the program", "astray at 0000:0000", "INT 33h", "mouse.asm", "guard.asm"):
             self.assertIn(part, text)
 
     @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
@@ -2300,7 +2300,7 @@ class HangFinder(unittest.TestCase):
 
 
 class SmallCpu:
-    """Just enough of an 80186 to run mouse.asm, through the disassembler's text. INT 21h, INT EEh
+    """Just enough of an 80186 to run mouse.asm and guard.asm, through the disassembler's text. INT 21h, INT EEh
     and everything in segment F000 are Python functions."""
     WORDS = ("ax", "cx", "dx", "bx", "sp", "bp", "si", "di")
 
@@ -2379,6 +2379,10 @@ class SmallCpu:
             self.printed += self.mem[at:self.mem.index(b"$", at)].decode()
         elif vector == 0x21 and ah in (0x31, 0x4C):
             self.ended = r["ax"], r["dx"]
+        elif vector == 0x27:
+            self.ended = 0x3100, r["dx"]
+        elif vector == 0x10 and ah == 0x0E:
+            self.printed += chr(r["ax"] & 0xFF)
         elif (vector, ah) != (0x21, 0x49):
             raise AssertionError(f"INT {vector:02X}h, AH={ah:02X}h")
     still = 0xFFFF
@@ -2481,14 +2485,14 @@ class SmallCpu:
                     r[reg] = value
         elif name == "pushf":
             self.push(0)
-        elif name in ("rep movsb", "rep movsw", "lodsb", "repe cmpsb"):
+        elif name in ("rep movsb", "rep movsw", "lodsb", "lodsw", "repe cmpsb"):
             size = 2 if name[-1] == "w" else 1
-            while name == "lodsb" or r["cx"]:
+            while name[:4] == "lods" or r["cx"]:
                 source = self.mem[(at := r["ds"] * 16 + r["si"]):at + size]
                 target = r["es"] * 16 + r["di"]
                 r["si"] += size
-                if name == "lodsb":
-                    self.put("al", source[0])
+                if name[:4] == "lods":
+                    self.put("al" if size == 1 else "ax", int.from_bytes(source, "little"), size)
                     break
                 r["di"] = r["di"] + size & 0xFFFF
                 r["cx"] -= 1
@@ -2526,6 +2530,45 @@ class SmallCpu:
             self.service(self.get(a, 1))
         elif name not in ("cli", "sti", "cld"):
             raise AssertionError(n.text)
+
+
+@unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+class Guard(unittest.TestCase):
+    """guard.asm itself, run by the small processor above."""
+
+    def start(self, vectors):
+        with tempfile.TemporaryDirectory() as d:
+            com = os.path.join(d, "g.com")
+            subprocess.run([ASSEMBLER, "-f", "bin", os.path.join(TOOLS, "examples", "guard.asm"), "-o", com],
+                           check=True)
+            with open(com, "rb") as f:
+                cpu = SmallCpu(f.read())
+        cpu.vectors = dict(vectors)
+        cpu.r["ip"] = 0x100
+        cpu.run()
+        return cpu
+
+    def test_fills_only_empty_ones(self):
+        cpu = self.start({0x33: (0x1234, 0x10)})
+        self.assertEqual(sorted(cpu.vectors), [0x29, 0x2A, 0x2F, 0x33])
+        self.assertEqual(cpu.vectors[0x33], (0x1234, 0x10))
+        self.assertIn("are guarded", cpu.printed)
+        self.assertEqual(cpu.ended[0], 0x3100)
+        for n in (0x29, 0x2A, 0x2F):
+            self.assertLess(cpu.vectors[n][1], cpu.ended[1])            # inside the part that stays
+        again = self.start(cpu.vectors)
+        self.assertEqual(again.vectors, cpu.vectors)
+        self.assertIn("not needed", again.printed)
+        self.assertEqual(again.ended[0], 0x4C01)
+
+    def test_answers(self):
+        cpu = self.start({})
+        self.assertEqual(cpu.interrupt(0x33, ax=0, bx=5)[:2], (0, 5))
+        self.assertEqual(cpu.interrupt(0x2F, ax=0x122E, bx=1, cx=2, dx=3), (0x122E, 1, 2, 3))
+        self.assertEqual(cpu.interrupt(0x2A, ax=0, bx=1, cx=2, dx=3), (0, 1, 2, 3))
+        cpu.printed = ""
+        self.assertEqual(cpu.interrupt(0x29, ax=0x1241, bx=7, cx=8, dx=9), (0x1241, 7, 8, 9))
+        self.assertEqual(cpu.printed, "A")
 
 
 @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")

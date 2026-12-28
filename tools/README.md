@@ -579,7 +579,27 @@ So INT 2Fh, AH=12h is the last thing it asked for. Nothing useful is installed t
 - It shows what the **emulator** does, and that has faults of its own. A long calculation in a small loop also looks like a hang.
 - Your disks are not changed. `IBM80` and `SETEQUIP` are run first if the MS-DOS disk has them.
 
-**No mouse:** a program that hangs at `INT 33h` wants a mouse driver. Give it the [one below](#mouse-driver-for-pc-programs). If you have no mouse, assemble [`examples/nomouse.asm`](examples/nomouse.asm) and start that first. It answers that there is no mouse.
+**No mouse:** a program that hangs at `INT 33h` wants a mouse driver. Give it the [one below](#mouse-driver-for-pc-programs). If you have no mouse, the guard answers that there is none. [`examples/nomouse.asm`](examples/nomouse.asm) does only that, in 16 bytes.
+
+## Guard for empty interrupts
+
+```bash
+yasm -f bin examples/guard.asm -o guard.com          # nasm works too
+./makedisk.py create guard.img guard.com
+```
+
+PC programs call some interrupts that MS-DOS 2.11 leaves empty. The processor then runs off into nowhere and the Mindset hangs. [`examples/guard.asm`](examples/guard.asm) gives them an answer. Type `GUARD` once, before the program. It stays in memory until you restart and takes about 300 bytes.
+
+| Interrupt | For | Answer |
+| :--- | :--- | :--- |
+| `29h` | Writing a character fast | Writes it with the BIOS |
+| `2Ah` | Network | Not there |
+| `2Fh` | Resident parts of newer DOS versions | Not there |
+| `33h` | Mouse driver | No mouse |
+
+- **What it does not do:** make MS-DOS newer. `MEM` or `XCOPY` of MS-DOS 4 stop with "Incorrect DOS version" instead of hanging.
+- **Together with others:** an interrupt that has an owner is left alone. Load the mouse driver before or after it.
+- **Other empty interrupts** stay empty. Programs look for free ones to use for themselves.
 
 ## Mouse driver for PC programs
 
@@ -752,6 +772,7 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `gameloader.py`: Flight Simulator 2.1 and 2.12 (Tandy) reached the runway in Mindset_Rust on both BIOS versions, from a changed disk, the start-up disk and the cartridge. With 2.1 we also took off. No other game was tried.
 - `pccheck.py` was compared with what programs did in Mindset_Rust. Of the 101 programs that it was improved with, it warned about 27 of the 30 that failed and 1 of the 71 that worked. Of 68 others, it warned about 14 of the 22 that failed and 3 of the 46 that worked, and could not tell for 17 ([details](../docs/tested-programs.md#how-well-the-checker-did)).
 - `hangfind.py` was tried in Mindset_Rust 0.1.3 with MS-DOS 2.11 on `LIST`, `OPTIMIZE`, GEM and eight other programs, two of which did not hang. What it found is in the [list of tested programs](../docs/tested-programs.md). `nomouse.asm` was tried with GEM only.
+- `guard.asm` was tried in Mindset_Rust on BIOS 1.07 with GEM, 11 commands of MS-DOS 4, `KEYBUK`, `PRINT` of MS-DOS 2.11, the mouse driver and a test program for `INT 29h`, and with a few of these on 2.10. `INT 2Ah` was not called by any of them. The unit tests also run its code.
 - `mouse.asm` was run in Mindset_Rust under MS-DOS 2.11 on BIOS 1.07 and 2.10. In GEM 1.2 the pointer moved, menus opened, a double-click opened a disk, a window was dragged, a program was started and came back, and *Quit* ended GEM. A small test program and `MOUSE1.COM`, an old test for Microsoft's driver, showed the right positions, clicks, events and pointers. The mouse was tried in both sockets, also with a joystick in the other. The unit tests run the driver in a small imitation of the processor. No other PC program was tried. A few letters typed while the mouse was moving got lost, but the same ones without the driver. It has **not** been run on a real Mindset or with a real mouse.
 - `unpack.py` unpacked 24 programs. Eight of them were run in Mindset_Rust before and after, and showed the same screens. For one, an unpacked version by somebody else exists: the program inside is the same.
 - `bootrom.py` was tested with made-up data, not real ROMs.
