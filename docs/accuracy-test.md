@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 64 things that the manuals promise, and measures 18 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
+Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 80 things, nearly all of them promised by a manual, and measures 24 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
 
 > **Nobody has run it on a real Mindset yet.** The expected answers come from the manuals. If a real Mindset fails a test, the test or the manual is wrong, and we would like to know. [Send us your results](#send-in-your-results).
 
@@ -23,11 +23,17 @@ tools/accuracy.py accuracy.bin        # or from a cartridge
 | `2` | Timers, interrupts and DMA |
 | `3` | Graphics chip |
 | `4` | Display |
-| `A` | All four pages, then the summary |
-| `S` | The summary: all results in four short lines |
+| `5` | Sound, keyboard, clock and disk |
+| `A` | All five pages, then the summary |
+| `S` | The summary: all results in five short lines |
 | `Esc` | End |
 
 On pages 3 and 4 the screen flickers and shows test pictures. The results come afterwards.
+
+Page 5 takes about a minute and needs two things from you:
+
+- **A disk** in drive A, for the tests that read. Any normal MS-DOS disk will do. Nothing is written to it.
+- **The space bar.** Hold it for two seconds when the program asks. If you do nothing for 10 seconds, it goes on without this test.
 
 ### Two kinds of test
 
@@ -36,6 +42,7 @@ On pages 3 and 4 the screen flickers and shows test pictures. The results come a
 | `pass` | Every check in this test gave the documented answer |
 | `FAIL 3  found 7EFD not 40FD` | The third check was wrong. The test stops at the first wrong check |
 | `0140 = 320` | A **measured** value, in hexadecimal and decimal. There is no right or wrong: no document gives the answer, or two documents disagree |
+| `not run` | Only on page 5: no key, no drive, no disk, or a disk that the BIOS cannot read |
 
 To see what check 3 was, find the test in [`accuracy.asm`](../tools/examples/accuracy.asm) and count the lines with `is` and `near_to`. Many have the number as a comment.
 
@@ -46,6 +53,7 @@ To see what check 3 was, find the test in [`accuracy.asm`](../tools/examples/acc
 2 ..................4. 0140 0374
 3 .....3........... 0000 F00F 000F 2450 0112
 4 ........... 61C0 61C1 0804 4A1C 0080
+5 ................ 00C8 01F6 0200 0064 07D1 00A6
 ```
 
 One line for each page. A dot is a pass, a number or letter is the code of the failed check (`A` is 10), and `?` was not run. The measured values follow. The order is that of the tables below.
@@ -159,6 +167,40 @@ Most tests draw a small random picture twice: once with the BIOS and the graphic
 
 **Measured:** the length of a frame, the same with interlace, the time from line 199 to the flyback, and from line 0 to line 199. All are in steps of 2/3 µs. The last value is display register 5.
 
+## 5. Sound, Keyboard, Clock and Disk
+
+| Test | What must happen | Source |
+| :--- | :--- | :--- |
+| Status of the sound chip | It takes a byte within a millisecond. A status bit says whether the last one was a command | D |
+| Sound modes and registers | All four modes take all registers and go on answering | Guide pages 5-8 and 5-9 |
+| Lights | Green and yellow go on and off, as the system controller sees its own outputs. They are put back | Guide page 10-9 and BIOS |
+| Space bar | One code when it goes down, another when it comes up, and the right answer from `INT 16h` | BIOS |
+| Setting the clock | Time, date, alarm time and the "valid" mark come back as they were set | Guide pages 7-5 to 7-12 |
+| Speed of the clock | Three seconds, give or take 1%, compared with timer 0 | – |
+| Calendar | Midnight on 28 and 29 February 1984, 28 February 1985, 30 April and 31 December, with the day of the week | – |
+| Alarm | Your routine is called once, at the right second, and not if the alarm is off | Guide pages 7-3 and 7-13 |
+| Unknown disk commands | The answer is one byte, `80h`. The same for "why did you interrupt?" when there was no interrupt | E * |
+| Back to track 0 | An interrupt at the end, "busy" until the program asks why, and the right answer | E * |
+| Seek | To track 5 and back, and the "track 0" signal of the drive | E |
+| Read ID | Track, side, number and size of the next sector | E |
+| Read a sector | Through DMA: the same 512 bytes that the BIOS reads, and not one more | E * |
+| Read two sectors | The controller goes on to the next sector by itself | E |
+| Missing sector | It gives up, with "no data" | E |
+| End of the track | It stops after the last sector that the program allows, with "end of cylinder" | E * |
+
+\* We found no sentence for part of this in the data sheet: that a question without a reason gives `80h`, how long a drive counts as busy, which sector number comes back after a normal end, and the exact cause of "end of cylinder". For these parts we used what is generally known about this controller.
+
+The five tests that read need a disk, and "Read a sector" compares with the BIOS. A fault that also stops the BIOS from reading gives `not run` and not `FAIL`. If a good disk is in the drive and you still see `not run`, that is a fault too.
+
+| Measured | Why |
+| :--- | :--- |
+| Sound chip takes 10 bytes, microseconds | In mode 4, which is for digitized sound. The guide says about 22 µs for each byte |
+| First repeat of a key, ms | From pressing the key to its first repeat |
+| Ten more repeats, ms | The speed after that |
+| Year after 99 | The guide allows 0 to 99 and does not say what follows |
+| Ten turns of the disk, ms | 2000 on a drive that turns 300 times a minute |
+| Seek over 20 tracks, ms | With the step time that the BIOS sets |
+
 ---
 
 ## Where the Answers Come From
@@ -168,6 +210,8 @@ Most tests draw a small random picture twice: once with the BIOS and the graphic
 | A | Intel, *80186/80188 Hardware Reference Manual* (1990), appendix A: differences to the 8086 |
 | B | Intel, *AP-186: Introduction to the 80186 Microprocessor* (March 1983), appendix H: new instructions |
 | C | The same manual as A, chapters 5 (relocation), 6 (timers), 8 (DMA) and 9 (interrupts) |
+| D | Intel's data sheet for the UPI-42 family (8042) |
+| E | Intel's data sheet for the 8272 disk controller. The Mindset has the 8272A |
 | Guide page | *Mindset Software Developer's Guide* |
 | BIOS | Read from the machine code of BIOS 1.07 and 2.10, because no document says it |
 | common | The usual definition for every 8086 processor. We did not look these up in a Mindset or 80186 document |
@@ -181,12 +225,16 @@ Some things are left out because the documents do not cover them, for example `A
 
 | | Passed | Failed |
 | :--- | :--- | :--- |
-| [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust), BIOS 1.07 and 2.10 | 64 | 0 |
-| [MiSTer core](https://github.com/thePublicer/Mindset_MiSTer) in its simulator, BIOS 1.07 and 2.10 | 64 | 0 |
+| [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust), BIOS 1.07 and 2.10 | 80 | 0 |
+| [MiSTer core](https://github.com/thePublicer/Mindset_MiSTer) in its simulator, BIOS 1.07 and 2.10 | 80 | 0 |
+| MAME 0.289, BIOS 1.07 | 66 | 14 |
 | Real Mindset | – | – |
 
-Mindset_Rust failed four tests at first. They were repaired in [e8f3303](https://github.com/thePublicer/Mindset_Rust/commit/e8f3303fb29f2363dfd8b1d6d5fbc2fcf14fdcb2). Older versions still give 60 passed and 4 failed.
+Mindset_Rust failed four tests at first. They were repaired in [e8f3303](https://github.com/thePublicer/Mindset_Rust/commit/e8f3303fb29f2363dfd8b1d6d5fbc2fcf14fdcb2). Older versions still fail those four.
+
 The MiSTer core failed five tests at first, in its version `de1e647`. The next version, `fa71fcc`, had already repaired "Collisions" and "Interrupt after drawing". We repaired the other three in [82563c8](https://github.com/thePublicer/Mindset_MiSTer/commit/82563c8401e383228f0d69372d9aa1ba45df3ad9), so expect three failures on `fa71fcc` itself. We ran only pages 1 and 3 on it.
+
+All the failures were on pages 1 to 3 of the test, and one more in MAME on page 4. All three pass the whole of page 5. This is less of a surprise than it sounds: they run the original programs of the sound chip, system controller and keyboard, so most of what page 5 asks is answered by Mindset's own code.
 
 For "Directions" both repairs are our own guess at how the chip works.
 
@@ -201,31 +249,78 @@ For "Directions" both repairs are our own guess at how the chip works.
 
 Measured values that differ:
 
-| Value | Mindset_Rust | MiSTer core |
-| :--- | ---: | ---: |
-| Unknown opcode returns to + | 0 | 1 |
-| Bytes fetched in advance | 0 | 10 |
-| Clocks for 100 `NOP`s | 296–320 | about 500 |
-| Clocks for 100 words of DMA | 880–900 | about 110 |
-| Box 160 × 100, µs | 8,900–9,500 | 1,534 |
-| Until the call returns, µs | 273 | 1,495 |
-| Line 199 to flyback, in 2/3 µs | 2,052 | 2,287–2,297 |
+| Value | Mindset_Rust | MiSTer core | MAME 0.289 |
+| :--- | ---: | ---: | ---: |
+| Unknown opcode returns to + | 0 | 1 | 1 * |
+| Bytes fetched in advance | 0 | 10 | 0 * |
+| Clocks for 100 `NOP`s | 296–320 | about 500 | 200 |
+| Clocks for 100 words of DMA | 880–900 | about 110 | 16 |
+| Box 160 × 100, µs | 8,900–9,500 | 1,534 | 260 |
+| Until the call returns, µs | 273 | 1,495 | 230 |
+| Line 199 to flyback, in 2/3 µs | 2,052 | 2,287–2,297 | 4,193 |
+| Sound chip takes 10 bytes, µs | 200–221 | 213 | 336 |
+| First repeat of a key, ms | 502–512 | 512–514 | 512 |
+| Ten more repeats, ms | 512 | 504–506 | 520 |
+| Ten turns of the disk, ms | 1,997–2,001 | 15–17 | 1,999 |
+| Seek over 20 tracks, ms | 121–166 | 0 | 119 |
+
+\* From a changed copy of the test, because page 1 crashes in MAME ([see below](#mame-0289)). It used opcode `0Fh`, which MAME does know as unknown.
+
+The disk of the MiSTer core does not turn: every sector is there at once, and the head needs no time to move. A program that relies on the slowness of the drive can behave differently.
+
+The year after 99 is 100 in all of them. The clock counts on, although the guide only allows 0 to 99.
 
 **We do not know which is right.** This is where one evening with a real Mindset would help most.
+
+### MAME 0.289
+
+This is MAME as it comes, without any change. It has no cartridge slots for the Mindset and no BIOS 2.10, so the test ran from an MS-DOS disk on BIOS 1.07. The same 14 tests failed in every run: three with the first four pages, and one more after page 5 was added. The reasons come from reading MAME's source code.
+
+| Failed test | Result | Why |
+| :--- | :--- | :--- |
+| Opcodes that do not exist | FAIL 2 | `63h` to `67h` and `F1h` do what they do on an 8086: `63h` to `67h` are jumps, `F1h` is `LOCK`. The 80186 calls interrupt 6 |
+| Division errors | FAIL 1 | A result of −32768 calls interrupt 0, as on the 8086 |
+| ENTER and LEAVE | FAIL 7 | With 2 or more levels, the space for variables is taken before the pointers are stored, not after |
+| Maximum count | FAIL 1 | The program can see the maximum itself |
+| Poll registers | FAIL 3 | The poll register clears its top bit before the program gets the value |
+| DMA interrupt | FAIL 4 | It comes without the "stop at 0" bit |
+| Every position to every other | FAIL 1 | The shift register, see below |
+| Transparent dots | FAIL 7 | The same. Only the part with 4 bits for each dot needs such a shift |
+| Linked lists, no size | FAIL 1 | The same |
+| On the screen | FAIL 1 | The same |
+| Directions | FAIL 3 | Right to left is not implemented. MAME's source says so |
+| Collisions | FAIL 1 | Not implemented. MAME's source says so |
+| Interrupt after drawing | FAIL 1 | Not implemented. MAME's source says so |
+| Line of the display interrupt | FAIL 1 | It always comes at the last line, whatever line the program asks for. MAME's source says so |
+
+**The shift register.** MAME moves the picture through a variable of 32 bits. If the shift goes to the left and the picture is wider than one word, it needs up to 47, and the highest bits are lost. We calculated all 256 pairs of source and destination positions with MAME's formula: 105 give a wrong picture. They are exactly those where the destination shift is larger than the source shift and smaller than 15.
+
+**Page 1 crashes.** All 16 tests give a result, but the machine stops during the measured values. The reason is `63h` again: the test jumps to a wrong place. With `0Fh` there instead, the page runs to its end. For the same reason, do not press `A` in MAME. Press `2`, `3`, `4` and `5`, and `1` last.
+
+To repeat it:
+
+1. Put `accuracy.com` on a copy of a Mindset MS-DOS disk: `tools/makedisk.py add dos.imd accuracy.com -o test.img`
+2. Start `mame mindset -flop1 test.img`. You need the ROMs of [BIOS 1.07](resources-and-preservation.md).
+3. The setup screen appears if MAME has no saved settings. Leave it with `Alt` and the Mindset's `Reset` key. MAME's input menu shows which key on your keyboard that is.
+4. Type `accuracy`.
 
 ---
 
 ## Send in Your Results
 
 1. Press `A` and wait for the summary.
-2. Take a photo of the screen, or copy the four lines.
+2. Take a photo of the screen, or copy the five lines.
 3. Open an [issue](https://github.com/thePublicer/mindset_computer_doc/issues) with the lines, the BIOS version, the memory size and the modules in the machine.
 
 Please run it twice. Values that change between runs are interesting too.
 
 ### Is it safe?
 
-It writes to no disk and changes no saved setting. DMA channel 0 and timer 2 keep the memory alive on a Mindset. The program only reads them, waits for a quiet moment before each test, and keeps interrupts off for less than the 500 µs that the Developer's Guide allows.
+It writes to no disk and changes no saved setting.
+
+**Page 5 sets the clock.** It keeps the date, time and alarm, tries others, and puts them back with the seconds that have passed. If you switch off or restart in the middle of the page, the clock stays wrong. Set it again in the System Configuration screen. To be safe, the clock tests do not start in the last minute before midnight.
+
+DMA channel 0 and timer 2 keep the memory alive on a Mindset. The program only reads them, waits for a quiet moment before each test, and keeps interrupts off for less than the 500 µs that the Developer's Guide allows.
 
 Run it from a cartridge or from plain MS-DOS, without programs that stay in memory. If the machine stops in the middle of a test, switch it off and on, and tell us the name of the last test on the screen.
 
@@ -235,16 +330,19 @@ Run it from a cartridge or from plain MS-DOS, without programs that stay in memo
 
 | How | What |
 | :--- | :--- |
-| **In Mindset_Rust** | All four pages, on BIOS 1.07 and 2.10, from both cartridge slots and from MS-DOS |
-| **Repeated** | 38 single pages, started at different moments, on both BIOS versions in a corrected copy of Mindset_Rust (see below). Every one passed |
-| **In the simulator of the MiSTer core** | All four pages, on BIOS 1.07 and 2.10, with the three repairs. Not on a real MiSTer |
-| **With 32 KB of memory** | All four pages, in the same corrected copy |
-| **After the repair** | We first repaired the four faults in a copy of Mindset_Rust, then in Mindset_Rust itself. All 64 tests passed in both, on BIOS 1.07 and 2.10 |
-| **In emulators broken on purpose** | 51 faults, one at a time, in all four areas. 46 gave a `FAIL`, nearly always in the test meant for it. Two stopped the machine during that test: interrupts that leave the single-step flag on, and an unknown opcode that is ignored. Three went unnoticed: `AAM` with a number other than 10, the order of two timer interrupts at once, and the "all but this color" mode of collisions |
-| **Not tested** | A real Mindset, and MAME |
+| **In Mindset_Rust** | All five pages, on BIOS 1.07 and 2.10, from both cartridge slots. Pages 1 to 4 from MS-DOS in an earlier version, page 5 from MS-DOS on both. Someone holding the space bar was simulated |
+| **Repeated** | 38 single pages of the first four, started at different moments, on both BIOS versions in a corrected copy of Mindset_Rust (see below). Every one passed |
+| **In the simulator of the MiSTer core** | All five pages, on BIOS 1.07 and 2.10, with the three repairs. Page 5 ran just before two of its measured values were corrected. We measured those two again alone. Not on a real MiSTer |
+| **With 32 KB of memory** | All five pages, in the same corrected copy |
+| **After the repair** | We first repaired the four faults in a copy of Mindset_Rust, then in Mindset_Rust itself. The 64 tests of that time passed in both, on BIOS 1.07 and 2.10 |
+| **In emulators broken on purpose** | 51 faults on pages 1 to 4, one at a time. 46 gave a `FAIL`, nearly always in the test meant for it. Two stopped the machine during that test: interrupts that leave the single-step flag on, and an unknown opcode that is ignored. Three went unnoticed: `AAM` with a number other than 10, the order of two timer interrupts at once, and the "all but this color" mode of collisions |
+| **The same for page 5** | 26 faults: in the emulator's disk controller, sound chip and clock, in the program of the system controller, and at the space bar. 22 gave a `FAIL`, nearly always in the test meant for it. Two stopped the machine during the test: a disk controller without interrupts, and an alarm signal without its reason. A controller that does not stop after the last byte gave `not run`, because the BIOS could not read the disk either. A wrong byte in every sector went unnoticed, because the BIOS read the same wrong byte. The clock was right again after the page, checked against the time that had passed |
+| **In MAME 0.289** | Pages 1 to 4 four times, page 5 three times, on BIOS 1.07 from an MS-DOS disk. Page 1 crashes after its tests |
+| **Not tested** | A real Mindset |
 
 ## See Also
 
+- [Emulator Guide](emulator-guide.md)
 - [Hardware Architecture](hardware-architecture.md)
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [Graphics Speed Guide](graphics-speed.md)

@@ -58,6 +58,8 @@ tools/makedisk.py create catch.img catch.com
 
 ## 2. Try It in the Emulator
 
+No emulator yet? The [Emulator Guide](emulator-guide.md) shows how to set one up.
+
 The quickest way is a cartridge, because it needs no disk:
 
 ```bash

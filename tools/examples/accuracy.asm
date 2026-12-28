@@ -99,7 +99,7 @@ menu:   call    text_screen
         cmp     al,'s'
         je      summary
         sub     al,'1'|20h
-        cmp     al,4
+        cmp     al,5
         jae     .key
         mov     [page],al
         call    run_page
@@ -113,7 +113,7 @@ quit:   mov     ax,3
 all:    mov     byte [page],0
 .next:  call    run_page
         inc     byte [page]
-        cmp     byte [page],4
+        cmp     byte [page],5
         jb      .next
 summary:
         call    text_screen
@@ -122,7 +122,7 @@ summary:
         mov     byte [page],0
 .page:  call    page_code
         inc     byte [page]
-        cmp     byte [page],4
+        cmp     byte [page],5
         jb      .page
         call    totals
         call    wait_key
@@ -130,30 +130,30 @@ summary:
 
 ; ---------------------------------------------------------------- running the tests
 
-; Pages 1 and 2 write each line as they go. The others need the screen, and show their lines at the end.
+; Pages 3 and 4 need the screen, and show their lines at the end. The others write each line as they go.
 run_page:
         call    page_start
         mov     dx,running_text
-        cmp     byte [page],2
-        jb      .next
+        call    needs_screen
+        jae     .next
         call    print
 .next:  cmp     word [bx],0
         je      .end
         push    bx
         push    bp
-        cmp     byte [page],2
-        jae     .quiet
+        call    needs_screen
+        jb      .quiet
         call    name
 .quiet: call    run_test
-        cmp     byte [page],2
-        jae     .shown
+        call    needs_screen
+        jb      .shown
         call    result
 .shown: pop     bp
         pop     bx
         call    next_test
         jmp     .next
-.end:   cmp     byte [page],2
-        jb      .done
+.end:   call    needs_screen
+        jae     .done
         call    page_start
 .show:  cmp     word [bx],0
         je      .done
@@ -166,6 +166,14 @@ run_page:
         call    next_test
         jmp     .show
 .done:  ret
+
+needs_screen:                           ; carry = page 3 or 4
+        push    ax
+        mov     al,[page]
+        sub     al,2
+        cmp     al,2
+        pop     ax
+        ret
 
 ; A new screen with the title of the page. Gives bx = its first test, bp = its first result.
 page_start:
@@ -214,6 +222,7 @@ test_over:                              ; checks that fail come here
         pop     es
         cld
         call    put_back
+        call    devices_back
         mov     bp,[bp_now]
         mov     al,[kind]
         mov     ah,[step]
@@ -3065,6 +3074,978 @@ m_status:
         mov     ax,cx
         jmp     measured
 
+; ---------------------------------------------------------------- page 5: sound, keyboard, clock, disk
+
+SOUND       equ 82A0h                   ; data here, commands and status at + 2
+SYSTEM      equ 8280h                   ; the system controller, the same way
+DISK        equ 8050h                   ; motor and drive
+DISK_COUNT  equ 8058h                   ; bytes to transfer - 1
+DISK_CLEAR  equ 805Ch                   ; reading it ends the interrupt
+DISK_STATUS equ 8060h
+DISK_DATA   equ 8062h
+PORTS_OFF   equ 804Ch                   ; reading it frees DMA channel 1 from the PC ports
+SECOND      equ 510                     ; in the steps of NOW
+
+%macro  sys 1                           ; a call of the Mindset BIOS
+        mov     ah,%1
+        int     0EEh
+%endmacro
+
+; ax = the time in steps of 1.963 ms: timer 0 counts every 15.33 microseconds, and this is 128 of
+; them. It starts again after two minutes. Interrupts must be on.
+now:    push    bx
+        push    cx
+        push    dx
+        push    es
+        push    byte 40h
+        pop     es
+.again: mov     bx,[es:6Ch]
+        mov     cx,[es:6Eh]
+        inw     T0_COUNT
+        cmp     bx,[es:6Ch]
+        jne     .again
+        push    ax
+        inw     T0_COUNT+2              ; counts in one tick of the clock
+        push    ax
+        mul     cx
+        mov     cx,ax
+        pop     ax
+        mul     bx
+        add     dx,cx
+        pop     bx
+        add     ax,bx
+        adc     dx,0
+        shr     ax,7
+        shl     dx,9
+        or      ax,dx
+        pop     es
+        pop     dx
+        pop     cx
+        pop     bx
+        ret
+wait_steps:                             ; ax = how many
+        push    bx
+        push    cx
+        mov     cx,ax
+        call    now
+        mov     bx,ax
+.wait:  call    now
+        sub     ax,bx
+        cmp     ax,cx
+        jb      .wait
+        pop     cx
+        pop     bx
+        ret
+
+skipped:                                ; this machine, or this moment, does not allow the test
+        mov     byte [cs:kind],0
+        jmp     test_over
+
+; Undo what the tests of this page have changed. Also after a test that failed.
+devices_back:
+        test    byte [used],1
+        jz      .no_sound
+        mov     al,3
+        mov     bl,1
+        sys     24h
+        mov     al,3
+        mov     bx,0FFFFh
+        mov     cx,bx
+        mov     si,silence
+        sys     25h
+.no_sound:
+        test    byte [used],2
+        jz      .no_clock
+        call    clock_back
+.no_clock:
+        test    byte [used],4
+        jz      .no_disk
+        xor     dx,dx                   ; the BIOS finds its way again, and takes the ports back
+        mov     ah,0
+        int     13h
+.no_disk:
+        mov     byte [used],0
+        ret
+
+; ---- sound
+
+sound_taken:                            ; wait at most 1 ms until the last byte is read. al = status
+        push    cx
+        push    dx
+        mov     dx,SOUND+2
+        mov     cx,300
+.wait:  in      al,dx
+        test    al,2
+        loopnz  .wait
+        pop     dx
+        pop     cx
+        ret
+
+s_status:                               ; bit 0 = an answer, 1 = not read yet, 3 = was a command
+        or      byte [used],1
+        call    sound_taken
+        mov     dx,SOUND+2
+        mov     al,1Ch                  ; a volume
+        out     dx,al
+        call    sound_taken
+        and     ax,0Bh
+        is      ax,8                    ; 1
+        mov     dx,SOUND
+        mov     al,0
+        out     dx,al
+        call    sound_taken
+        and     ax,0Bh
+        is      ax,0                    ; 2
+        ret
+
+s_modes:                                ; every mode takes every register
+        or      byte [used],1
+        mov     bl,1
+.next:  push    bx
+        mov     al,1
+        sys     24h
+        call    sound_taken
+        and     ax,0Bh
+        is      ax,0
+        mov     al,1
+        mov     bx,0FFFFh
+        mov     si,silence
+        sys     25h
+        call    sound_taken
+        and     ax,0Bh
+        is      ax,0
+        pop     bx
+        shl     bl,1
+        cmp     bl,8
+        jbe     .next
+        ret
+
+m_sound_data:                           ; microseconds until the chip has taken ten bytes in mode 4
+        or      byte [used],1
+        mov     al,1
+        mov     bl,8
+        sys     24h
+        mov     ax,10                   ; it changes its mode a little later
+        call    wait_steps
+        call    quiet
+        cli
+        mov     ax,0C001h
+        xor     bx,bx
+        xor     cx,cx
+        call    start_timer
+        mov     bx,10
+        mov     dx,SOUND+2
+.next:  mov     al,80h
+        out     dx,al
+        mov     cx,100
+.wait:  in      al,dx
+        test    al,2
+        loopnz  .wait
+        dec     bx
+        jnz     .next
+        inw     T1_COUNT
+        sti
+        shl     ax,1
+        xor     dx,dx
+        mov     bx,3
+        div     bx
+        jmp     measured
+
+; ---- the system controller and the keyboard
+
+; al = command, answer in al. The BIOS uses these commands itself.
+system_read:
+        push    cx
+        push    dx
+        pushf
+        cli
+        mov     ah,al
+        mov     dx,SYSTEM+2
+        mov     cx,300
+.ready: in      al,dx
+        test    al,2
+        loopnz  .ready
+        mov     al,ah
+        out     dx,al
+        mov     cx,300
+.answer:
+        in      al,dx
+        test    al,8
+        loopnz  .answer
+        sub     dx,2
+        in      al,dx
+        popf
+        pop     dx
+        pop     cx
+        ret
+
+k_lights:                               ; green and yellow, as the controller sees its own outputs
+        call    lights
+        push    ax
+        mov     si,.table
+.next:  lodsb
+        push    ax
+        sys     22h
+        call    lights
+        mov     bx,ax
+        pop     ax
+        xor     ah,ah
+        mov     [spare],bx
+        mov     [spare+2],ax
+        cmp     bx,ax
+        jne     .end
+        cmp     si,.table+4
+        jb      .next
+.end:   pop     ax
+        sys     22h                     ; as before
+        is      [spare],[spare+2]
+        ret
+.table  db      1,2,3,0
+lights: mov     al,1                    ; ax = bit 0 green, bit 1 yellow
+        call    system_read
+        not     al
+        and     ax,3                    ; they are on when the output is low
+        ret
+
+; Someone has to help here. Without a key in 10 seconds, the test and the two values are left out.
+k_key:  mov     ah,3                    ; the prompt goes to the last line
+        mov     bh,0
+        int     10h
+        push    dx
+        mov     dx,1800h
+        mov     ah,2
+        int     10h
+        mov     dx,space_text
+        call    print
+        xor     ax,ax
+        mov     [key_count],ax
+        mov     [key_delay],ax
+        mov     [key_rate],ax
+        mov     [key_first],ax
+        mov     [key_last],ax
+.empty: mov     ah,1
+        int     16h
+        jz      .hook
+        mov     ah,0
+        int     16h
+        jmp     .empty
+.hook:  hook    9,on_key
+        call    now
+        mov     di,ax
+.wait:  call    now
+        sub     ax,di
+        cmp     ax,10*SECOND
+        ja      .done
+        cmp     word [key_count],0
+        je      .wait
+        call    now
+        mov     di,ax                   ; when it went down
+        mov     bx,1
+.more:  mov     cx,[key_count]
+        call    now
+        sub     ax,di
+        cmp     cx,bx
+        je      .same
+        mov     bx,cx
+        cmp     cx,2
+        jne     .third
+        mov     [key_delay],ax          ; the second one
+.third: cmp     cx,12
+        jne     .same
+        sub     ax,[key_delay]
+        mov     [key_rate],ax           ; ten more
+.same:  test    byte [key_last],80h
+        jnz     .up
+        cmp     ax,6*SECOND
+        jb      .more
+.up:    mov     ax,12
+        call    wait_steps
+.done:  call    key_unhook
+        mov     ah,1
+        int     16h
+        mov     bx,ax
+        jnz     .flush
+        xor     bx,bx
+.flush: mov     ah,1
+        int     16h
+        jz      .clear
+        mov     ah,0
+        int     16h
+        jmp     .flush
+.clear: mov     dx,1800h
+        push    bx
+        mov     ah,2
+        mov     bh,0
+        int     10h
+        mov     ax,0A20h
+        mov     bx,7
+        mov     cx,79
+        int     10h
+        pop     cx
+        pop     dx
+        mov     ah,2
+        mov     bh,0
+        int     10h
+        cmp     word [key_count],0
+        jne     .check
+        jmp     skipped
+.check: is      cx,3920h                ; 1: what INT 16h says
+        is      [key_first],39h
+        is      [key_last],0B9h
+        ret
+key_unhook:
+        push    es
+        push    byte 0
+        pop     es
+        cli
+        mov     ax,[vectors+9*4]
+        mov     [es:9*4],ax
+        mov     ax,[vectors+9*4+2]
+        mov     [es:9*4+2],ax
+        sti
+        pop     es
+        ret
+on_key: push    ax
+        mov     al,8Ch                  ; the last byte from the keyboard
+        call    system_read
+        xor     ah,ah
+        cmp     word [cs:key_count],0
+        jne     .later
+        mov     [cs:key_first],ax
+.later: mov     [cs:key_last],ax
+        test    al,80h
+        jnz     .end
+        inc     word [cs:key_count]
+.end:   pop     ax
+        jmp     far [cs:vectors+9*4]
+
+m_key_delay:
+        mov     ax,[key_delay]
+        jmp     short key_measured
+m_key_rate:
+        mov     ax,[key_rate]
+key_measured:
+        or      ax,ax
+        jnz     steps_measured
+        jmp     skipped
+steps_measured:                         ; as milliseconds
+        mov     bx,736                  ; 1.963
+        mul     bx
+        mov     bx,375
+        div     bx
+        jmp     measured
+
+; ---- the clock
+
+; Wait until the clock shows another second, at most 1.5 seconds. bl = the second
+next_second:
+        push    ax
+        push    cx
+        push    dx
+        call    now
+        mov     dx,ax
+        sys     0Ch
+        push    bx
+.wait:  sys     0Ch
+        pop     ax
+        push    ax
+        cmp     al,bl
+        jne     .end
+        call    now
+        sub     ax,dx
+        cmp     ax,3*SECOND/2
+        jb      .wait
+.end:   pop     ax
+        pop     dx
+        pop     cx
+        pop     ax
+        ret
+
+clock_save:
+        call    next_second
+        call    now
+        mov     [clock_at],ax
+        sys     0Ch
+        cmp     bh,59                   ; so that putting it back never needs a new day
+        jne     .ok
+        cmp     cl,23
+        jne     .ok
+        jmp     skipped
+.ok:    mov     [clock_time],bx
+        mov     [clock_time+2],cx
+        sys     0Eh
+        mov     [clock_date],bx
+        mov     [clock_date+2],cx
+        sys     10h
+        mov     [clock_alarm],bx
+        mov     [clock_alarm+2],cx
+        sys     09h
+        mov     [clock_flags],al
+        sys     0Bh
+        mov     [clock_valid],ah
+        or      byte [used],2
+        ret
+
+clock_back:
+        push    es
+        push    byte 0
+        pop     es
+        xor     bx,bx
+        sys     12h                     ; no routine for the alarm
+        pop     es
+        mov     al,0
+        sys     08h
+        call    next_second             ; whole seconds have passed now
+        call    now
+        sub     ax,[clock_at]
+        add     ax,SECOND/2
+        xor     dx,dx
+        mov     bx,SECOND
+        div     bx
+        mov     bx,[clock_time]
+        mov     cx,[clock_time+2]
+        add     al,bl
+.minutes:
+        cmp     al,60
+        jb      .set
+        sub     al,60
+        inc     bh
+        cmp     bh,60
+        jb      .minutes
+        mov     bh,0
+        inc     cl
+        jmp     .minutes
+.set:   mov     bl,al
+        sys     0Dh
+        mov     bx,[clock_date]
+        mov     cx,[clock_date+2]
+        sys     0Fh
+        mov     bx,[clock_alarm]
+        mov     cx,[clock_alarm+2]
+        sys     11h
+        mov     al,[clock_flags]
+        sys     08h
+        mov     al,[clock_valid]
+        sys     0Ah
+        ret
+
+c_registers:                            ; it returns what it was given
+        call    clock_save
+        call    next_second
+        mov     bx,2238h                ; 12:34:56
+        mov     cl,12
+        sys     0Dh
+        mov     bx,1903h                ; Tuesday, 25 September 1984
+        mov     cx,5409h
+        sys     0Fh
+        mov     bx,3B01h                ; 7:59:01
+        mov     cl,7
+        sys     11h
+        mov     al,1
+        sys     0Ah
+        mov     cl,99
+        sys     0Ch
+        is      bx,2238h                ; 1
+        xor     ch,ch
+        is      cx,12
+        sys     0Eh
+        is      bx,1903h                ; 3
+        is      cx,5409h
+        mov     cl,99
+        sys     10h
+        is      bx,3B01h                ; 5
+        xor     ch,ch
+        is      cx,7
+        sys     0Bh
+        mov     al,ah
+        and     ax,1
+        is      ax,1                    ; 7
+        mov     al,0
+        sys     0Ah
+        sys     0Bh
+        mov     al,ah
+        and     ax,1
+        is      ax,0                    ; 8
+        ret
+
+c_second:                               ; three seconds, 1% more or less
+        call    next_second
+        call    now
+        push    ax
+        call    next_second
+        call    next_second
+        call    next_second
+        call    now
+        pop     bx
+        sub     ax,bx
+        near_to ax,3*SECOND,16
+        ret
+
+new_day:                                ; bx, cx = date. It is one second to midnight.
+        push    bx
+        call    next_second
+        pop     bx
+        sys     0Fh
+        mov     bx,3B3Bh
+        mov     cl,23
+        sys     0Dh
+        call    next_second
+        ret
+
+c_calendar:
+        call    clock_save
+        mov     si,.table
+.next:  mov     bx,[si]
+        mov     cx,[si+2]
+        call    new_day
+        sys     0Ch
+        xor     ch,ch
+        or      cx,bx
+        is      cx,0                    ; midnight
+        sys     0Eh
+        is      bx,[si+4]               ; day, day of the week
+        is      cx,[si+6]               ; year, month
+        add     si,8
+        cmp     si,.end
+        jb      .next
+        ret
+.table  dw      1C03h,5402h, 1D04h,5402h        ; 28 February 1984
+        dw      1D04h,5402h, 0105h,5403h        ; 29 February 1984
+        dw      1C05h,5502h, 0106h,5503h        ; 28 February 1985
+        dw      1E07h,5404h, 0101h,5405h        ; 30 April, Saturday to Sunday
+        dw      1F02h,540Ch, 0103h,5501h        ; the end of 1984
+.end:
+
+m_year: call    clock_save
+        mov     bx,1F06h                ; 31 December 1999
+        mov     cx,630Ch
+        call    new_day
+        sys     0Eh
+        mov     al,ch
+        xor     ah,ah
+        jmp     measured
+
+on_alarm:
+        inc     word [cs:logged]
+        retf
+
+alarm_in_2:                             ; al = 4 with interrupt, 0 without
+        push    ax
+        call    next_second
+        mov     bx,0
+        mov     cl,12
+        sys     0Dh
+        mov     bx,2
+        sys     11h
+        pop     ax
+        sys     08h
+        ret
+
+c_alarm:
+        call    clock_save
+        mov     word [logged],0
+        mov     bx,on_alarm
+        sys     12h
+        mov     al,4
+        call    alarm_in_2
+        sys     09h
+        and     ax,6
+        is      ax,4                    ; 1
+        call    next_second
+        is      [logged],0              ; 2: too early
+        mov     ax,SECOND*5/4
+        call    wait_steps
+        is      [logged],1              ; 3: now
+        mov     ax,SECOND
+        call    wait_steps
+        is      [logged],1              ; 4: only once
+        mov     al,0
+        call    alarm_in_2
+        mov     ax,SECOND*5/2
+        call    wait_steps
+        is      [logged],1              ; 5: not if it is off
+        ret
+
+; ---- the disk controller (Intel 8272A). Nothing is ever written.
+
+; Take the controller away from the BIOS. The module interrupt is masked meanwhile.
+disk_start:
+        int     11h
+        test    al,1
+        jnz     .drive
+        jmp     skipped
+.drive: or      byte [used],4
+        xor     dx,dx                   ; a reset, and the times of the drive
+        mov     ah,0
+        int     13h
+        push    es
+        push    byte 40h
+        pop     es
+        mov     byte [es:40h],0         ; or the BIOS stops the motor after two seconds
+        pop     es
+        mov     dx,MASK
+        in      ax,dx
+        or      al,10h
+        out     dx,ax
+        inw     PORTS_OFF
+        mov     dx,DISK
+        mov     al,2                    ; motor of drive A
+        out     dx,al
+        mov     ax,SECOND
+        call    wait_steps
+        mov     bl,8                    ; the reset leaves an answer for each of the four drives
+.old:   mov     si,disk_move.sense
+        call    disk_send
+        call    disk_answer
+        cmp     cx,1
+        je      .none_left
+        dec     bl
+        jnz     .old
+.none_left:
+        inw     DISK_CLEAR
+        ret
+
+; The same with a disk in drive A: SECTORS has its first two sectors, read by the BIOS.
+disk_ready:
+        int     11h
+        test    al,1
+        jz      .none
+        or      byte [used],4
+        mov     di,3
+.try:   mov     ax,0202h
+        mov     bx,sectors
+        mov     cx,1
+        xor     dx,dx
+        push    di
+        int     13h
+        pop     di
+        jnc     .good
+        xor     dx,dx
+        mov     ah,0
+        int     13h
+        dec     di
+        jnz     .try
+.none:  jmp     skipped
+.good:  mov     di,copy_to
+        mov     cx,512
+        mov     ax,0A5A5h
+        rep     stosw
+        jmp     disk_start
+
+; Send the bytes at si, the first one says how many
+disk_send:
+        push    ax
+        push    cx
+        push    dx
+        lodsb
+        mov     cl,al
+        mov     ch,0
+.byte:  push    cx
+        mov     cx,20                   ; the controller needs 12 microseconds for its status
+        loop    $
+        mov     cx,3000
+        mov     dx,DISK_STATUS
+.wait:  in      al,dx
+        and     al,0C0h
+        cmp     al,80h
+        loopne  .wait
+        mov     dx,DISK_DATA
+        lodsb
+        out     dx,al
+        pop     cx
+        loop    .byte
+        mov     cx,20
+        loop    $
+        pop     dx
+        pop     cx
+        pop     ax
+        ret
+
+; Its answer goes to DISK_ANSWER, cx = how many bytes
+disk_answer:
+        push    ax
+        push    dx
+        push    di
+        mov     di,disk_result
+        mov     word [di],0EEEEh
+        mov     word [di+2],0EEEEh
+        mov     word [di+4],0EEEEh
+        mov     word [di+6],0EEEEh
+.next:  mov     cx,20
+        loop    $
+        mov     cx,3000
+        mov     dx,DISK_STATUS
+.wait:  in      al,dx
+        and     al,0C0h
+        cmp     al,0C0h
+        loopne  .wait
+        jne     .end
+        mov     dx,DISK_DATA
+        in      al,dx
+        stosb
+        mov     cx,20
+        loop    $
+        mov     dx,DISK_STATUS
+        in      al,dx
+        test    al,10h
+        jz      .end
+        cmp     di,disk_result+8
+        jb      .next
+.end:   mov     cx,di
+        sub     cx,disk_result
+        pop     di
+        pop     dx
+        pop     ax
+        ret
+
+; Wait at most 3 seconds for its interrupt, and end it. ax = 1 if it came
+disk_wait:
+        push    bx
+        push    dx
+        call    now
+        mov     bx,ax
+.wait:  mov     al,2                    ; the system controller sees it too
+        call    system_read
+        test    al,1
+        jz      .came
+        call    now
+        sub     ax,bx
+        cmp     ax,3*SECOND
+        jb      .wait
+        xor     ax,ax
+        jmp     short .end
+.came:  inw     DISK_CLEAR
+        mov     ax,1
+.end:   pop     dx
+        pop     bx
+        ret
+
+disk_go:                                ; a command that ends with an interrupt and an answer
+        call    disk_send
+        call    disk_wait
+        call    disk_answer
+        ret
+disk_move:                              ; a seek: the answer comes from Sense Interrupt Status
+        call    disk_send
+        call    disk_wait
+        mov     si,.sense
+        call    disk_send
+        call    disk_answer
+        ret
+.sense  db      1, 8
+
+disk_dma:                               ; read cx bytes to COPY_TO
+        push    ax
+        push    dx
+        mov     dx,DISK_COUNT
+        mov     ax,cx
+        dec     ax
+        out     dx,ax
+        outw    DMA1,8054h
+        outw    DMA1+2,0
+        mov     ax,cs
+        mov     bx,copy_to
+        call    linear
+        mov     ax,bx
+        push    dx
+        mov     dx,DMA1+4
+        out     dx,ax
+        pop     ax
+        add     dx,2
+        out     dx,ax
+        mov     ax,cx
+        mov     dx,DMA1+8
+        out     dx,ax
+        outw    DMA1+10,0A266h
+        pop     dx
+        pop     ax
+        ret
+
+f_unknown:                              ; commands that do not exist, and a question without a reason
+        call    disk_start
+        mov     si,.bad
+        call    disk_send
+        call    disk_answer
+        is      cx,1                    ; 1
+        mov     al,[disk_result]
+        xor     ah,ah
+        is      ax,80h
+        mov     si,disk_move.sense
+        call    disk_send
+        call    disk_answer
+        is      cx,1                    ; 3
+        mov     al,[disk_result]
+        xor     ah,ah
+        is      ax,80h
+        ret
+.bad    db      1, 1
+
+f_track0:
+        call    disk_start
+        mov     si,.home
+        call    disk_send
+        call    disk_wait
+        is      ax,1                    ; 1: it says when it is there
+        inw     DISK_STATUS
+        and     ax,0DFh
+        is      ax,81h                  ; 2: ready for a command, but drive A is seeking
+        mov     si,disk_move.sense
+        call    disk_send
+        call    disk_answer
+        is      cx,2
+        is      [disk_result],0020h     ; 4: seek end, no error, track 0
+        mov     cx,20
+        loop    $
+        inw     DISK_STATUS
+        and     ax,0DFh
+        is      ax,80h                  ; 5
+        ret
+.home   db      2, 7,0
+
+f_seek: call    disk_start
+        mov     si,f_track0.home
+        call    disk_move
+        mov     si,.away
+        call    disk_move
+        is      [disk_result],0520h     ; 1: track 5
+        mov     si,.drive
+        call    disk_send
+        call    disk_answer
+        mov     al,[disk_result]
+        and     ax,17h
+        is      ax,0                    ; 2: drive A, head 0, not at track 0
+        mov     si,.back
+        call    disk_move
+        is      [disk_result],0020h
+        mov     si,.drive
+        call    disk_send
+        call    disk_answer
+        mov     al,[disk_result]
+        and     ax,17h
+        is      ax,10h                  ; 4: at track 0
+        ret
+.away   db      3, 0Fh,0,5
+.back   db      3, 0Fh,0,0
+.drive  db      2, 4,0
+
+disk_home:                              ; for the tests that read
+        call    disk_ready
+        mov     si,f_track0.home
+        jmp     disk_move
+
+f_id:   call    disk_home
+        mov     si,.command
+        call    disk_go
+        is      ax,1                    ; 1
+        is      cx,7
+        is      [disk_result],0         ; 3: no error
+        mov     al,[disk_result+2]
+        xor     ah,ah
+        is      ax,0
+        is      [disk_result+3],0       ; 5: track 0, head 0
+        mov     al,[disk_result+5]
+        dec     al
+        cmp     al,10
+        sbb     ax,ax
+        is      ax,-1                   ; 6: a sector from 1 to 10
+        mov     al,[disk_result+6]
+        xor     ah,ah
+        is      ax,2                    ; 7: of 512 bytes
+        ret
+.command db     2, 4Ah,0
+
+f_read: call    disk_home
+        mov     cx,512
+        call    disk_dma
+        mov     si,.command
+        call    disk_go
+        is      ax,1                    ; 1
+        is      cx,7
+        is      [disk_result],0         ; 3: no error
+        is      [disk_result+2],0
+        is      [disk_result+4],0200h   ; 5: sector 2 would be next
+        inw     DMA1+8
+        is      ax,0
+        mov     si,copy_to
+        mov     di,sectors
+        mov     cx,256
+        repe    cmpsw
+        is      [si-2],[di-2]           ; 7: the same as from the BIOS
+        is      [copy_to+512],0A5A5h    ; 8: and no more
+        ret
+.command db     9, 66h,0, 0,0,1,2, 9,2Ah,0FFh
+
+f_two:  call    disk_home
+        mov     cx,1024
+        call    disk_dma
+        mov     si,f_read.command
+        call    disk_go
+        is      ax,1                    ; 1
+        is      [disk_result],0
+        is      [disk_result+4],0300h
+        mov     si,copy_to
+        mov     di,sectors
+        mov     cx,512
+        repe    cmpsw
+        is      [si-2],[di-2]           ; 4
+        ret
+
+f_missing:                              ; there is no sector 77
+        call    disk_home
+        mov     cx,512
+        call    disk_dma
+        mov     si,.command
+        call    disk_go
+        is      ax,1                    ; 1: it gives up
+        is      [disk_result],0440h     ; 2: stopped, no data
+        is      [copy_to],0A5A5h
+        ret
+.command db     9, 66h,0, 0,0,77,2, 77,2Ah,0FFh
+
+f_end:  call    disk_home               ; more bytes than the last sector has
+        mov     cx,1024
+        call    disk_dma
+        mov     si,.command
+        call    disk_go
+        is      ax,1
+        is      [disk_result],8040h     ; 2: stopped, end of track
+        is      [copy_to+512],0A5A5h
+        ret
+.command db     9, 66h,0, 0,0,1,2, 1,2Ah,0FFh
+
+m_turn: call    disk_home               ; milliseconds for 10 turns: the same sector 11 times
+        mov     cx,11
+.next:  push    cx
+        cmp     cx,10
+        jne     .read
+        call    now
+        mov     [spare],ax
+.read:  mov     cx,512
+        call    disk_dma
+        mov     si,f_read.command
+        call    disk_go
+        pop     cx
+        cmp     word [disk_result],0
+        je      .good
+        jmp     skipped
+.good:  loop    .next
+        call    now
+        sub     ax,[spare]
+        jmp     steps_measured
+
+m_seek: call    disk_start              ; milliseconds from track 0 to track 20
+        mov     si,f_track0.home
+        call    disk_move
+        call    now
+        push    ax
+        mov     si,.far
+        call    disk_move
+        call    now
+        pop     bx
+        sub     ax,bx
+        jmp     steps_measured
+.far    db      3, 0Fh,0,20
+
 ; ---------------------------------------------------------------- text
 
 text_screen:
@@ -3146,6 +4127,9 @@ result: mov     bp,sp                   ; one line from the result that RUN_PAGE
         je      .text
         cmp     al,3
         je      .value
+        mov     dx,skip_text
+        cmp     al,0
+        je      .text
         mov     dx,fail_text
         call    print
         mov     al,[bp+1]
@@ -3262,7 +4246,8 @@ menu_text   db  'MINDSET ACCURACY TEST',13,10,10
             db  '1  Processor',13,10
             db  '2  Timers, interrupts and DMA',13,10
             db  '3  Graphics chip',13,10
-            db  '4  Display',13,10,10
+            db  '4  Display',13,10
+            db  '5  Sound, keyboard, clock and disk',13,10,10
             db  'A  All of them',13,10
             db  'S  Summary to send in',13,10
             db  'Esc  End',13,10,10,'$'
@@ -3270,6 +4255,7 @@ running_text db 'The picture changes for some seconds.',13,10,'$'
 summary_text db 'MINDSET ACCURACY TEST',13,10,10
             db  '. passed   1-9, A-Z error code   ? not run   then the measured values',13,10,10,'$'
 key_text    db  'Press a key.$'
+skip_text   db  'not run',13,10,'$'
 pass_text   db  'pass'
 line_text   db  13,10,'$'
 fail_text   db  'FAIL $'
@@ -3282,10 +4268,13 @@ title1      db  '1  PROCESSOR',13,10,'$'
 title2      db  '2  TIMERS, INTERRUPTS AND DMA',13,10,'$'
 title3      db  '3  GRAPHICS CHIP',13,10,'$'
 title4      db  '4  DISPLAY',13,10,'$'
+title5      db  '5  SOUND, KEYBOARD, CLOCK AND DISK',13,10,'$'
+space_text  db  'Hold the space bar for two seconds, then let go.$'
 
-pages       dw  page1, page2, page3, page4
+pages       dw  page1, page2, page3, page4, page5
 titles      dw  title1, results, title2, results+24*RESULT
             dw  title3, results+48*RESULT, title4, results+72*RESULT
+            dw  title5, results+96*RESULT
 
 page1:  test_   t_opcodes,'Opcodes that do not exist'
         test_   t_bound,'BOUND'
@@ -3373,13 +4362,37 @@ page4:  test_   d_frame,'Length of a frame'
         test_   m_picture,'Line 0 to line 199'
         test_   m_status,'Display register 5'
         dw      0
+page5:  test_   s_status,'Status of the sound chip'
+        test_   s_modes,'Sound modes and registers'
+        test_   k_lights,'Lights'
+        test_   k_key,'Space bar'
+        test_   c_registers,'Setting the clock'
+        test_   c_second,'Speed of the clock'
+        test_   c_calendar,'Calendar'
+        test_   c_alarm,'Alarm'
+        test_   f_unknown,'Unknown disk commands'
+        test_   f_track0,'Back to track 0'
+        test_   f_seek,'Seek'
+        test_   f_id,'Read ID'
+        test_   f_read,'Read a sector'
+        test_   f_two,'Read two sectors'
+        test_   f_missing,'Missing sector'
+        test_   f_end,'End of the track'
+        test_   m_sound_data,'Sound chip takes 10 bytes, microseconds'
+        test_   m_key_delay,'First repeat of a key, ms'
+        test_   m_key_rate,'Ten more repeats, ms'
+        test_   m_year,'Year after 99'
+        test_   m_turn,'Ten turns of the disk, ms'
+        test_   m_seek,'Seek over 20 tracks, ms'
+        dw      0
+silence:        times 52 db 0
         align   2
 end:                                    ; what follows is not part of the file
 
         absolute end
         alignb  2
 bss:
-results:        resb 96*RESULT
+results:        resb 120*RESULT
 results_end:
 vectors:        resw 40h
                 resw STATE              ; must follow the vectors
@@ -3421,6 +4434,19 @@ flyback_count:  resw 1
 length:         resw 1
 gap:            resw 1
 sum:            resw 4
+key_count:      resw 1
+key_first:      resw 1
+key_last:       resw 1
+key_delay:      resw 1
+key_rate:       resw 1
+clock_at:       resw 1
+clock_time:     resw 2
+clock_date:     resw 2
+clock_alarm:    resw 2
+clock_flags:    resb 1
+clock_valid:    resb 1
+disk_result:    resb 8
+used:           resb 1                  ; to put back: 1 = sound, 2 = clock, 4 = disk
 page:           resb 1
 step:           resb 1
 kind:           resb 1
@@ -3434,6 +4460,8 @@ wanted:         resb PICTURE
 copy_from:      resb 1000
 copy_to:        resb 1000
 copy_end:
+                resb 30                 ; two sectors fit after copy_to
+sectors:        resb 1024
 bss_end:
                 resb 600
 stack_end:
