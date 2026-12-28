@@ -11,12 +11,16 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.x"]      # the oldest that the tools support, and the newest
+        include:
+          - python: "3.9"           # the oldest that the tools support
+            system: ubuntu-24.04    # newer systems do not have it
+          - python: "3.x"           # the newest
+            system: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
