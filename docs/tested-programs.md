@@ -99,13 +99,36 @@ Norton's `SI` 4.50 calls the machine 2.5 times as fast as an IBM XT. The speeds 
 | MS-DOS 3.20: `ASSIGN`, `CHKDSK`, `FC` | "Incorrect DOS version" | The same |
 | PC-DOS 3.00: `BASICA`, `COMP`, `SHARE` | "Incorrect DOS version" | The same |
 | MS-DOS 4: `FC` | "Incorrect DOS version" | The same |
-| MS-DOS 4: `ATTRIB`, `CHKDSK`, `COMMAND`, `DEBUG`, `EDLIN`, `MEM`, `MODE`, `SORT`, `TREE`, `XCOPY` | **Hang** | Probably `INT 2Fh`: they check the version too, but then call it, and DOS 2.11 has nothing there |
-| `KEYB` of MS-DOS 3.30, `KEYBUK` of 3.20 | **Hang** | Not known for certain, probably `INT 2Fh` as well |
+| MS-DOS 4: `ATTRIB`, `CHKDSK`, `COMMAND`, `DEBUG`, `EDLIN`, `MEM`, `MODE`, `SORT`, `TREE`, `XCOPY` | **Hang** | `INT 2Fh`: they check the version too, but then call it, and DOS 2.11 has nothing there |
+| `KEYB` of MS-DOS 3.30, `KEYBUK` of 3.20 | **Hang** | `KEYBUK`: `INT 2Fh` as well. `KEYB`: probably the same |
 | `BASIC` and `BASICA` of PC-DOS 1.00 | **Hang** | Most of IBM's BASIC sits in the PC's own ROM. Use GW-BASIC |
-| `LIST` 5 | Garbled text on BIOS 1.07, **fine on 2.10** | Not known. It waits for port `3DAh` before every character |
-| `OPTIMIZE` | Shows nothing for a minute | Not known |
+| `LIST` 5 | Garbled text on BIOS 1.07, **fine on 2.10** | It reads the number of columns at `0040:004A` as two bytes, as on a PC. BIOS 1.07 keeps something else in the second one, so `LIST` counts 848 columns instead of 80. 2.10 puts a 0 there |
+| `OPTIMIZE` | **Hangs** | It scrambles its own code. The first obstacle is a fault of the emulator, see below. What stops it after that is not known |
 
-The reasons come from reading parts of the code, not from following each program to the place where it hangs. Of the MS-DOS 4 programs, only `MEM` was tried on 2.10 as well, where it also hung.
+`ATTRIB`, `MEM`, `TREE` and `XCOPY` of MS-DOS 4, `JOIN`, `KEYBUK`, `LIST` and `OPTIMIZE` were followed to the place where they fail, with the [hang finder](../tools/README.md#hang-finder). The other reasons come from reading parts of the code. Of the MS-DOS 4 programs, only `MEM` was tried on 2.10 as well, where it also hung.
+
+**`OPTIMIZE` and the emulator:** the program changes the instruction that comes next. A real processor has fetched that one already and runs the old version. Mindset_Rust 0.1.3 runs the new one, and the program jumps into nowhere. With a trial change to the emulator it got past that point and stopped at a later one. So a real Mindset may do better here.
+
+## GEM
+
+GEM 1.2 (the edition for Tandy computers) hangs when started from its own first disk. The [hang finder](../tools/README.md#hang-finder) showed two reasons, and **with both repaired it works**, on BIOS 1.07 and 2.10:
+
+1. **No picture driver.** `ASSIGN.SYS` on the first disk names `TD2000H3`, a driver that is not on that disk. GEM does not notice, gets a screen of size 0 and calculates forever. The driver for the Tandy 1000 works.
+2. **No mouse driver.** GEM calls `INT 33h`, where MS-DOS 2.11 has nothing. [`mouse.asm`](../tools/README.md#mouse-driver-for-pc-programs) is a driver for the Mindset's own mouse.
+
+The disk held `GEMVDI.EXE`, `GEM.EXE`, `GEM.RSC`, `DESKTOP.APP`, `DESKTOP.RSC`, `DESKHI.ICN`, `DESKLO.ICN`, `TD1000H3.SYS`, `IBMLSS10.FNT`, `IBMLSS14.FNT`, `DESKFPY.INF` renamed to `DESKTOP.INF`, `MOUSE.COM`, and this `ASSIGN.SYS`:
+
+```
+01 TD1000H3;Tandy 1000
+  IBMLSS10;
+  IBMLSS14;
+```
+
+Start it with `MOUSE` and then `GEMVDI`. The pointer moves, menus open, a double-click opens a disk, windows can be dragged, and *Quit* goes back to MS-DOS. A small program without graphics was started from the desktop and came back to it. GEM's own programs, such as GEM Paint, were not tried. The pointer moves in small jumps, because the driver looks at the mouse only 18 times a second.
+
+Without a mouse, [`nomouse.asm`](../tools/examples/nomouse.asm) in place of `MOUSE` answers that there is none. The desktop then appears, but there is little to do in it.
+
+All this was in the emulator. Neither GEM nor the driver has run on a real Mindset. GEM also takes `INT EFh` away from the Mindset's own graphics, so expect trouble with Mindset programs until you restart.
 
 ## How Well the Checker Did
 
@@ -121,6 +144,8 @@ These programs were also a test for [`pccheck.py`](../tools/README.md#pc-program
 - **It cannot tell** when a program is packed in a way that it cannot undo.
 - **It misses** `LIST`, `ATTRIB` and `JOIN` of MS-DOS 3.30, GEM's `GEMVDI`, and a driver for *Doom* over a serial cable.
 - **False alarms:** CopyWrite drives the floppy controller, so its copying may well fail. `CHKCPU` and the network driver `PDIPX` call `INT 2Fh`, and ran anyway. A small test program mentions a DOS version.
+
+GEM counts as failing in this table, because it was made before GEM was repaired.
 
 "Working" is generous for the other programs: many only got as far as asking for a missing file, driver or graphics card. 35 more were left out, because they are parts of something bigger or we could not judge them. The demo *Area 5150* is most of these.
 

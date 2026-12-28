@@ -29,6 +29,8 @@ Tools for making sound, pictures, animations, levels and disks for the 1984 Mind
 | [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
+| [`hangfind.py`](hangfind.py) | Run a program in an emulator and show where it hangs and what it waits for |
+| [`mouse.asm`](examples/mouse.asm) | A driver that lets PC programs use the Mindset's mouse |
 | [`unpack.py`](unpack.py) | Undo EXEPACK and LZEXE, which many PC programs are packed with |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
 | [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
@@ -540,6 +542,76 @@ It looks for:
 
 **Take the answer as a hint.** A program may contain code for hardware that it never uses on your machine, or work out an address in a way the checker cannot follow. It does not check for copy protection. A program may need more memory once it runs.
 
+## Hang finder
+
+```bash
+./hangfind.py GAME.EXE --bios boot.rom --dos dos.imd
+./hangfind.py LIST.COM --args notes.txt --with notes.txt --bios boot.rom --dos dos.imd
+./hangfind.py GEMVDI --disk gem.img --bios boot.rom --dos dos.imd --screenshot gem.png
+```
+
+It runs the program in [Mindset_Rust](#trying-programs-in-an-emulator) without a window, and explains how it ended. You need the emulator, your own `boot.rom` and a disk that starts MS-DOS. The program and the files after `--with` go on a new disk in drive B; `--disk` uses a copy of a disk you have. For example, `MEM` of MS-DOS 4:
+
+```
+It hangs: the processor has left the program and runs through memory that is no code.
+It first went astray at 0000:0000. The program's last steps before that:
+
+  0B3C:0185  mov ax,0x122e
+  0B3C:0188  mov dl,0
+  0B3C:018A  int 0x2f  ; INT 2Fh, AH=12h
+
+So INT 2Fh, AH=12h is the last thing it asked for. Nothing useful is installed there.
+```
+
+| Answer | Meaning |
+| :--- | :--- |
+| No hang: the program ended by itself | MS-DOS got control back |
+| No hang: it waits for a key | Send one with `--type` to go on |
+| It hangs: it goes round in a small loop | The loop follows, with the ports, memory and registers it looks at |
+| It hangs: the processor has left the program | It called or jumped to a place without code |
+| It is inside MS-DOS or the BIOS | With the program's last steps before that |
+| Probably no hang | It is still busy. Allow more time with `--seconds` |
+
+- **Time:** the program gets 30 seconds of Mindset time. That takes one to two minutes here, less with a smaller `--seconds`.
+- **Keys:** `--type 3000:x` presses `x` at picture 3000. There are 60 pictures in a second, and the program starts at 2700. If your MS-DOS disk needs longer to start, raise `--start`.
+- **The emulator** is looked for in the `PATH`, in the variable `MINDSET_RUST` and in the Applications folder. `--emulator` names another one.
+- **`?` instead of an instruction** means that the code is in none of the files. The program has unpacked or scrambled it.
+- It shows what the **emulator** does, and that has faults of its own. A long calculation in a small loop also looks like a hang.
+- Your disks are not changed. `IBM80` and `SETEQUIP` are run first if the MS-DOS disk has them.
+
+**No mouse:** a program that hangs at `INT 33h` wants a mouse driver. Give it the [one below](#mouse-driver-for-pc-programs). If you have no mouse, assemble [`examples/nomouse.asm`](examples/nomouse.asm) and start that first. It answers that there is no mouse.
+
+## Mouse driver for PC programs
+
+```bash
+yasm -f bin examples/mouse.asm -o mouse.com          # nasm works too
+./makedisk.py create mouse.img mouse.com
+```
+
+[`examples/mouse.asm`](examples/mouse.asm) lets PC programs under MS-DOS 2.11 use the Mindset's own mouse. Type `MOUSE` once, before the program. It stays in memory until you restart and takes 2.4 KB. With it, [GEM 1.2](../docs/tested-programs.md#gem) can be used.
+
+It answers `INT 33h` like Microsoft's driver:
+
+| Function | What it does |
+| :--- | :--- |
+| `0` | Start afresh, and say that there is a mouse with two buttons |
+| `1`, `2` | Show and hide the pointer |
+| `3`, `4` | Ask for position and buttons, set the position |
+| `5`, `6` | How often a button was pressed or let go, and where |
+| `7`, `8` | Limits for the pointer, across and down |
+| `9`, `0Ah` | Shape of the pointer in graphics and in text |
+| `0Bh` | Movement since the last time |
+| `0Ch` | Call the program when the mouse moves or a button changes |
+| `0Fh` | Speed |
+
+- **Which socket?** It finds out when you first move or click. With a joystick in the other socket that works too. If it goes wrong, say `MOUSE A` or `MOUSE B`.
+- **The pointer** appears in the PC's text modes and in modes 4, 5 and 6. In the Mindset's own modes the driver draws none. Programs such as GEM draw their own. In text, use `MODE 80` or `IBM80` first.
+- **How it works:** it asks the BIOS (`INT EEh`, `AH=1Fh`) at each tick of the timer, `INT 08h`. It does not touch the keyboard's interrupts `0Fh` and `09h`.
+- **18 times a second** is not much, so the pointer of a program that waits to be called moves in small jumps. A click shorter than 1/18 second can get lost. Programs that keep asking for the position get it fresh each time.
+- **It stops working** while a program has the timer interrupt for itself, or takes over the keyboard interrupt `INT 09h` without calling the BIOS. The [`joystick` patch](#bios) should help with the second.
+- **Not there:** the blinking cursor as a pointer (function `0Ah` with `BX=1` gives the usual block), a light pen, and functions above `0Fh`. They change nothing.
+- It cannot tell whether a mouse is plugged in, and always says yes.
+
 ## Unpacking PC programs
 
 ```bash
@@ -679,6 +751,8 @@ Do you have a Mindset? [Testing on a Real Mindset](../docs/real-mindset-testing.
 - `hwtest.py`: every test was run in Mindset_Rust on both BIOS versions, and the automatic one also from MS-DOS and with 32 to 512 KB of memory. A modified emulator and damaged ROM files supplied faults: wrong BIOS and cartridge checksums, a stuck bit in memory and in display memory, two joined address lines, stopped interrupts and a disk taken out halfway. All were reported. For stuck bits and dead chips at `08000` to `3FFFF` it named the right chips in all the cases tried, except that a dead chip at `08000`, where the program itself runs, stopped it. The chip names come from [Mindset's own diagnostic program](../docs/repair-guide.md#finding-a-bad-memory-chip). With an address line stuck low, the program hung during the memory test. It has **not** been run on a real Mindset, so treat a failure as a hint, not as proof.
 - `gameloader.py`: Flight Simulator 2.1 and 2.12 (Tandy) reached the runway in Mindset_Rust on both BIOS versions, from a changed disk, the start-up disk and the cartridge. With 2.1 we also took off. No other game was tried.
 - `pccheck.py` was compared with what programs did in Mindset_Rust. Of the 101 programs that it was improved with, it warned about 27 of the 30 that failed and 1 of the 71 that worked. Of 68 others, it warned about 14 of the 22 that failed and 3 of the 46 that worked, and could not tell for 17 ([details](../docs/tested-programs.md#how-well-the-checker-did)).
+- `hangfind.py` was tried in Mindset_Rust 0.1.3 with MS-DOS 2.11 on `LIST`, `OPTIMIZE`, GEM and eight other programs, two of which did not hang. What it found is in the [list of tested programs](../docs/tested-programs.md). `nomouse.asm` was tried with GEM only.
+- `mouse.asm` was run in Mindset_Rust under MS-DOS 2.11 on BIOS 1.07 and 2.10. In GEM 1.2 the pointer moved, menus opened, a double-click opened a disk, a window was dragged, a program was started and came back, and *Quit* ended GEM. A small test program and `MOUSE1.COM`, an old test for Microsoft's driver, showed the right positions, clicks, events and pointers. The mouse was tried in both sockets, also with a joystick in the other. The unit tests run the driver in a small imitation of the processor. No other PC program was tried. A few letters typed while the mouse was moving got lost, but the same ones without the driver. It has **not** been run on a real Mindset or with a real mouse.
 - `unpack.py` unpacked 24 programs. Eight of them were run in Mindset_Rust before and after, and showed the same screens. For one, an unpacked version by somebody else exists: the program inside is the same.
 - `bootrom.py` was tested with made-up data, not real ROMs.
 

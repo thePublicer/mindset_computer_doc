@@ -49,7 +49,8 @@ RULES = {
     "mode": (LIMIT, "sets a screen mode that the Mindset does not have"),
     "retrace": (NOTE, "watches port 3DAh; it may crawl, run too fast or, on BIOS 1.07, garble its text"),
     "mask": (NOTE, "uses the PC's interrupt mask, which has no effect"),
-    "gem": (STOP, "needs GEM, whose INT EFh the Mindset uses for its own graphics"),
+    "gem": (STOP, "needs GEM, which starts here only with some help and takes over INT EFh, the "
+                  "Mindset's own graphics"),
     "fpu": (NOTE, "has instructions for a math coprocessor, which the Mindset does not have"),
     "mono": (NOTE, "knows monochrome cards; choose CGA if it asks"),
     "ega": (NOTE, "knows EGA or VGA cards; choose CGA if it asks"),

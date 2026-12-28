@@ -77,7 +77,8 @@ Mostly the same as on an IBM PC. Rows marked with **M** are the Mindset's own.
 | `1E–3D` | 32 | Keys waiting. During the start, the word at `1E` collects [failed tests](bios-walkthrough.md) |
 | `3E–48` | 11 | Floppy drives: motor, result of the last command |
 | `49` | 1 | PC screen mode |
-| `4A` | 2 | Characters in a line: 40 or 80 |
+| `4A` | 1 | Characters in a line: 40 or 80 |
+| `4B` | 1 | 0 in BIOS 2.10, as on a PC. **M** In 1.07 a value of the BIOS for the screen, 3 in our 80-column test. A [PC program](pc-compatibility.md#what-is-different) that reads both bytes as one number gets it wrong |
 | `4C` | 2 | Bytes in one text page |
 | `4E` | 2 | Start of the page on the screen |
 | `50–5F` | 16 | Cursor position on each page: column, then line |

@@ -18,7 +18,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer, unpack  # noqa: E401,E402
+import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, transfer, unpack  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 
@@ -1271,7 +1271,7 @@ class Embedded(unittest.TestCase):
     def test_no_386_jumps(self):
         """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
         with tempfile.TemporaryDirectory() as d:
-            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest"):
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse"):
                 listing = os.path.join(d, "x.lst")
                 subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),
                                 "-o", os.path.join(d, "x"), "-l", listing], check=True)
@@ -2186,6 +2186,501 @@ class Unpack(unittest.TestCase):
                 unpack.unpack(data)
         text = plain + b"Packed file is corrupt"                 # LINK.EXE only knows the words
         self.assertIsNone(unpack.packer(text))
+
+
+class HangFinder(unittest.TestCase):
+    PSP = 0x84C
+    BASE = PSP * 16 + 0x100
+
+    def line(self, off, seg=None, **regs):
+        seg = self.PSP if seg is None else seg
+        have = dict.fromkeys(hangfind.REGS, 0)
+        have.update(ds=seg, es=seg, ss=seg, sp=0xFFFE, flags=0xF202, cs=seg, ip=off)
+        have.update(regs)
+        have["at"] = (have["cs"] * 16 + have["ip"]) & 0xFFFFF
+        return ("{at:05X} AX={ax:04X} BX={bx:04X} CX={cx:04X} DX={dx:04X} SP={sp:04X} BP={bp:04X} "
+                "SI={si:04X} DI={di:04X} DS={ds:04X} ES={es:04X} SS={ss:04X} CS:IP={cs:04X}:{ip:04X} "
+                "F={flags:04X}\n").format(**have).encode()
+
+    def explain(self, program, end, start=None, bios=None, files=None):
+        """Report on made-up logs: of the last pictures, and from the start."""
+        tail = hangfind.Tail([b"OUT 9000.1 <- 084C\n"] + end)
+        code = hangfind.Code(self.PSP, "T.COM", {"T.COM": program, **(files or {})}, bios)
+        again = lambda: hangfind.approach([b"OUT 9000.1 <- 084C\n"] + (start or []) + end, tail)
+        return "\n".join(hangfind.report(tail, again, code, 30))
+
+    def test_waits_for_a_port(self):
+        program = bytes.fromhex("BADA03 EC A801 75FB C3")       # until bit 0 of port 3DAh is clear
+        loop = [self.line(0x103, dx=0x3DA), b"IN  03DA.1 -> 0009\n", self.line(0x104, dx=0x3DA, ax=9),
+                self.line(0x106, dx=0x3DA, ax=9)] * 50
+        text = self.explain(program, loop, [self.line(0x100)])
+        for part in ("It hangs", "of T.COM", "reads port 03DAh", "gets 09h", "test al,1", "mov dx,0x3da",
+                     "50x", "finds 9h in al every time"):
+            self.assertIn(part, text)
+        self.assertNotIn("switched off", text)
+        self.assertIn("switched off", self.explain(program, [x.replace(b"F=F202", b"F=F002") for x in loop]))
+
+    def test_waits_for_a_key(self):
+        bios = disasm.Program(bytes(0x8000), 0xF8000, 0xF800, [], "bios")
+        bios.names[0xF85F0] = "int16_keyboard"
+        text = self.explain(bytes.fromhex("B400 CD16 EBFA"), [self.line(0x607, 0xF800)] * 50,
+                            [self.line(0x100), self.line(0x102)], bios)
+        self.assertIn("No hang: it waits for a key", text)
+        polls = [self.line(0x100), self.line(0x102, ax=0x100), self.line(0x104, ax=0x100)] * 30
+        self.assertIn("whether a key was pressed", self.explain(bytes.fromhex("B401 CD16 74FA"), polls))
+
+    def test_missing_driver(self):
+        lost = [self.line(n, 0) for n in range(0, 40, 2)]
+        text = self.explain(bytes.fromhex("33C0 90 CD33 C3"), lost,
+                            [self.line(0x100), self.line(0x102), self.line(0x103)])
+        for part in ("left the program", "astray at 0000:0000", "INT 33h", "nomouse.asm"):
+            self.assertIn(part, text)
+
+    @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
+    def test_nomouse(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "n.com")
+            subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin",
+                            os.path.join(TOOLS, "examples", "nomouse.asm"), "-o", out], check=True)
+            with open(out, "rb") as f:
+                data = f.read()
+        dx = struct.unpack_from("<H", data, 4)[0] - 0x100
+        self.assertEqual((data[:3], data[dx:][:1], data[-1:], len(data)), (b"\xB8\x33\x25", b"\x31", b"\xCF", 16))
+
+    def test_program_that_changes_itself(self):
+        program = bytes.fromhex("90 90 90 90 E90001 90")        # the jmp became something else
+        text = self.explain(program, [self.line(0, 0)] * 9, [self.line(n) for n in range(0x100, 0x105)] +
+                            [self.line(0x107)])
+        self.assertIn("the program has changed it", text)
+
+    def test_ended_and_never_started(self):
+        end = [b"OUT 9002.1 <- 084C\n", self.line(0x104)]
+        self.assertIn("ended by itself", self.explain(b"\xC3", end))
+        tail = hangfind.Tail([self.line(0, 0x700)])
+        self.assertIn("never started", hangfind.report(tail, None, None, 30)[0])
+
+    def test_finds_code_loaded_anywhere(self):
+        driver = bytes(random.Random(1).randrange(256) for _ in range(300)) + bytes.fromhex(
+            "8B4606 3D0100 7409 D17E06 FF060221 EBEF")
+        at = 0x3000
+        loop = [self.line(at + n, bp=0x100) for n in (0, 3, 6, 8, 11, 15)] * 20
+        text = self.explain(b"\xC3", loop, files={"X.SYS": driver})
+        self.assertIn("of X.SYS", text)
+        self.assertIn("finds 0h in ax", text)
+
+    def test_start_disk(self):
+        dos = makedisk.create([("COMMAND.COM", b"x", 0), ("IBM80.COM", b"y", 0), ("AUTOEXEC.BAT", b"z", 0)])
+        got = {p: d for p, _, _, d in makedisk.read(hangfind.start_disk(dos, "list a.txt"))}
+        self.assertEqual(got["AUTOEXEC.BAT"].split(),
+                         b"echo off a:IBM80 b: a:hf1 list a.txt a:hf2".split())
+        with self.assertRaisesRegex(ToolError, "COMMAND.COM"):
+            hangfind.start_disk(makedisk.blank(), "x")
+
+    @unittest.skipIf(os.name == "nt", "uses a script as the emulator")
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            def put(name, data):
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(data)
+                return os.path.join(d, name)
+            fake = put("emulator", b"#!/bin/sh\ncat '%s' >&2\n" % os.path.join(d, "log").encode())
+            os.chmod(fake, 0o755)
+            put("log", b"OUT 9000.1 <- 084C\n" + (self.line(0x100) * 20))
+            args = [put("T.COM", b"\xEB\xFE"), "--bios", put("b.rom", bytes(64)), "--emulator", fake,
+                    "--dos", put("d.img", makedisk.create([("COMMAND.COM", b"x", 0)]))]
+            out = io.StringIO()
+            with mock.patch.object(sys, "argv", ["hangfind.py"] + args), contextlib.redirect_stdout(out):
+                hangfind.main()
+            self.assertIn("jmp 0x100", out.getvalue())
+            self.assertIn("never end by itself", out.getvalue())
+            put("emulator", b"#!/bin/sh\necho no such ROM >&2; exit 1\n")
+            with mock.patch.object(sys, "argv", ["hangfind.py"] + args), \
+                    self.assertRaisesRegex(ToolError, "no such ROM"):
+                hangfind.main()
+
+
+class SmallCpu:
+    """Just enough of an 80186 to run mouse.asm, through the disassembler's text. INT 21h, INT EEh
+    and everything in segment F000 are Python functions."""
+    WORDS = ("ax", "cx", "dx", "bx", "sp", "bp", "si", "di")
+
+    def __init__(self, program, seg=0x1000):
+        self.mem = bytearray(1 << 20)
+        self.r = dict.fromkeys(self.WORDS + ("ip", "cf", "zf", "sf", "of"), 0)
+        self.r.update(dict.fromkeys(("cs", "ds", "es", "ss"), seg), sp=0xFFF0)
+        self.mem[seg * 16 + 256:seg * 16 + 256 + len(program)] = program
+        self.mouse, self.vectors, self.printed, self.events = [], {}, "", []
+        self.ended = None
+
+    def word(self, at, value=None):
+        if value is None:
+            return struct.unpack_from("<H", self.mem, at)[0]
+        struct.pack_into("<H", self.mem, at, value & 0xFFFF)
+
+    def push(self, value):
+        self.r["sp"] = (self.r["sp"] - 2) & 0xFFFF
+        self.word(self.r["ss"] * 16 + self.r["sp"], value)
+
+    def pop(self):
+        value = self.word(self.r["ss"] * 16 + self.r["sp"])
+        self.r["sp"] = (self.r["sp"] + 2) & 0xFFFF
+        return value
+
+    def address(self, text):
+        seg, body = re.fullmatch(r"\[(?:(\w\w):)?(.+)\]", text).groups()
+        off = sum(int(sign + "1") * (self.r[t] if t in self.r else int(t, 0))
+                  for sign, t in re.findall(r"([+-]?)(\w+)", body))
+        return self.r[seg or ("ss" if "bp" in body else "ds")] * 16 + (off & 0xFFFF)
+
+    def size(self, *args):
+        return 1 if any(a.startswith("byte") or a in ("al", "ah", "bl", "bh", "cl", "ch", "dl", "dh")
+                        for a in args) else 2
+
+    def get(self, a, size=2):
+        a = a.split(" ")[-1]
+        if a in self.r:
+            return self.r[a]
+        if a[0] == "[":
+            at = self.address(a)
+            return self.mem[at] if size == 1 else self.word(at)
+        if a[0].isdigit() or a[0] == "-":
+            return int(a, 0) & (0xFF if size == 1 else 0xFFFF)
+        return self.r[a[0] + "x"] >> (8 if a[1] == "h" else 0) & 0xFF
+
+    def put(self, a, value, size=2):
+        a = a.split(" ")[-1]
+        if a in self.r:
+            self.r[a] = value & 0xFFFF
+        elif a[0] == "[" and size == 1:
+            self.mem[self.address(a)] = value & 0xFF
+        elif a[0] == "[":
+            self.word(self.address(a), value)
+        else:
+            shift = 8 if a[1] == "h" else 0
+            old = self.r[a[0] + "x"]
+            self.r[a[0] + "x"] = old & ~(0xFF << shift) | (value & 0xFF) << shift
+
+    def flags(self, value, size, **more):
+        self.r.update(zf=int(not value & (1 << 8 * size) - 1), sf=value >> 8 * size - 1 & 1, **more)
+
+    def service(self, vector):
+        r, ah = self.r, self.r["ax"] >> 8
+        if vector == 0xEE and ah == 0x1F:
+            for name, value in zip(("ax", "bx", "cx", "dx", "si"),
+                                   self.mouse.pop(0) if self.mouse else (self.still, 0, 0, 0, 0)):
+                r[name] = value & 0xFFFF
+            self.still = r["ax"]
+        elif vector == 0x21 and ah == 0x35:
+            r["es"], r["bx"] = self.vectors.get(r["ax"] & 0xFF, (0, 0))
+        elif vector == 0x21 and ah == 0x25:
+            self.vectors[r["ax"] & 0xFF] = r["ds"], r["dx"]
+        elif vector == 0x21 and ah == 9:
+            at = r["ds"] * 16 + r["dx"]
+            self.printed += self.mem[at:self.mem.index(b"$", at)].decode()
+        elif vector == 0x21 and ah in (0x31, 0x4C):
+            self.ended = r["ax"], r["dx"]
+        elif (vector, ah) != (0x21, 0x49):
+            raise AssertionError(f"INT {vector:02X}h, AH={ah:02X}h")
+    still = 0xFFFF
+
+    def interrupt(self, vector, **regs):
+        """Call it as a program would. All registers must survive, apart from ax to dx after INT 33h."""
+        self.ended = None
+        self.r.update(cs=0x5000, ds=0x5000, es=0x5000, ss=0x5000, sp=0x800, bp=0x77, si=0x88, di=0x99)
+        self.r.update(regs)
+        before = dict(self.r)
+        for value in (0, 0xF000, 0):
+            self.push(value)
+        self.r["cs"], self.r["ip"] = self.vectors[vector]
+        self.run()
+        keep = ("sp", "bp", "si", "di", "ds", "es", "ss") + (("ax", "bx", "cx", "dx") if vector == 8 else ())
+        assert all(self.r[k] == before[k] for k in keep), (before, self.r)
+        return tuple(self.r[k] for k in ("ax", "bx", "cx", "dx"))
+
+    def run(self):
+        for _ in range(100000):
+            if self.ended or (self.r["cs"], self.r["ip"]) == (0xF000, 0):
+                return
+            self.step()
+        raise AssertionError("it does not end")
+
+    def step(self):
+        r = self.r
+        at = r["cs"] * 16 + r["ip"]
+        n = disasm.decode(bytes(self.mem[at:at + 12]), 0, r["ip"])
+        r["ip"] += n.size
+        name, args = n.name, [a for a in n.args.split(",") if a]
+        size = self.size(*args)
+        bits = 8 * size
+        a = args[0] if args else ""
+        if name in ("add", "sub", "cmp", "sbb"):
+            x, y = self.get(a, size), self.get(args[1], size)
+            whole = x + y if name == "add" else x - y - (r["cf"] if name == "sbb" else 0)
+            value = whole & (1 << bits) - 1
+            over = (x ^ value) & ((y if name == "add" else ~y) ^ value) if name == "add" else (x ^ y) & (x ^ value)
+            self.flags(value, size, cf=int(whole != value), of=over >> bits - 1 & 1)
+            if name != "cmp":
+                self.put(a, value, size)
+        elif name in ("and", "or", "xor", "test"):
+            x, y = self.get(a, size), self.get(args[1], size)
+            value = {"or": x | y, "xor": x ^ y}.get(name, x & y)
+            self.flags(value, size, cf=0, of=0)
+            if name != "test":
+                self.put(a, value, size)
+        elif name in ("inc", "dec"):
+            value = self.get(a, size) + (1 if name == "inc" else -1) & (1 << bits) - 1
+            self.flags(value, size)
+            self.put(a, value, size)
+        elif name in ("shl", "shr", "sar", "rcr"):
+            value = self.get(a, size)
+            for _ in range(self.get(args[1], 1)):
+                top = {"rcr": r["cf"], "sar": value >> bits - 1}.get(name, 0)
+                if name == "shl":
+                    r["cf"], value = value >> bits - 1, value << 1 & (1 << bits) - 1
+                else:
+                    r["cf"], value = value & 1, value >> 1 | top << bits - 1
+            if name != "rcr":
+                self.flags(value, size)
+            self.put(a, value, size)
+        elif name == "mov":
+            self.put(a, self.get(args[1], size), size)
+        elif name == "lea":
+            r[a] = self.address(args[1]) - r["ds"] * 16 & 0xFFFF
+        elif name == "xchg":
+            x, y = self.get(a, size), self.get(args[1], size)
+            self.put(args[1], x, size)
+            self.put(a, y, size)
+        elif name == "not":
+            self.put(a, ~self.get(a, size), size)
+        elif name == "cmc":
+            r["cf"] ^= 1
+        elif name == "cwd":
+            r["dx"] = 0xFFFF * (r["ax"] >> 15)
+        elif name == "mul" and size == 1:
+            r["ax"] = (r["ax"] & 0xFF) * self.get(a, 1)
+        elif name == "idiv" and size == 2:
+            x, y = disasm.signed(r["dx"] << 16 | r["ax"], 32), disasm.signed(self.get(a), 16)
+            quotient = abs(x) // abs(y) * (1 if (x < 0) == (y < 0) else -1)
+            assert -32768 <= quotient < 32768, "division overflow"
+            r["ax"], r["dx"] = quotient & 0xFFFF, x - quotient * y & 0xFFFF
+        elif name == "imul":
+            r[a] = self.get(args[1]) * self.get(args[2]) & 0xFFFF
+        elif name in ("push", "pop"):
+            if name == "push":
+                self.push(self.get(a))
+            else:
+                r[a] = self.pop()
+        elif name == "pusha":
+            sp = r["sp"]
+            for reg in self.WORDS:
+                self.push(sp if reg == "sp" else r[reg])
+        elif name == "popa":
+            for reg in reversed(self.WORDS):
+                value = self.pop()
+                if reg != "sp":
+                    r[reg] = value
+        elif name == "pushf":
+            self.push(0)
+        elif name in ("rep movsb", "rep movsw", "lodsb", "repe cmpsb"):
+            size = 2 if name[-1] == "w" else 1
+            while name == "lodsb" or r["cx"]:
+                source = self.mem[(at := r["ds"] * 16 + r["si"]):at + size]
+                target = r["es"] * 16 + r["di"]
+                r["si"] += size
+                if name == "lodsb":
+                    self.put("al", source[0])
+                    break
+                r["di"] = r["di"] + size & 0xFFFF
+                r["cx"] -= 1
+                if name == "repe cmpsb":
+                    r["zf"] = int(source[0] == self.mem[target])
+                    if not r["zf"]:
+                        break
+                else:
+                    self.mem[target:target + size] = source
+        elif name == "loop" or name[0] == "j" and name != "jmp":
+            if name == "loop":
+                r["cx"] = r["cx"] - 1 & 0xFFFF
+            if {"loop": r["cx"], "jcxz": not r["cx"], "jz": r["zf"], "jnz": not r["zf"], "jb": r["cf"],
+                    "jae": not r["cf"], "ja": not (r["cf"] or r["zf"]), "jge": r["sf"] == r["of"],
+                    "jle": r["zf"] or r["sf"] != r["of"]}[name]:
+                r["ip"] = n.target
+        elif name == "call" and a.startswith("far"):
+            at = self.address(a.split(" ")[1])
+            assert self.word(at + 2) == 0xF000
+            if self.word(at) == 0x10:                   # the BIOS's timer, which ends with iret
+                self.pop()
+            else:
+                self.events.append(tuple(r[k] for k in ("ax", "bx", "cx", "dx")))
+                r.update(dict.fromkeys(("ax", "bx", "cx", "dx", "si", "di", "bp", "ds", "es"), 0xDEAD))
+        elif name in ("call", "jmp"):
+            target = n.target if n.target is not None else self.get(a)
+            if name == "call":
+                self.push(r["ip"])
+            r["ip"] = target
+        elif name == "ret":
+            r["ip"] = self.pop()
+        elif name == "iret":
+            r["ip"], r["cs"], _ = self.pop(), self.pop(), self.pop()
+        elif name == "int":
+            self.service(self.get(a, 1))
+        elif name not in ("cli", "sti", "cld"):
+            raise AssertionError(n.text)
+
+
+@unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+class MouseDriver(unittest.TestCase):
+    """mouse.asm itself, run by the small processor above."""
+    EMPTY = 0xFFFF                                      # a socket without a mouse gives this for X and Y
+
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as d:
+            com = os.path.join(d, "m.com")
+            subprocess.run([ASSEMBLER, "-f", "bin", os.path.join(TOOLS, "examples", "mouse.asm"), "-o", com],
+                           check=True)
+            with open(com, "rb") as f:
+                cls.program = f.read()
+
+    def start(self, options=b"", vectors=None, mode=3):
+        cpu = SmallCpu(self.program)
+        cpu.vectors = {8: (0xF000, 0x10), **(vectors or {})}
+        cpu.mem[0x10080:0x10082 + len(options)] = bytes([len(options)]) + options + b"\r"
+        cpu.mem[0x449], cpu.mem[0x44A], cpu.mem[0x44B] = mode, 80, 3    # BIOS 1.07 has no 0 in 44Bh
+        cpu.r["ip"] = 0x100
+        cpu.run()
+        return cpu
+
+    def tick(self, cpu, x, y, buttons=0, port="B", other=EMPTY):
+        """The mouse moves by x, y; then the timer ticks."""
+        switches = 0x30 & ~(buttons << 4)
+        cpu.mouse.append((switches << 8 | 0x3F, other, other, x, y) if port == "B" else
+                         (0x3F00 | switches, x, y, other, other))
+        cpu.interrupt(8)
+
+    def test_loading(self):
+        cpu = self.start()
+        self.assertEqual(sorted(cpu.vectors), [8, 0x33])        # not 09h or 0Fh, the keyboard's
+        self.assertIn("ready", cpu.printed)
+        code, paragraphs = cpu.ended
+        self.assertEqual(code, 0x3100)
+        self.assertLess(cpu.vectors[8][1], paragraphs * 16)
+        self.assertLess(paragraphs * 16, 3000)
+        again = self.start(vectors={0x33: (0x1000, cpu.vectors[0x33][1])})
+        self.assertIn("already", again.printed)
+        self.assertEqual((again.ended[0], again.vectors[8]), (0x4C01, (0xF000, 0x10)))
+        wrong = self.start(b" /C")
+        self.assertIn("Usage", wrong.printed)
+        self.assertNotIn(0x33, wrong.vectors)
+
+    def test_position_and_buttons(self):
+        cpu = self.start(mode=6)
+        self.assertEqual(cpu.interrupt(0x33, ax=0)[:2], (0xFFFF, 2))
+        self.assertEqual(cpu.interrupt(0x33, ax=3), (3, 0, 320, 100))
+        self.tick(cpu, 10, -5)                                  # one count is 2 across or 1 down
+        self.tick(cpu, 0, 0, 1)
+        self.assertEqual(cpu.interrupt(0x33, ax=3), (3, 1, 340, 95))
+        self.tick(cpu, -100, 0, 2)
+        self.assertEqual(cpu.interrupt(0x33, ax=5, bx=0), (2, 1, 340, 95))
+        self.assertEqual(cpu.interrupt(0x33, ax=5, bx=0)[1], 0)         # asking sets it back to 0
+        self.assertEqual(cpu.interrupt(0x33, ax=6, bx=0), (2, 1, 140, 95))
+        self.assertEqual(cpu.interrupt(0x33, ax=5, bx=1), (2, 1, 140, 95))
+        self.assertEqual(cpu.interrupt(0x33, ax=0x0B)[2:], (-180 & 0xFFFF, -10 & 0xFFFF))
+        self.assertEqual(cpu.interrupt(0x33, ax=0x0B)[2:], (0, 0))
+        self.assertEqual(cpu.interrupt(0x33, ax=0x21, bx=7, cx=8, dx=9), (0x21, 7, 8, 9))
+
+    def test_limits(self):
+        cpu = self.start(mode=6)
+        cpu.interrupt(0x33, ax=0)
+        cpu.interrupt(0x33, ax=7, cx=400, dx=50)                # either order
+        cpu.interrupt(0x33, ax=8, cx=110, dx=150)
+        self.assertEqual(cpu.interrupt(0x33, ax=3)[2:], (320, 110))
+        self.tick(cpu, 30000, -30000)
+        self.assertEqual(cpu.interrupt(0x33, ax=3)[2:], (400, 110))
+        cpu.interrupt(0x33, ax=4, cx=0, dx=999)
+        self.assertEqual(cpu.interrupt(0x33, ax=3)[2:], (50, 150))
+        cpu.interrupt(0x33, ax=0x0F, cx=16, dx=64)              # slower
+        for _ in range(4):
+            self.tick(cpu, 1, -3)                               # what is left over counts next time
+        self.assertEqual(cpu.interrupt(0x33, ax=3)[2:], (54, 147))
+        cpu.mem[0x449] = 3                                      # text: corners of characters
+        self.assertEqual(cpu.interrupt(0x33, ax=3)[2:], (48, 144))
+
+    def test_event_handler(self):
+        cpu = self.start(mode=6)
+        cpu.interrupt(0x33, ax=0)
+        cpu.interrupt(0x33, ax=0x0C, cx=0xFF, dx=0x20, es=0xF000)
+        self.tick(cpu, 1, 0, 1)                                 # movement first, with the old buttons
+        self.assertEqual(cpu.events, [(1, 0, 322, 100), (2, 1, 322, 100)])
+        self.tick(cpu, 0, 0, 2)
+        self.tick(cpu, 0, 0)
+        self.tick(cpu, 0, 0)
+        self.assertEqual(cpu.events[2:], [(0x0C, 2, 322, 100), (0x10, 0, 322, 100)])
+        cpu.interrupt(0x33, ax=0x0C, cx=2, dx=0x20, es=0xF000)  # only "left pressed"
+        for n in (0, 1, 0, 2, 0):
+            self.tick(cpu, 5, 0, n)
+        self.assertEqual([e[:2] for e in cpu.events[4:]], [(2, 1)])
+        cpu.interrupt(0x33, ax=0)                               # this also takes the handler away
+        self.tick(cpu, 5, 0, 1)
+        self.assertEqual(len(cpu.events), 5)
+
+    def test_finds_the_socket(self):
+        for port in "AB":
+            cpu = self.start(mode=6)
+            cpu.interrupt(0x33, ax=0)
+            self.tick(cpu, 3, 3, port=port)                     # could be a joystick: kept for later
+            self.assertEqual(cpu.interrupt(0x33, ax=3)[2:], (320, 100))
+            self.tick(cpu, 0, 0, 1, port=port)
+            self.assertEqual(cpu.interrupt(0x33, ax=3), (3, 1, 326, 103), port)
+            self.tick(cpu, 0, 0, port=port, other=-18 & 0xFFFF)         # a joystick in the other one
+            self.tick(cpu, 4, 4, port=port)
+            self.assertEqual(cpu.interrupt(0x33, ax=3), (3, 0, 334, 107), port)
+        cpu = self.start(b" b", mode=6)
+        self.tick(cpu, 9, 1, port="A", other=0)
+        self.assertEqual(cpu.interrupt(0x33, ax=3)[2:], (320, 100))
+
+    def test_text_pointer(self):
+        cpu = self.start()
+        screen = slice(0xB8000, 0xC0000)
+        cpu.mem[screen] = blank = b"a\x07" * 0x4000
+        cpu.interrupt(0x33, ax=0)
+        self.assertEqual(cpu.mem[screen], blank)
+        cpu.interrupt(0x33, ax=1)
+        at = 0xB8000 + (12 * 80 + 40) * 2
+        self.assertEqual(cpu.mem[at:at + 2], b"a\x70")
+        self.tick(cpu, 4, 8)
+        self.assertEqual(cpu.mem[at:at + 2], b"a\x07")
+        self.assertEqual(cpu.mem[at + 162:at + 164], b"a\x70")
+        cpu.interrupt(0x33, ax=2)
+        cpu.interrupt(0x33, ax=2)
+        self.assertEqual(cpu.mem[screen], blank)
+        cpu.interrupt(0x33, ax=1)
+        self.assertEqual(cpu.mem[screen], blank)                # hidden twice, shown once
+        cpu.interrupt(0x33, ax=1)
+        self.assertNotEqual(cpu.mem[screen], blank)
+
+    def test_graphics_pointer(self):
+        noise = bytes(random.Random(5).randrange(256) for _ in range(0x8000))
+        for mode in (4, 6):
+            cpu = self.start(mode=mode)
+            cpu.mem[0xB8000:0xC0000] = noise
+            cpu.interrupt(0x33, ax=0)
+            cpu.interrupt(0x33, ax=1)
+            # everything black, with one white line at the hot spot
+            shape = struct.pack("<32H", *[0] * 16, *[0] * 3, 0xFFFF, *[0] * 12)
+            cpu.mem[0x60000:0x60040] = shape
+            cpu.interrupt(0x33, ax=9, bx=8, cx=3, dx=0, es=0x6000)
+            at = 0xB8000 + 50 * 80 + 39                         # x 320 - 8, y 100
+            self.assertEqual(cpu.mem[at:at + 2], b"\xFF\xFF")
+            self.assertEqual(cpu.mem[at + 80:at + 82], b"\0\0")
+            self.assertEqual(cpu.mem[at + 0x2000:at + 0x2002], b"\0\0")
+            for x, y in ((3, 1), (-999, -999), (1, 0), (999, 999), (-2, -1)):      # edges too
+                self.tick(cpu, x, y)
+                changed = [i for i in range(0x8000) if cpu.mem[0xB8000 + i] != noise[i]]
+                self.assertTrue(changed)
+                self.assertLessEqual(len({i % 0x2000 // 80 for i in changed}), 9)
+            cpu.interrupt(0x33, ax=2)
+            self.assertEqual(cpu.mem[0xB8000:0xC0000], noise)   # nothing left behind
 
 
 class Tutorial(unittest.TestCase):

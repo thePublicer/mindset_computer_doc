@@ -38,7 +38,7 @@ Period sources put it at about 80% of PC programs of the time ([Mindset II](mind
 3. **It offers a choice of display**: pick *Color/Graphics Adapter*, never monochrome or EGA. If colored text is hard to read, look for a black-and-white option.
 4. **Keys go wrong when you touch the mouse or joystick**: unplug them, or use a BIOS with the [`joystick` patch](../tools/README.md#bios).
 5. **It wants a joystick**: use the keyboard. The PC joystick port is not imitated.
-6. **It wants a mouse driver**: `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two turn mouse movement into cursor keys.
+6. **It wants a mouse driver**: our [`MOUSE.COM`](../tools/README.md#mouse-driver-for-pc-programs) answers `INT 33h` with the Mindset's own mouse. `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two of these turn mouse movement into cursor keys.
 7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/README.md#pc-game-loader). The [`ports` patch](../tools/README.md#bios) for the BIOS helps other programs that hang when they use PC ports.
 8. **"Incorrect DOS version", or a DOS command that hangs**: it belongs to another version of DOS. Use the one from your Mindset's DOS disk.
 9. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
@@ -116,7 +116,9 @@ The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. N
 - The 8×8 font is at `F000:FA6E`, as on a PC.
 - **Memory:** after MS-DOS 2.11 has started, 223 KB are free with 256 KB and 479 KB with 512 KB. AutoCAD 2.62 says "Program too big to fit in memory" on the first and starts on the second.
 - **No instructions of the 286 or 386**, no protected mode, and no math coprocessor.
-- **GEM does not run.** It uses `INT EFh` for its own calls, which is where the Mindset has its graphics. GEM 1.2 hung on both BIOS versions.
+- **GEM needs help.** GEM 1.2 hangs without the right picture driver and without a mouse driver. With [both repaired](tested-programs.md#gem) it works. It also uses `INT EFh` for its own calls, which is where the Mindset has its graphics.
+- **The number of columns** at `0040:004A` takes two bytes on a PC. BIOS 1.07 keeps something else in the second one, so a program that reads both counts far too many: `LIST` 5 draws garbled text. BIOS 2.10 puts a 0 there.
+- **Interrupts without an owner:** MS-DOS 2.11 leaves `INT 2Fh` and `INT 33h` (mouse) empty. A program that calls one without looking first hangs. For the mouse there is [a driver](../tools/README.md#mouse-driver-for-pc-programs).
 
 ## Why Flight Simulator Does Not Run
 

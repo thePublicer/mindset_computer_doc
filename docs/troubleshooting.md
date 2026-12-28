@@ -87,6 +87,7 @@ Many PC programs do not run on a real Mindset either.
 1. Look for it in the [list of tested programs](tested-programs.md).
 2. Let [`pccheck.py`](../tools/README.md#pc-program-checker) look at it.
 3. Try the [nine steps](pc-compatibility.md#if-a-pc-program-will-not-run) of the PC Compatibility Guide.
+4. If it hangs, let [`hangfind.py`](../tools/README.md#hang-finder) run it in an emulator and show where.
 
 | You see | Probably |
 | :--- | :--- |

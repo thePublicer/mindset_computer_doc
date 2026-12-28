@@ -276,7 +276,7 @@ INTS = {0x05: "Print Screen", 0x10: "PC video", 0x11: "PC equipment list", 0x12:
         0x13: "PC disk", 0x14: "PC serial", 0x15: "PC cassette", 0x16: "PC keyboard",
         0x17: "PC printer", 0x18: "PC ROM BASIC", 0x19: "PC bootstrap", 0x1A: "PC time of day",
         0x1B: "Ctrl-Break", 0x1C: "PC timer tick", 0x20: "DOS exit", 0x21: "DOS",
-        0x27: "DOS stay resident"}
+        0x27: "DOS stay resident", 0x33: "mouse driver"}
 PORTS = [(0x8040, 0x8043, "I/O trap data"), (0x8044, 0x8047, "I/O trap enable"),
          (0x8048, 0x804B, "I/O trap interrupt clear"), (0x804C, 0x804F, "I/O trap disable"),
          (0x8050, 0x8053, "floppy control"),
