@@ -349,8 +349,16 @@ class TestDisk(unittest.TestCase):
             self.assertEqual(names, [n for n, _ in testdisk.files()])
             self.assertGreater(len(disk.free()) * disk.per, 100000)     # room for many results
         for name in names:                                      # the menu knows every program
-            self.assertTrue(name in ("TEST.COM", "README.TXT") or name.encode() + b"\0" in testdisk.MENU, name)
+            self.assertTrue(name in ("MINIDOS.SYS", "TEST.COM", "README.TXT") or name.encode() + b"\0" in testdisk.MENU, name)
         self.assertTrue(all(len(line) < 80 for line in testdisk.README.splitlines()))
+
+    def test_starts_by_itself(self):
+        disk = testdisk.image()
+        self.assertEqual(len(disk), 368640)
+        self.assertEqual(disk[11:30], makedisk.boot_sector()[11:30])        # both describe the same disk
+        system = testdisk.MINIDOS[512:]
+        self.assertEqual(disk[12 * 512:12 * 512 + len(system)], system)     # where the boot sector looks
+        self.assertEqual(disk[5 * 512:5 * 512 + 11], b"MINIDOS SYS")
 
 
 class Stereo(unittest.TestCase):
@@ -990,8 +998,6 @@ class CartridgePage(unittest.TestCase):
         got = self.js("return Object.fromEntries(Object.keys(P).map(k => [k, Mindset.missingCalls(P[k])]));")
         for name, calls in got.items():
             want = [c for c in makecart.missing_calls(self.PROGRAMS[name]) if "21h" in c]
-            if name == "test":                          # makecart.py does not reach the call that runs a program
-                want.append("INT 21h function 4Bh")
             self.assertEqual(calls, want, name)
 
 
@@ -1461,7 +1467,8 @@ class Embedded(unittest.TestCase):
     PROGRAMS = {"accuracy": accuracy.PROGRAM, "cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM,
                 "gfxspeed": gfxspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
                 "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM, "testdisk": testdisk.MENU,
-                "pointer": testdisk.POINTER, "../../examples/first-game/catch": testdisk.CATCH}
+                "pointer": testdisk.POINTER, "minidos": testdisk.MINIDOS,
+                "../../examples/first-game/catch": testdisk.CATCH}
 
     @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
     def test_programs_match_their_sources(self):
@@ -1477,12 +1484,27 @@ class Embedded(unittest.TestCase):
     def test_no_386_jumps(self):
         """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
         with tempfile.TemporaryDirectory() as d:
-            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse"):
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse",
+                         "../../examples/gem/boxes"):
                 listing = os.path.join(d, "x.lst")
                 subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),
                                 "-o", os.path.join(d, "x"), "-l", listing], check=True)
                 with open(listing) as f:
                     self.assertNotRegex(f.read(), r"(?m)^ *\d+ [0-9A-F]{8} 0F8", name)
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_gem_example_header(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "BOXES.APP")
+            subprocess.run([ASSEMBLER, "-f", "bin", os.path.join(
+                TOOLS, "..", "examples", "gem", "boxes.asm"), "-o", path], check=True)
+            with open(path, "rb") as f:
+                data = f.read()
+        magic, last, pages, _, header, least, most = struct.unpack_from("<2s6H", data)
+        self.assertEqual((magic, (pages - 1) * 512 + (last or 512)), (b"MZ", len(data)))
+        self.assertEqual(least, most)                           # it takes no more memory than it needs
+        stack = struct.unpack_from("<2H", data, 14)
+        self.assertLessEqual(stack[0] * 16 + stack[1], len(data) - header * 16 + least * 16)
 
     def test_ramcart_output(self):
         with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):

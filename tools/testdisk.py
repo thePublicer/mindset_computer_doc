@@ -3,7 +3,7 @@
 
   testdisk.py test.img             everything on one 360 KB disk
 
-Start the Mindset with MS-DOS, go to the drive with the test disk and type TEST. The menu runs the
+Put the disk in drive A and switch the Mindset on; it needs no MS-DOS. The menu runs the
 hardware tester, the accuracy test, the graphics speed test and some small programs, and writes what
 they show to RESULT.TXT on the disk. docs/real-mindset-testing.md shows every step.
 """
@@ -22,46 +22,70 @@ import makesound
 import nvram
 from mindset import run
 
-# examples/testdisk.asm, examples/pointer.asm and the game of docs/first-game.md, compressed; tests
+# examples/testdisk.asm, examples/minidos.asm, examples/pointer.asm and the game of docs/first-game.md, compressed; tests
 # assemble them to check that these are current
 MENU = zlib.decompress(base64.b64decode(
-    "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"
-    "4X9Yjv4Za/4f3Ho5OA=="))
+    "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"))
+MINIDOS = zlib.decompress(base64.b64decode(
+    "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"))
 POINTER = zlib.decompress(base64.b64decode(
     "eNqdkEFIFFEYx7/53rq7ZKyzJUsg2EYEXSrnEki6W10rCGJI6FR0sVPYeOgiI8vGPJSUELq6zDE6NYddJ0JZaVdkLu6hwA6m"
     "mE+WGjYxV7eavtFZM+vU93jz/97ve/N/73vf8wiOaz9iBRmUhTwccVyrxXF55waOhjeRx7aQJ7ZRHJdGy+YZZnYz8wYz77Lc"
@@ -92,10 +116,10 @@ README = """MINDSET TEST DISK
 This disk finds out how a real Mindset behaves. Until now, these programs
 have only been run in an emulator.
 
-1. Start the Mindset with its own MS-DOS disk in drive A.
-2. Put this disk in drive B. With only one drive, take the MS-DOS disk out
-   when the A> appears, and put this one in. It must not be write-protected.
-3. Type  B:  and Enter (not with one drive), then  TEST  and Enter.
+1. Put this disk in drive A. It must not be write-protected.
+2. Switch the Mindset on. The menu appears by itself.
+3. If it does not, start MS-DOS, go to the drive with this disk, and
+   type  TEST  and Enter.
 4. Press 1 for the automatic tests, then 2, 3 and 5. Leave 4 for the end.
 5. Send us the file RESULT.TXT from this disk:
    https://github.com/thePublicer/mindset_computer_doc/issues
@@ -112,7 +136,8 @@ def files():
     with open(song) as f:
         ode = makesound.parse_song(f.read())
     colors = makeimage.default_palette(4)
-    return [("TEST.COM", MENU),
+    return [("MINIDOS.SYS", MINIDOS[makedisk.SECTOR:]),         # the first one: the boot sector looks there
+            ("TEST.COM", MENU),
             ("README.TXT", README.replace("\n", "\r\n").encode("ascii")),
             ("HWTEST.COM", hwtest.PROGRAM),
             ("ACCURACY.COM", accuracy.PROGRAM),
@@ -124,15 +149,21 @@ def files():
             ("CATCH.COM", CATCH)]
 
 
+def image():
+    """The whole disk. Its boot sector starts MINIDOS.SYS, so it needs no MS-DOS."""
+    now = time.time()
+    disk = makedisk.create([(name, data, now) for name, data in files()])
+    return MINIDOS[:makedisk.SECTOR] + disk[makedisk.SECTOR:]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", help="the new .img or .imd file")
     p.add_argument("--force", action="store_true", help="replace an existing image")
     a = p.parse_args()
-    now = time.time()
-    makedisk.store(a.image, makedisk.create([(name, data, now) for name, data in files()]), a.force)
-    print(f"wrote {a.image}. On the Mindset, go to its drive and type TEST.")
+    makedisk.store(a.image, image(), a.force)
+    print(f"wrote {a.image}. Put it in drive A and switch the Mindset on, or type TEST in MS-DOS.")
 
 
 if __name__ == "__main__":

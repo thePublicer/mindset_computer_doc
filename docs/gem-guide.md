@@ -221,6 +221,7 @@ A window was dragged, and a small program without graphics was started from the 
 
 ## See Also
 
+- [GEM Programming Guide](gem-programming.md): write a program for it
 - [Running PC Software](running-pc-software.md): the same steps for other programs
 - [Tested PC Programs](tested-programs.md)
 - [Screen driver for GEM](../tools/guides/pc-programs.md#screen-driver-for-gem)
