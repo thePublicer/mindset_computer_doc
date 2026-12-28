@@ -92,6 +92,7 @@ canvas { display: block; image-rendering: pixelated; }
           <option value="tv">TV or analog monitor: 512 colors<option value="rgb">Digital RGB monitor: 16 fixed colors</select></label>
         <label class="field">Mixing <select id="dither">
           <option value="spread">Scattered dots<option value="pattern">Regular pattern<option value="none">None</select></label>
+        <label class="field" id="choose-row">4 colors <select id="choose"><option value="mixed">That mix well<option value="common">Most common ones</select></label>
       </div>
       <div class="panel">
         <h2>Adjust</h2>
@@ -191,6 +192,53 @@ var Mindset = (function () {
     return picks.sort((a, b) => sum(a) - sum(b)).map(k => word(k >> 6, k >> 3 & 7, k & 7));
   }
 
+  // Four colors whose dots mix well. mixing_palette in makeimage.py explains it.
+  function mixingPalette(pixels, monitor) {
+    const n = 4, hist = new Map();
+    for (let i = 0; i < pixels.length; i += 3) {
+      const key = to3(pixels[i]) << 6 | to3(pixels[i + 1]) << 3 | to3(pixels[i + 2]);
+      hist.set(key, (hist.get(key) || 0) + 1);
+    }
+    if (hist.size <= n) return choosePalette(pixels, n, monitor);
+    const split = key => [key >> 6, key >> 3 & 7, key & 7];
+    const wanted = Array.from(hist, ([key, count]) => {
+      const c = split(key);
+      return [Math.sqrt(count) * (1 + 6 * (Math.max(...c) - Math.min(...c)) / 7), key];
+    }).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 64).map(([weight, key]) => [weight, split(key).map(expand)]);
+    const levels = [0, 2, 5, 7].map(expand), mixes = [];
+    const choices = monitor ? RGBI : levels.flatMap(r => levels.flatMap(g => levels.map(b => [r, g, b])));
+    for (let a = 0; a < n; a++) for (let b = a; b < n; b++) for (let c = b; c < n; c++) for (let d = c; d < n; d++)
+      mixes.push([0, 1, 2, 3].map(i => ((a === i) + (b === i) + (c === i) + (d === i)) / 4));
+    const score = (picks, limit) => {
+      const seen = mixes.map(m => {
+        const mean = [0, 1, 2].map(k => m[0] * picks[0][k] + m[1] * picks[1][k] + m[2] * picks[2][k] + m[3] * picks[3][k]);
+        return [mean, .03 * m.reduce((sum, part, i) => sum + part * dist(picks[i], mean), 0)];
+      });
+      let total = 0;
+      for (const [weight, c] of wanted) {
+        let least = Infinity;
+        for (const [mean, rough] of seen) least = Math.min(least, dist(mean, c) + rough);
+        total += weight * least;
+        if (total >= limit) break;
+      }
+      return total;
+    };
+    let picks = monitor ? [0, 15, 4, 2].map(i => RGBI[i]) : [[0, 0, 0], [255, 255, 255], [182, 0, 0], [0, 182, 0]];
+    let best = score(picks, Infinity), before = null;
+    while (best !== before) {
+      before = best;
+      for (let i = 0; i < n; i++) for (const c of choices) {
+        if (picks.some(p => String(p) === String(c))) continue;
+        const next = picks.slice();
+        next[i] = c;
+        const value = score(next, best);
+        if (value < best) { best = value; picks = next; }
+      }
+    }
+    if (monitor) return picks.sort((a, b) => dist(a, [0, 0, 0]) - dist(b, [0, 0, 0])).map(c => monitorWord(RGBI.indexOf(c)));
+    return picks.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]).map(c => word(...c.map(to3)));
+  }
+
   // ---- size. A picture is {data: r, g, b, a ..., width, height}, as in a browser's canvas.
   // Averages the part x, y, w, h of the picture to width x height dots, on black.
   function average(src, x, y, w, h, width, height, alpha) {
@@ -283,11 +331,12 @@ var Mindset = (function () {
 
   // The whole way. words = a palette to use instead of choosing one.
   // Gives {mode, width, height, bpp, words, index, clear}
-  function screen(src, mode, {fit = "whole", dither = "spread", monitor = false, words = null, ...change} = {}) {
+  function screen(src, mode, {fit = "whole", dither = "spread", choose = "mixed", monitor = false, words = null, ...change} = {}) {
     const [width, height, bpp] = MODES[mode], dots = toScreen(src, mode, fit);
     dots.pixels = adjust(dots.pixels, change);
     // Two averaged colors look muddy; black and white mix far better.
-    words = words || (bpp === 1 ? BLACK_WHITE.slice() : choosePalette(dots.pixels, 1 << bpp, monitor));
+    words = words || (bpp === 1 ? BLACK_WHITE.slice()
+      : bpp === 2 && choose === "mixed" && dither !== "none" ? mixingPalette(dots.pixels, monitor) : choosePalette(dots.pixels, 1 << bpp, monitor));
     return {mode, width, height, bpp, words, index: quantize(dots, words.map(w => shown(w, monitor)), dither)};
   }
   // Color 0 is what a transparent BLT COPY leaves out, so only clear dots get it.
@@ -363,7 +412,7 @@ let source, mode = 2, kind = "screen", own = null, pick = 0, result, job = 0;
 function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : "soft"; }
 function attempt(f) { try { return f(); } catch (e) { say(e.message[0].toUpperCase() + e.message.slice(1), true); } }
 const monitor = () => $("monitor").value === "rgb";
-const options = words => ({fit: $("fit").value, dither: $("dither").value, monitor: monitor(), words,
+const options = words => ({fit: $("fit").value, dither: $("dither").value, choose: $("choose").value, monitor: monitor(), words,
                            ...Object.fromEntries(MIXES.map(k => [k, +$(k).value]))});
 function convert(m, words) {
   if (kind === "screen") return M.screen(source, m, options(words));
@@ -519,6 +568,7 @@ function press() {
   Array.from($("modes").children, (b, i) => { b.ariaPressed = i === mode; });
   document.querySelectorAll("[data-kind]").forEach(b => { b.ariaPressed = b.dataset.kind === kind; });
   document.querySelectorAll("[data-for]").forEach(e => { e.hidden = e.dataset.for !== kind; });
+  $("choose-row").hidden = kind === "sprite" || M.MODES[mode][2] !== 2;
   document.querySelector("[data-save=com]").hidden = kind === "sprite";
 }
 document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => {
@@ -528,7 +578,7 @@ document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => {
 });
 $("open").onclick = () => $("file").click();
 $("file").onchange = () => { load($("file").files[0]); $("file").value = ""; };
-for (const id of ["fit", "monitor", "corner"]) $(id).onchange = changed;
+for (const id of ["fit", "monitor", "corner", "choose"]) $(id).onchange = changed;
 $("dither").onchange = update;                   // keeps your own colors
 for (const [a, b, side] of [["width", "height", "height"], ["height", "width", "width"]]) $(a).oninput = () => {
   const other = side === "height" ? source.height / source.width : source.width / source.height;

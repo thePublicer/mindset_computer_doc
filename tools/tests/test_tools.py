@@ -270,7 +270,8 @@ class Pictures(unittest.TestCase):
         for mode, (com, header, asm) in enumerate(got):
             w, h, bpp = MODES[mode]
             rows = makeimage.resize(self.rows, w, h, mode % 2)
-            words = makeimage.default_palette(1) if bpp == 1 else makeimage.choose_palette([p for r in rows for p in r], 1 << bpp)
+            choose = makeimage.mixing_palette if mode == 5 else makeimage.choose_palette     # 1 and 4 have no mixing
+            words = makeimage.default_palette(1) if bpp == 1 else choose([p for r in rows for p in r], 1 << bpp)
             index = makeimage.quantize(rows, words, mode not in (1, 4))
             with tempfile.TemporaryDirectory() as d:
                 for kind, page in (("com", bytes(com)), ("h", header), ("asm", asm)):
@@ -280,6 +281,34 @@ class Pictures(unittest.TestCase):
                     makeimage.write_screen(path, mode, words, index)
                     with open(path, "rb") as f:
                         self.assertEqual(f.read(), page if kind == "com" else page.encode(), (mode, kind))
+
+    def test_four_colors_that_mix(self):
+        """A mostly gray picture with a red, a yellow and a green spot keeps all three."""
+        gray = [[(v, v, v, 255) for v in range(60, 220)] for _ in range(100)]
+        for left, color in ((20, (200, 30, 20)), (70, (250, 200, 10)), (120, (90, 140, 30))):
+            for y in range(30, 60):
+                gray[y][left:left + 15] = [(*color, 255)] * 15
+        flat = [p for row in gray for p in row]
+        words = makeimage.mixing_palette(flat)
+        index = makeimage.quantize([[p[:3] for p in row] for row in gray], words, True)
+        shown = [word_rgb(w) for w in words]
+
+        def mean(left):
+            spot = [shown[i] for row in index[33:57] for i in row[left + 3:left + 12]]
+            return [sum(c[k] for c in spot) / len(spot) for k in range(3)]
+        red, yellow, green = mean(20), mean(70), mean(120)
+        self.assertGreater(red[0], 2 * red[1])
+        self.assertGreater(min(yellow[:2]), 1.5 * yellow[2])
+        self.assertGreater(yellow[0], green[0] + 60)
+        self.assertGreater(green[1], green[2] + 20)
+        got = self.js("""const four = {data: %s, width: 160, height: 100};
+            return ["mixed", "common"].map(choose => Mindset.screen(four, 1, {fit: "stretch", choose}).words);"""
+                      % json.dumps([v for p in flat for v in p]))
+        rows = makeimage.resize(gray, 320, 200, True)
+        flat = [p for row in rows for p in row]
+        self.assertEqual(got, [makeimage.mixing_palette(flat), makeimage.choose_palette(flat, 4)])
+        few = [(0, 0, 0), (255, 0, 0), (255, 255, 255)] * 9
+        self.assertEqual(makeimage.mixing_palette(few), makeimage.choose_palette(few, 4))
 
     def test_same_sprites(self):
         got = self.js("""return [1, 2, 4].map(bpp => { const v = Mindset.sprite(src, bpp, 90, 70);

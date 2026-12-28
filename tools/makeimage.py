@@ -11,8 +11,10 @@ screen and testcard write .com, .h, .asm, .png (preview) or .bin (raw pixels). p
 same in a web browser, with any kind of picture.
 """
 import argparse
+import math
 import os
 from collections import Counter
+from itertools import combinations_with_replacement
 
 from mindset import (MODES, Com, ToolError, c_array, c_name, dist, expand3, pack_rows,
                      palette_word, read_png, run, to3, unpack_rows, word_rgb, write_png)
@@ -51,6 +53,45 @@ def choose_palette(pixels, n):
                 break
             picks = new
     return [palette_word(*c) for c in sorted(picks, key=sum)]
+
+
+def mixing_palette(pixels, n=4):
+    """Pick n colors whose dots mix well. With so few, the most common ones are often all gray or
+    brown, and a small colorful thing in the picture loses its color. This looks at what mixes of
+    four dots can show instead, and counts strong colors more than gray ones."""
+    hist = Counter((to3(p[0]), to3(p[1]), to3(p[2])) for p in pixels)
+    if len(hist) <= n:
+        return choose_palette(pixels, n)
+    wanted = sorted((-math.sqrt(count) * (1 + 6 * (max(c) - min(c)) / 7), c) for c, count in hist.items())[:64]
+    wanted = [(-weight, tuple(map(expand3, c))) for weight, c in wanted]
+    levels = [expand3(v) for v in (0, 2, 5, 7)]
+    choices = [(r, g, b) for r in levels for g in levels for b in levels]
+    mixes = [[m.count(i) / 4 for i in range(n)] for m in combinations_with_replacement(range(n), 4)]
+
+    def score(picks, limit):                    # smaller is better
+        seen = []
+        for m in mixes:
+            mean = [sum(m[i] * picks[i][k] for i in range(n)) for k in range(3)]
+            # dots that differ a lot look rough
+            seen.append((mean, 0.03 * sum(m[i] * dist(picks[i], mean) for i in range(n))))
+        total = 0
+        for weight, c in wanted:
+            total += weight * min(dist(mean, c) + rough for mean, rough in seen)
+            if total >= limit:
+                break
+        return total
+    picks = [(0, 0, 0), (255, 255, 255), (182, 0, 0), (0, 182, 0)][:n]
+    best, before = score(picks, math.inf), None
+    while best != before:                       # change one color at a time while that helps
+        before = best
+        for i in range(n):
+            for c in choices:
+                if c not in picks:
+                    new = picks[:i] + [c] + picks[i + 1:]
+                    value = score(new, best)
+                    if value < best:
+                        best, picks = value, new
+    return [palette_word(*map(to3, c)) for c in sorted(picks, key=sum)]
 
 
 def resize(rows, width, height, stretch):
@@ -220,6 +261,8 @@ def main():
     s = sub.add_parser("screen", help="PNG to a full screen")
     s.add_argument("file")
     s.add_argument("--no-dither", action="store_true")
+    s.add_argument("--colors", choices=("mixed", "common"), default="mixed",
+                   help="for 4 colors: ones that mix well (the default), or the most common ones")
     s.add_argument("--stretch", action="store_true", help="fill the screen, ignoring shape")
     sub.add_parser("testcard", help="color bars and patterns")
     s = sub.add_parser("dump", help="raw frame buffer to PNG")
@@ -265,8 +308,13 @@ def main():
         w, h, bpp = MODES[a.mode]
         rows = resize(read_png(a.file), w, h, a.stretch)
         # Two averaged colors look muddy; black and white dither far better.
-        words = default_palette(1) if bpp == 1 else \
-            choose_palette([p for row in rows for p in row], 1 << bpp)
+        flat = [p for row in rows for p in row]
+        if bpp == 1:
+            words = default_palette(1)
+        elif bpp == 2 and a.colors == "mixed" and not a.no_dither:
+            words = mixing_palette(flat)
+        else:
+            words = choose_palette(flat, 1 << bpp)
         write_screen(a.output, a.mode, words, quantize(rows, words, not a.no_dither))
     print(f"wrote {a.output} ({os.path.getsize(a.output)} bytes)")
 

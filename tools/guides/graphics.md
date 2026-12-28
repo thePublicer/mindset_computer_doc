@@ -14,6 +14,7 @@ Open `pictures.html` in a web browser. It works offline, straight from your copy
 4. **Change single colors** if you like: click one and move the sliders. *Choose them again* goes back.
 5. **Save** it as `.COM`, a program that shows the picture on the Mindset; as `.ASM` or `.H` for your own program; or as `.PNG`.
 
+- **In the 4-color modes** the converter picks colors whose dots mix well, so small colorful things keep their color next to a lot of gray. Black can become a very dark color then, also in the bars beside the picture. *Most common ones* keeps closer to the overall look, and is often better for a drawing on black.
 - **Which screen do you have?** A TV or analog monitor shows 512 colors. A digital RGB monitor has only 16 fixed ones, so choose it under *For a*: the converter then picks from those.
 - **Sprite** makes a small picture for `BLT COPY`. Clear parts of a PNG stay see-through. For a picture without them, *Make the color of the upper left corner see-through* removes a plain background. Choose a mode with the number of colors that your game uses.
 
@@ -28,7 +29,7 @@ With the same settings it writes the same files as `makeimage.py`, which is bett
 ./makeimage.py dump vram.bin --mode 2 -o vram.png
 ```
 
-`--mode` is the `INT EFh` screen mode, 0-6. Input must be PNG; on a Mac, `sips -s format png in.jpg --out in.png` converts other formats. Sprites keep color 0 for transparent pixels, as a transparent `BLT COPY` expects.
+`--mode` is the `INT EFh` screen mode, 0-6. `--colors common` takes the most common colors in the 4-color modes, instead of ones that mix well. Input must be PNG; on a Mac, `sips -s format png in.jpg --out in.png` converts other formats. Sprites keep color 0 for transparent pixels, as a transparent `BLT COPY` expects.
 
 ## Fonts
 
