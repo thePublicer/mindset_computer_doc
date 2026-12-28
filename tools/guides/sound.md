@@ -16,7 +16,7 @@ Digitized sound uses See-Through mode. A `.COM` holds about 8 seconds at 8000 Hz
 
 ## Sound playground
 
-Open `playground.html` in a web browser, or choose it on the start page, `index.html`. It works offline, straight from your copy of this folder (GitHub only shows its source).
+Open `playground.html` in a web browser, or choose it on the start page, `start.html`. It works offline, straight from your copy of this folder, or [online](https://thepublicer.github.io/mindset_computer_doc/tools/playground.html).
 
 - **Sound effect**: start from a built-in effect, then change its pitch, volume, slide, wobble and noise. Extra steps change the sound partway through.
 - **Song**: type a [song](#song-files) or add notes from the on-screen keyboard.

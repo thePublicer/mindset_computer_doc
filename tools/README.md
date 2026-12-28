@@ -8,7 +8,9 @@ Run any command-line tool with `--help` for its options.
 
 ## In the browser
 
-Open [`index.html`](index.html) from your copy of this folder in a web browser. It shows all the tools that need no typing: picture converter, sprite editor, level editor, sound playground and cartridge builder. They work offline. (GitHub only shows the source of these pages.)
+**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite editor, level editor, sound playground and cartridge builder. There is nothing to install, and your files stay on your computer.
+
+They also work offline: open `start.html` from your copy of this folder.
 
 ## Quick start
 

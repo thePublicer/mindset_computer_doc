@@ -508,21 +508,21 @@ class Animate(unittest.TestCase):
 
 
 class StartPage(unittest.TestCase):
-    """index.html opens every browser tool, and each one links back."""
+    """start.html opens every browser tool, and each one links back."""
     def read(self, name):
         with open(os.path.join(TOOLS, name), encoding="utf-8") as f:
             return f.read()
 
     def test_links(self):
-        page = self.read("index.html")
-        pages = {n for n in os.listdir(TOOLS) if n.endswith(".html")} - {"index.html", "commander.html"}   # needs commander.py
+        page = self.read("start.html")
+        pages = {n for n in os.listdir(TOOLS) if n.endswith(".html")} - {"start.html", "commander.html"}   # needs commander.py
         self.assertEqual(set(re.findall(r'<h2><a href="([^"]+)" target="_blank">', page)), pages)
         for name in pages:
-            self.assertIn('<a href="index.html" target="_blank">All tools</a>', self.read(name), name)
+            self.assertIn('<a href="start.html" target="_blank">All tools</a>', self.read(name), name)
 
     def test_guides_exist(self):
         for path, anchor in re.findall(r'href="https://github.com/thePublicer/mindset_computer_doc/blob/main/([^"#]+)#?([^"]*)"',
-                                       self.read("index.html")):
+                                       self.read("start.html")):
             text = self.read(os.path.join("..", path))
             slugs = [re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.M)]
             self.assertTrue(not anchor or anchor in slugs, path + "#" + anchor)

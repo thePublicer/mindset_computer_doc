@@ -29,7 +29,7 @@ You can stop after any step. Most of the work is going around steps 1 to 3 many 
 yasm -f bin examples/first-game/catch.asm -o catch.com
 ```
 
-In C, `make` in [`examples/c-starter`](../examples/c-starter/) does the same.
+In C, `make` in [`examples/c-starter`](https://github.com/thePublicer/mindset_computer_doc/tree/main/examples/c-starter) does the same.
 
 New here? Start with one of these:
 

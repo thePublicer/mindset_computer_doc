@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-A small C library for Mindset games, with an example game to change into your own. The files are in [`examples/c-starter/`](../examples/c-starter/).
+A small C library for Mindset games, with an example game to change into your own. The files are in [`examples/c-starter/`](https://github.com/thePublicer/mindset_computer_doc/tree/main/examples/c-starter).
 
 | File | What it is |
 | :--- | :--- |

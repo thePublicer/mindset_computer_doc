@@ -6,7 +6,7 @@ Pictures, fonts, animations and game levels, and how fast a Mindset draws. Run t
 
 ## Picture converter
 
-Open `pictures.html` in a web browser, or choose it on the start page, `index.html`. It works offline, straight from your copy of this folder, and your picture stays on your computer.
+Open `pictures.html` in a web browser, or choose it on the start page, `start.html`. It works offline, straight from your copy of this folder, and your picture stays on your computer.
 
 1. **Open, drop or paste a picture** of any kind the browser can show, such as JPEG, PNG, WebP or GIF (its first frame).
 2. **Compare the seven screen modes** in the row below the picture, and click one.
@@ -60,7 +60,7 @@ To move pictures and a mouse pointer over any background without flicker, see [S
 
 ## Sprites
 
-Open `spriteeditor.html` in a web browser, or choose it on the start page, `index.html`. It works offline, straight from your copy of this folder, and starts with a swimming fish.
+Open `spriteeditor.html` in a web browser, or choose it on the start page, `start.html`. It works offline, straight from your copy of this folder, and starts with a swimming fish.
 
 - **Draw** up to 32 pictures of 1x1 to 128x128 dots. `Copy` makes the next picture from this one, and *Picture before* shows the last one faintly.
 - **Color 0** is see-through. The right mouse button picks up a color. The sliders give the Mindset's 512 TV colors.
@@ -82,7 +82,7 @@ The sprite's 16, 4 or 2 colors are those of the whole screen. If your background
 
 ## Levels
 
-Open `leveleditor.html` in a web browser, or choose it on the start page, `index.html`. It works offline, straight from your copy of this folder, and starts with a sample level.
+Open `leveleditor.html` in a web browser, or choose it on the start page, `start.html`. It works offline, straight from your copy of this folder, and starts with a sample level.
 
 - **Draw** tiles of 16x16 or 8x8 pixels, up to 256 of them, with 16 colors of your choice.
 - **Paint** the level with single tiles, rectangles or fills. The right mouse button picks up the tile under it.

@@ -131,4 +131,4 @@ GW-BASIC saves programs in a packed form. `basic.py` turns them into text that y
 
 It reads `.com` and `.exe` files, both BIOS versions, and raw memory with `--base`. It follows the code from its starting point, including most jump tables, and lists the rest as data. Code that is only reached in other ways needs `--entry`.
 
-[`bios_notes/`](../bios_notes) holds names and comments for BIOS 1.07 and 2.10, but no ROM contents. Use `--notes` for a file of your own in the same format.
+[`bios_notes/`](https://github.com/thePublicer/mindset_computer_doc/tree/main/tools/bios_notes) holds names and comments for BIOS 1.07 and 2.10, but no ROM contents. Use `--notes` for a file of your own in the same format.
