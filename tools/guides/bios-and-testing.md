@@ -1,0 +1,123 @@
+# BIOS and Testing
+
+[← All tools](../README.md)
+
+BIOS patches, the logo, saved settings, and tests for emulators and real machines. Run the commands in the `tools` folder.
+
+## BIOS
+
+```bash
+./biospatch.py list boot.rom
+./biospatch.py apply boot.rom joystick ports bootmenu -o fixed.rom
+./biospatch.py split fixed.rom -d eproms            # low and high EPROM files
+./biospatch.py checksum edited.rom -o good.rom      # after your own changes
+```
+
+You need your own ROM dump, version 1.07 (M1001) or 2.10 (Mindset II). Choose any of these patches:
+
+- **`joystick`**: when a PC program takes over the keyboard interrupt, the BIOS passes it joystick and mouse movement as if they were key presses, and misses them itself. The patch sends them to the BIOS and leaves only keys for the program. A program that takes over `INT 09h` on purpose to read those packets would no longer see them.
+- **`ports`**: fixes [two flaws](../../docs/bios-reference.md#emulated-ibm-pc-ports) in how the BIOS imitates PC ports. A program whose timer or keyboard handler uses a port can no longer hang the machine or make the ports stop working, and changing the video mode through a port no longer hangs version 2.10. Flight Simulator still needs the [game loader](pc-programs.md#pc-game-loader), because it has other problems too.
+- **`bootmenu`**: adds a boot menu, like SeaBIOS has.
+- **`cartstart`** (2.10 only): lets cartridges that begin with `RB` or `XB` [start early](../../docs/bios-walkthrough.md#what-changed-in-210), as 2.10 intends. Without it they hang the machine. Other cartridges start as before.
+- **`columns`** (1.07 only): PC programs that read the number of columns as two bytes get 80 instead of 848, so `LIST` no longer draws garbled text. BIOS 1.07 keeps its own screen mode in the [second byte](../../docs/memory-and-ports.md#bios-data-at-0040h). The patch moves it to `0040:006A`. A Mindset program that reads the mode from there directly would get 0. It should ask with `INT EFh`, `AH=01h`.
+
+### The boot menu
+
+```
+Press Esc for boot menu
+Start from:
+1 Cartridge 1
+2 Cartridge 2
+3 Floppy disk
+4 Hard disk
+```
+
+After the self-test you have three seconds to press `Esc`. Any other key skips the wait. The menu then stays until you press a number, or `Esc` for the usual order.
+
+- A cartridge is only listed if it can start by itself. `4 Hard disk` exists on version 2.10 and only with a drive. On 1.07 a hard disk starts through its own cartridge, so choose that slot.
+- If your choice does not start, the others are tried, cartridges first. Only `3` on version 2.10 goes on to the hard disk before them. After a failed `4` the menu waits for another number.
+- With a hard disk, 2.10 first shows its own `Press any key to continue...` for a few seconds. Wait for the menu's line before you press `Esc`.
+- The choice counts once. [`nvram.py`](#saved-settings) changes the order for good.
+
+### The turning logo
+
+```bash
+./logo.py extract boot.rom -o logo.gif              # the logo turning
+./logo.py extract boot.rom -o logo.obj              # a 3D model
+./logo.py make "HELLO" -o hello.gif                 # preview your own
+./logo.py replace boot.rom "HELLO" -o hello.rom     # a BIOS that shows it
+```
+
+The logo is not stored as a picture. The BIOS holds a small 3D model of each letter and works out 36 views when there is nothing to start from. That is why it stands still for a few seconds first.
+
+- **Your own text** can have 7 characters: A–Z, 0–9 and `! - . +`. Letters with many edges, such as B, R and S, take more room; if seven of them do not fit, you get a message. `--front`, `--top`, `--sides`, `--bottom` and `--back` set the colors, for example `--front ff8000`.
+- **Your own shapes**: extract to `.json`, change the numbers, and give that file to `make` or `replace`. Each letter has a position and a list of four-cornered faces. Faces are drawn in the order listed, so put the front ones last.
+- The other BIOS functions stay as they are and the checksum is repaired. Apply the patches *before* the logo; `biospatch.py` does not recognize a BIOS with another logo.
+- To see it, start the new ROM without a disk or cartridge. `biospatch.py split` makes the two EPROM files for a real machine.
+
+The original logo belongs to its owners, like the rest of the ROM. The letters for your own text are drawn by the tool.
+
+## Saved settings
+
+```bash
+./nvram.py show my.nvram
+./nvram.py create my.nvram --display monitor        # a new file for an emulator
+./nvram.py set my.nvram --position 7,7 --beeper on --in-place
+./nvram.py set my.nvram --boot disk,cart1,cart2 -o new.nvram
+```
+
+These are the settings of the System Configuration screen, in the 32-byte file of `mindset --nvram my.nvram`. Close the emulator before changing its file, because it writes the file when it ends. Files for cartridge memory are something else.
+
+For a real Mindset, make a program and copy it to a disk:
+
+```bash
+./nvram.py com settings.com                         # only shows the settings
+./nvram.py com setnvram.com --position 7,7
+```
+
+- It prints the old settings first, as four digits such as `346D`. **Write them down.** `./nvram.py show 346D` explains them, and `./nvram.py com undo.com --raw 346D` makes a program that puts them back.
+- The screen position and beeper change at once, the display and boot order after `Alt+Reset`.
+- `--boot` may leave out a cartridge, which then never starts. The BIOS screen cannot do that.
+- If the picture ends up out of sight, press `Alt+Sys Config` and use the arrow keys under *Adjust Screen Position*.
+
+The program is [`examples/setnvram.asm`](../examples/setnvram.asm). Assembled as it is, it only prints the settings.
+
+## Hardware tester
+
+```bash
+./hwtest.py hwtest.com             # to start from MS-DOS
+./hwtest.py hwtest.bin             # a cartridge, for a machine that cannot start from a disk
+```
+
+It runs on the Mindset itself and shows a menu:
+
+| Key | Test |
+| :---: | :--- |
+| 1 | **Automatic**: BIOS ROM, memory, address lines, display memory, graphics chip, clock, frames and timer ticks per second. It also lists the modules in the back and both cartridges. Space repeats it |
+| 2 | **Picture**: color bars and a border for adjusting the screen |
+| 3 | **Sound**: every voice in turn, noise, the stereo module and the beeper |
+| 4 | **Keyboard**: the code of each key you press |
+| 5 | **Joystick and mouse**, on both ports |
+| 6 | **Read a disk**: a dot for each good track, an `X` for a bad one. It never writes |
+| 7 | **Lights** on the front |
+
+- A memory fault is shown with its address, such as `FAIL at 2F124`, and below it the bad chips, such as `Bad: U43`. An address fault is shown with its line, such as `A17`.
+- The chip names are for a Mindset with up to 256 KB, where they are in the Expansion Unit. With more memory, such as in a Mindset II, only the address appears.
+- The memory test puts everything back, so MS-DOS keeps working afterwards. It skips the 512 bytes that hold the test itself.
+- The program needs working memory, BIOS and display to start at all. A machine that shows nothing is beyond its help, and a serious memory fault can stop it partway.
+
+The program is [`examples/hwtest.asm`](../examples/hwtest.asm).
+
+What to do when something fails: see the [Repair Guide](../../docs/repair-guide.md), which also shows where the memory chips are.
+
+For modules you build yourself, see [`examples/modtest.asm`](../examples/modtest.asm) and the [Module Maker's Guide](../../docs/module-guide.md).
+
+## Accuracy test
+
+```bash
+./accuracy.py accuracy.com        # or accuracy.bin for a cartridge
+```
+
+This program checks 80 things about the processor, timers, interrupts, DMA, graphics chip, display, sound chip, keyboard, clock and disk controller, nearly all promised by a manual. It measures 45 more that no manual says. 21 of these are on a page of their own, for undocumented behavior of the graphics chip, display chip and processor. That page can stop the machine, so it runs only when you ask for it. It is meant for people who write emulators or FPGA cores. To find a broken chip, use the [hardware tester](#hardware-tester) instead. The [Accuracy Test](../../docs/accuracy-test.md) page explains every test. Results from a real Mindset would be very welcome.
+
+The program is [`examples/accuracy.asm`](../examples/accuracy.asm).

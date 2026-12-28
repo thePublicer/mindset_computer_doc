@@ -377,7 +377,7 @@ The programs have **not** been run on a real Mindset or assembled with NASM.
 ## See Also
 
 - [Your First Game](first-game.md)
-- [Levels](../tools/README.md#levels) and the other [tools](../tools/README.md)
+- [Levels](../tools/guides/graphics.md#levels) and the other [tools](../tools/README.md)
 - [Graphics Speed Guide](graphics-speed.md): how much you can draw in one frame
 - [ROM BIOS Reference](bios-reference.md)
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)

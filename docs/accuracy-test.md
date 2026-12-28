@@ -6,7 +6,7 @@ Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a
 
 > **Nobody has run it on a real Mindset yet.** The expected answers come from the manuals. If a real Mindset fails a test, the test or the manual is wrong, and we would like to know. [Send us your results](#send-in-your-results).
 
-This is not a search for broken chips. For that, use the [hardware tester](../tools/README.md#hardware-tester).
+This is not a search for broken chips. For that, use the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester).
 
 ---
 

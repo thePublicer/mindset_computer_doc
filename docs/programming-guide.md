@@ -85,7 +85,9 @@ void draw_demo(void) {
 }
 ```
 
-### 3. Hardware Sprite / BOB Blitting (`BLT COPY`, `INT EFh / AH=08h`)
+### 3. Drawing Sprites with the Blitter (`BLT COPY`, `INT EFh / AH=08h`)
+
+The Mindset has no hardware sprites. A "sprite" is a picture that the graphics chip copies into the frame buffer, and your program must put the background back when it moves. [Sprites and the Mouse Pointer](sprites-and-pointer.md) shows how.
 
 Source bitmaps must be **word-aligned** and have an **even byte stride** (`source_width` in bytes), though the blitted sub-rectangle `(x_src, y_src, width, height)` and destination `(x_dst, y_dst)` can be on **any pixel boundary**.
 

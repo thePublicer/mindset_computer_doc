@@ -54,7 +54,7 @@ Bit 0 of byte `0x01` (command `0x81`) means that the clock is not set. There is 
 
 The default screen position `0x6D` is X 13, Y 6. In Mindset_Rust that is well to the right of the middle, which is at `0x77`. It may have looked centered on the TVs of the time.
 
-[`tools/nvram.py`](../tools/README.md#saved-settings) shows and changes these, and the [BIOS Walkthrough](bios-walkthrough.md) explains how they are used at startup.
+[`tools/nvram.py`](../tools/guides/bios-and-testing.md#saved-settings) shows and changes these, and the [BIOS Walkthrough](bios-walkthrough.md) explains how they are used at startup.
 
 > **Power-Up / Wake-Up Architecture:** The System MCU also supports timed **system wake-up** (powering the machine on automatically at the RTC alarm time, or when a rear module pulls its wake-up pin low: pin 31 in Mindset's drawings, although the *Developers Guide* says 7) and software-controlled **power off** (`INT EEh / AH=21h`).
 
@@ -154,7 +154,7 @@ The [Module Maker's Guide](module-guide.md) has the connector's pins and explain
 
 ## RS-232-C Serial Module (Slot 1, ID `0x73` / `0xF3`)
 
-[`transfer.py`](../tools/README.md#serial-file-transfer) copies files to and from another computer with it, and [Mindset Commander](../tools/README.md#mindset-commander) does so in a window.
+[`transfer.py`](../tools/guides/disks-and-cable.md#serial-file-transfer) copies files to and from another computer with it, and [Mindset Commander](../tools/guides/disks-and-cable.md#mindset-commander) does so in a window.
 
 > **Lost bytes:** in text modes the BIOS compares the whole screen in every frame interrupt (`INT 0Dh`), which can take several milliseconds. At 9600 baud a byte arrives every millisecond and the UART holds only one, so a program that asks the UART itself loses some. [`transfer.asm`](../tools/examples/transfer.asm) masks the screen interrupts at port `FF28h` while a block arrives.
 
@@ -234,7 +234,7 @@ The type, size and flags come from the *Developers Guide*. The rest comes from t
 
 ### Cartridge Speed
 
-Measured with [`cartspeed.py`](../tools/README.md#cartridge-speed) in Mindset_Rust, on BIOS 1.07 and 2.10:
+Measured with [`cartspeed.py`](../tools/guides/cartridges.md#cartridge-speed) in Mindset_Rust, on BIOS 1.07 and 2.10:
 
 | | Reading data (`REP LODSW`) | Running code |
 | :--- | :---: | :---: |

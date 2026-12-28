@@ -5,3 +5,18 @@ examples/c-starter/*.com
 examples/c-starter/*.bin
 examples/c-starter/*.img
 examples/c-starter/*.map
+
+# Files made by the tools, and files of your own that must not be published
+.DS_Store
+*.rom
+*.nvram
+tools/*.img
+tools/*.imd
+tools/*.com
+tools/*.COM
+tools/*.SYS
+tools/*.INF
+tools/*.bin
+tools/gem/
+tools/logo.gif
+tools/logo.obj

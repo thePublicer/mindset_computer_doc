@@ -14,7 +14,7 @@ GEM's own first disk hangs on a Mindset, for two reasons:
 
 | Problem | Repair |
 | :--- | :--- |
-| **The wrong picture driver.** The text file `ASSIGN.SYS` names a driver that is not on that disk. GEM does not notice and calculates forever | Our [screen driver for the Mindset](../tools/README.md#screen-driver-for-gem) |
+| **The wrong picture driver.** The text file `ASSIGN.SYS` names a driver that is not on that disk. GEM does not notice and calculates forever | Our [screen driver for the Mindset](../tools/guides/pc-programs.md#screen-driver-for-gem) |
 | **No mouse driver.** GEM's own drivers call `INT 33h`, where MS-DOS 2.11 has nothing | Our screen driver reads the mouse itself |
 
 There are three versions of our driver. Choose one:
@@ -130,7 +130,7 @@ This one goes into drive A, and GEM comes up without typing anything. It leaves 
    ../makedisk.py add ../gemboot.img GEMVDI.EXE GEM.EXE GEM.RSC DESKTOP.APP DESKTOP.RSC DESKTOP.INF DESKHI.ICN DESKLO.ICN ASSIGN.SYS MINDC200.SYS CALCLOCK.ACC CONFIG.SYS AUTOEXEC.BAT --replace --in-place
    ```
 
-You can also drag the files in with [Mindset Commander](../tools/README.md#mindset-commander), as long as the disk holds the same ones in the end.
+You can also drag the files in with [Mindset Commander](../tools/guides/disks-and-cable.md#mindset-commander), as long as the disk holds the same ones in the end.
 
 ## Step 3: Start It
 
@@ -170,7 +170,7 @@ mindset --bios boot.rom --floppy-a gemboot.img --save-disks
 
 ## With the Tandy Driver
 
-Before we had our own driver, GEM ran with the one for the Tandy 1000, and it still does. Take `TD1000H3.SYS`, `IBMLSS10.FNT` and `IBMLSS14.FNT` from GEM's disks and add [`MOUSE.COM`](../tools/README.md#mouse-driver-for-pc-programs). `ASSIGN.SYS` then says:
+Before we had our own driver, GEM ran with the one for the Tandy 1000, and it still does. Take `TD1000H3.SYS`, `IBMLSS10.FNT` and `IBMLSS14.FNT` from GEM's disks and add [`MOUSE.COM`](../tools/guides/pc-programs.md#mouse-driver-for-pc-programs). `ASSIGN.SYS` then says:
 
 ```
 01 TD1000H3;Tandy 1000
@@ -223,5 +223,5 @@ A window was dragged, and a small program without graphics was started from the 
 
 - [Running PC Software](running-pc-software.md): the same steps for other programs
 - [Tested PC Programs](tested-programs.md)
-- [Screen driver for GEM](../tools/README.md#screen-driver-for-gem)
-- [Mouse driver](../tools/README.md#mouse-driver-for-pc-programs)
+- [Screen driver for GEM](../tools/guides/pc-programs.md#screen-driver-for-gem)
+- [Mouse driver](../tools/guides/pc-programs.md#mouse-driver-for-pc-programs)

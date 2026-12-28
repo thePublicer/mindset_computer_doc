@@ -71,7 +71,7 @@ The disk has no MS-DOS on it. Start the Mindset from its own MS-DOS disk, then p
 B>settings
 ```
 
-This prints your settings as four digits, such as `Settings: 346D`, and changes nothing. **Write them down**: with them you can [put everything back](../tools/README.md#saved-settings) later.
+This prints your settings as four digits, such as `Settings: 346D`, and changes nothing. **Write them down**: with them you can [put everything back](../tools/guides/bios-and-testing.md#saved-settings) later.
 
 ```
 B>hwtest
@@ -98,7 +98,7 @@ Cartridge 2 none
 All tests passed.
 ```
 
-A Mindset II shows `V2.10`, 512 KB and 128 KB. `Timer/second` may be 18 or 19. Take a photo of the screen. Then press another key for the menu and go through the tests from `2` to `7`: picture, sound, keyboard, joystick and mouse, disk, lights ([details](../tools/README.md#hardware-tester)).
+A Mindset II shows `V2.10`, 512 KB and 128 KB. `Timer/second` may be 18 or 19. Take a photo of the screen. Then press another key for the menu and go through the tests from `2` to `7`: picture, sound, keyboard, joystick and mouse, disk, lights ([details](../tools/guides/bios-and-testing.md#hardware-tester)).
 
 If a test fails, run it again. A real machine can have a real fault, but the test itself could also be wrong. Both are worth a report.
 
@@ -184,7 +184,7 @@ Only do this if you have worked with chips in sockets before. With a wrong BIOS 
 
 5. **Burn, check, swap.** Mark the notch of the old chip on a photo before you pull it out. Keep the old chips in antistatic foam: they are your way back.
 
-What to look for with each [patch](../tools/README.md#bios):
+What to look for with each [patch](../tools/guides/bios-and-testing.md#bios):
 
 | Patch | Check |
 | :--- | :--- |

@@ -227,7 +227,7 @@ BASIC's own disk has two more examples from Mindset: `AT.BAS` and `SATURN.BAS`.
 
 ## Writing on a Modern Computer
 
-BASIC saves programs in a packed form that a text editor cannot read. [`basic.py`](../tools/README.md#basic-programs) turns them into text and back:
+BASIC saves programs in a packed form that a text editor cannot read. [`basic.py`](../tools/guides/programming.md#basic-programs) turns them into text and back:
 
 ```bash
 tools/basic.py saturn.bas -o saturn.txt
@@ -235,7 +235,7 @@ tools/basic.py mygame.txt -o mygame.bas
 tools/makedisk.py create mygame.img mygame.bas
 ```
 
-Or send them over a [serial cable](../tools/README.md#serial-file-transfer).
+Or send them over a [serial cable](../tools/guides/disks-and-cable.md#serial-file-transfer).
 
 BASIC can also load plain text, and saves it with `SAVE "NAME",A`. Lines must then end the MS-DOS way, with CR and LF. A file from a Mac or Linux without the CR gives `Line buffer overflow`.
 

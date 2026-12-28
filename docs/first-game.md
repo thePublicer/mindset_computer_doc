@@ -282,7 +282,7 @@ For a real cartridge, split the image into the two EPROMs a cartridge board uses
 tools/makecart.py split catch.bin -d eproms
 ```
 
-See [Cartridge header](peripherals-and-storage.md#cartridge-header) for what the BIOS looks for. If you have more programs, put them on the same cartridge [with a menu](../tools/README.md#several-programs-on-one-cartridge).
+See [Cartridge header](peripherals-and-storage.md#cartridge-header) for what the BIOS looks for. If you have more programs, put them on the same cartridge [with a menu](../tools/guides/cartridges.md#several-programs-on-one-cartridge).
 
 ---
 
@@ -300,7 +300,7 @@ See [Cartridge header](peripherals-and-storage.md#cartridge-header) for what the
 ## Ideas to Try
 
 - Give the basket a different picture. `tools/makeimage.py sprite` converts a PNG.
-- Draw a background from tiles with the [level editor](../tools/README.md#levels). The [second tutorial](second-game.md) shows how.
+- Draw a background from tiles with the [level editor](../tools/guides/graphics.md#levels). The [second tutorial](second-game.md) shows how.
 - Add a bad star that costs a life when caught.
 - Make the catch sound rise with the score.
 - Use three voices to play a tune on the title screen.

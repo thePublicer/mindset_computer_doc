@@ -26,8 +26,8 @@ You do this once. The disk puts the Mindset into the state that PC programs expe
 | :--- | :--- | :--- |
 | `IBM80` | Switches to the PC's text screen with 80 columns | Jumbled screens in 40 columns |
 | `SETEQUIP` | Tells programs about the 80 columns | "I need an 80x25 display" |
-| [`GUARD`](../tools/README.md#guard-for-empty-interrupts) | Answers calls that MS-DOS 2.11 leaves empty | Some programs hang |
-| [`MOUSE`](../tools/README.md#mouse-driver-for-pc-programs) | Makes the Mindset's mouse a PC mouse | No mouse in PC programs |
+| [`GUARD`](../tools/guides/pc-programs.md#guard-for-empty-interrupts) | Answers calls that MS-DOS 2.11 leaves empty | Some programs hang |
+| [`MOUSE`](../tools/guides/pc-programs.md#mouse-driver-for-pc-programs) | Makes the Mindset's mouse a PC mouse | No mouse in PC programs |
 
 Build the two helpers in the `tools` folder:
 
@@ -64,12 +64,12 @@ Then put everything on a **copy** of your MS-DOS disk:
 ./pccheck.py GAME.EXE
 ```
 
-[`pccheck.py`](../tools/README.md#pc-program-checker) reads the program without running it. It is a hint, not a verdict: it missed some programs that fail and warned about a few that work. Look into the [list of tested programs](tested-programs.md) as well.
+[`pccheck.py`](../tools/guides/pc-programs.md#pc-program-checker) reads the program without running it. It is a hint, not a verdict: it missed some programs that fail and warned about a few that work. Look into the [list of tested programs](tested-programs.md) as well.
 
 | It says | Go on with |
 | :--- | :--- |
 | nothing found, runs with limits, cannot tell | Step 3 |
-| starts from its own disk and needs help | The [PC game loader](../tools/README.md#pc-game-loader). Such games do not use MS-DOS, so skip the rest |
+| starts from its own disk and needs help | The [PC game loader](../tools/guides/pc-programs.md#pc-game-loader). Such games do not use MS-DOS, so skip the rest |
 | probably does not run | The reason it gives. An older version of the same program may do |
 
 ## Step 3: Start It
@@ -87,10 +87,10 @@ Use the original disk image if you have it. If the program asks which display yo
 | :--- | :--- |
 | "I need an 80x25 display", or 40 columns | `IBM80`, then `SETEQUIP` |
 | `Incorrect DOS version` | It belongs to another DOS. Use the command from your own MS-DOS disk |
-| Garbled text, on the first Mindset only | BIOS 1.07 gives some programs a [wrong number of columns](pc-compatibility.md#processor-and-memory). The [`columns` patch](../tools/README.md#bios) repairs it. 2.10 does not need it |
+| Garbled text, on the first Mindset only | BIOS 1.07 gives some programs a [wrong number of columns](pc-compatibility.md#processor-and-memory). The [`columns` patch](../tools/guides/bios-and-testing.md#bios) repairs it. 2.10 does not need it |
 | "Program too big to fit in memory" | More memory. Leave out `MOUSE` |
 | Text that is hard to read | An option for black and white |
-| Keys go wrong when the mouse or joystick moves | Unplug it, or the [`joystick` patch](../tools/README.md#bios) for the BIOS |
+| Keys go wrong when the mouse or joystick moves | Unplug it, or the [`joystick` patch](../tools/guides/bios-and-testing.md#bios) for the BIOS |
 | It ignores the joystick | Keyboard. The PC's joystick port does not exist here |
 | It runs too fast | [Nothing so far](pc-compatibility.md#graphics) |
 | **It hangs** | Step 5 |
@@ -101,7 +101,7 @@ Use the original disk image if you have it. If the program asks which display yo
 ./hangfind.py GAME.EXE --bios boot.rom --dos dos.imd
 ```
 
-[`hangfind.py`](../tools/README.md#hang-finder) runs the program in the emulator and shows where it is stuck. Give it your plain MS-DOS disk, not the one from step 1, to see the call that `GUARD` would hide.
+[`hangfind.py`](../tools/guides/pc-programs.md#hang-finder) runs the program in the emulator and shows where it is stuck. Give it your plain MS-DOS disk, not the one from step 1, to see the call that `GUARD` would hide.
 
 | It shows | It means |
 | :--- | :--- |
@@ -143,7 +143,7 @@ No helper changes these:
 
 - programs for a **286 or 386**, for Windows, or for EGA, VGA and Hercules cards
 - programs for a **newer DOS** that insist on it
-- games that take over the hardware interrupts `0Ah` to `0Fh`, unless the [game loader](../tools/README.md#pc-game-loader) knows a way
+- games that take over the hardware interrupts `0Ah` to `0Fh`, unless the [game loader](../tools/guides/pc-programs.md#pc-game-loader) knows a way
 - tricks with the CGA's screen controller, such as 16 colors in 160×100
 
 ## What Has Been Tested

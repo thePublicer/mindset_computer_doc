@@ -29,7 +29,7 @@ Mindset disks are about 40 years old, and they are failing. This page shows how 
 Other ways:
 
 - **An old PC with MS-DOS** and a 5¼-inch drive can make `.imd` files with [ImageDisk](http://dunfield.classiccmp.org/img/).
-- **The Mindset itself** can send the files, but not an image of the disk, over a serial cable with [`transfer.py`](../tools/README.md#serial-file-transfer). That is enough for your own texts and pictures.
+- **The Mindset itself** can send the files, but not an image of the disk, over a serial cable with [`transfer.py`](../tools/guides/disks-and-cable.md#serial-file-transfer). That is enough for your own texts and pictures.
 
 ---
 
@@ -89,7 +89,7 @@ Tracks without sectors at the end, or on the whole second side, can be normal: s
 
 ## 3. Check the Copy
 
-[`diskcheck.py`](../tools/README.md#disk-checker) from this project tells you whether anything is missing:
+[`diskcheck.py`](../tools/guides/disks-and-cable.md#disk-checker) from this project tells you whether anything is missing:
 
 ```bash
 tools/diskcheck.py check label.imd
@@ -205,7 +205,7 @@ The Greaseweazle reads each track back and compares it.
 - **Do not use a 1.2 MB drive** if you can avoid it. Its narrow head leaves the edges of the old track in place, and the Mindset's wide head reads both. If you must, use a floppy that has never been written, and add `--tracks=step=2`.
 - Start the Mindset from the new floppy, and keep the original in its box.
 
-[`makedisk.py`](../tools/README.md#disks), or [Mindset Commander](../tools/README.md#mindset-commander) in a window, makes disks from your own files. MS-DOS must come from a Mindset MS-DOS disk.
+[`makedisk.py`](../tools/guides/disks-and-cable.md#disks), or [Mindset Commander](../tools/guides/disks-and-cable.md#mindset-commander) in a window, makes disks from your own files. MS-DOS must come from a Mindset MS-DOS disk.
 
 ---
 
@@ -243,7 +243,7 @@ If you try it, please tell us what worked.
 ## See Also
 
 - [Software Catalog](software-catalog.md)
-- [Disk checker](../tools/README.md#disk-checker)
+- [Disk checker](../tools/guides/disks-and-cable.md#disk-checker)
 - [Emulator Guide](emulator-guide.md)
 - [Testing on a Real Mindset](real-mindset-testing.md)
 - [Resources, ROMs & Preservation](resources-and-preservation.md)

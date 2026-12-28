@@ -13,7 +13,7 @@ IBM PC programs that were started on an emulated Mindset, and what happened. For
 | | Programs |
 | :--- | ---: |
 | Work | 71 |
-| Work only with the [game loader](../tools/README.md#pc-game-loader) | 2 |
+| Work only with the [game loader](../tools/guides/pc-programs.md#pc-game-loader) | 2 |
 | Do not work, or only on one BIOS version | 30 |
 
 **Do not read this as a percentage of all PC software.** Most of the programs come from the hard disk and floppies of Mindset owners, who will have kept what worked. Of the 30 failures, 28 are parts of MS-DOS 3 and 4 or IBM's own BASIC. Games that drive the PC's hardware directly are hardly represented.
@@ -62,7 +62,7 @@ What the results show:
 | Star3D | The moving stars | ✓ |
 | Children's memory game: `PICTURE`, `SAME`, `WORDS`, `BELONG` | Showed the menu and the first question of each | `PICTURE`, `SAME` |
 | AllMac (MacPaint viewer) | Showed a picture on 1.07 | Main screen only |
-| Flight Simulator 2.1 and 2.12 (Tandy) | **Only with the [game loader](../tools/README.md#pc-game-loader)**: reached the runway. Took off in 2.1 | ✓ |
+| Flight Simulator 2.1 and 2.12 (Tandy) | **Only with the [game loader](../tools/guides/pc-programs.md#pc-game-loader)**: reached the runway. Took off in 2.1 | ✓ |
 
 ### Disk and File Utilities
 
@@ -102,21 +102,21 @@ Norton's `SI` 4.50 calls the machine 2.5 times as fast as an IBM XT. The speeds 
 | MS-DOS 4: `ATTRIB`, `CHKDSK`, `COMMAND`, `DEBUG`, `EDLIN`, `MEM`, `MODE`, `SORT`, `TREE`, `XCOPY` | **Hang** | `INT 2Fh`: they check the version too, but then call it, and DOS 2.11 has nothing there |
 | `KEYB` of MS-DOS 3.30, `KEYBUK` of 3.20 | **Hang** | `KEYBUK`: `INT 2Fh` as well. `KEYB`: probably the same |
 | `BASIC` and `BASICA` of PC-DOS 1.00 | **Hang** | Most of IBM's BASIC sits in the PC's own ROM. Use GW-BASIC |
-| `LIST` 5 | Garbled text on BIOS 1.07, **fine on 2.10** | It reads the number of columns at `0040:004A` as two bytes, as on a PC. BIOS 1.07 keeps its screen mode in the second one, so `LIST` counts 848 columns instead of 80. 2.10 puts a 0 there. With the [`columns` patch](../tools/README.md#bios), it is fine on 1.07 too |
+| `LIST` 5 | Garbled text on BIOS 1.07, **fine on 2.10** | It reads the number of columns at `0040:004A` as two bytes, as on a PC. BIOS 1.07 keeps its screen mode in the second one, so `LIST` counts 848 columns instead of 80. 2.10 puts a 0 there. With the [`columns` patch](../tools/guides/bios-and-testing.md#bios), it is fine on 1.07 too |
 | `OPTIMIZE` | **Hangs** | It scrambles its own code. The first obstacle is a fault of the emulator, see below. What stops it after that is not known |
 
-`ATTRIB`, `MEM`, `TREE` and `XCOPY` of MS-DOS 4, `JOIN`, `KEYBUK`, `LIST` and `OPTIMIZE` were followed to the place where they fail, with the [hang finder](../tools/README.md#hang-finder). The other reasons come from reading parts of the code. Of the MS-DOS 4 programs, only `MEM` was tried on 2.10 as well, where it also hung.
+`ATTRIB`, `MEM`, `TREE` and `XCOPY` of MS-DOS 4, `JOIN`, `KEYBUK`, `LIST` and `OPTIMIZE` were followed to the place where they fail, with the [hang finder](../tools/guides/pc-programs.md#hang-finder). The other reasons come from reading parts of the code. Of the MS-DOS 4 programs, only `MEM` was tried on 2.10 as well, where it also hung.
 
-**With [`GUARD`](../tools/README.md#guard-for-empty-interrupts)** loaded first, nothing hangs at `INT 2Fh` any more. The MS-DOS 4 commands say "Incorrect DOS version" (all but `COMMAND` were tried, and `JOIN` too), and `KEYBUK` of 3.20 loads. `ATTRIB`, `MEM` and `XCOPY` did the same on 2.10. The table shows them without it.
+**With [`GUARD`](../tools/guides/pc-programs.md#guard-for-empty-interrupts)** loaded first, nothing hangs at `INT 2Fh` any more. The MS-DOS 4 commands say "Incorrect DOS version" (all but `COMMAND` were tried, and `JOIN` too), and `KEYBUK` of 3.20 loads. `ATTRIB`, `MEM` and `XCOPY` did the same on 2.10. The table shows them without it.
 
 **`OPTIMIZE` and the emulator:** the program changes the instruction that comes next. A real processor has fetched that one already and runs the old version. Mindset_Rust 0.1.3 runs the new one, and the program jumps into nowhere. With a trial change to the emulator it got past that point and stopped at a later one. So a real Mindset may do better here.
 
 ## GEM
 
-GEM 1.2 (the edition for Tandy computers) hangs when started from its own first disk. The [hang finder](../tools/README.md#hang-finder) showed two reasons, and **with both repaired it works**, on BIOS 1.07 and 2.10:
+GEM 1.2 (the edition for Tandy computers) hangs when started from its own first disk. The [hang finder](../tools/guides/pc-programs.md#hang-finder) showed two reasons, and **with both repaired it works**, on BIOS 1.07 and 2.10:
 
-1. **No picture driver.** `ASSIGN.SYS` on the first disk names `TD2000H3`, a driver that is not on that disk. GEM does not notice, gets a screen of size 0 and calculates forever. The driver for the Tandy 1000 works, and so does [our own for the Mindset](../tools/README.md#screen-driver-for-gem), which also uses up to 16 colors or 400 lines.
-2. **No mouse driver.** GEM calls `INT 33h`, where MS-DOS 2.11 has nothing. [`mouse.asm`](../tools/README.md#mouse-driver-for-pc-programs) is a driver for the Mindset's own mouse. Our screen driver needs none.
+1. **No picture driver.** `ASSIGN.SYS` on the first disk names `TD2000H3`, a driver that is not on that disk. GEM does not notice, gets a screen of size 0 and calculates forever. The driver for the Tandy 1000 works, and so does [our own for the Mindset](../tools/guides/pc-programs.md#screen-driver-for-gem), which also uses up to 16 colors or 400 lines.
+2. **No mouse driver.** GEM calls `INT 33h`, where MS-DOS 2.11 has nothing. [`mouse.asm`](../tools/guides/pc-programs.md#mouse-driver-for-pc-programs) is a driver for the Mindset's own mouse. Our screen driver needs none.
 
 **[GEM on the Mindset](gem-guide.md)** shows how to make the disk, how to use it, and what was tried.
 
@@ -137,7 +137,7 @@ All this was in the emulator. Neither GEM nor the driver has run on a real Minds
 
 ## How Well the Checker Did
 
-These programs were also a test for [`pccheck.py`](../tools/README.md#pc-program-checker). Its rules were written with them in view, so it was also tried on programs that it had not seen: AutoCAD 2.62, GEM 1.2, ImageDisk, Civilization, Donkey Kong, tests for later PCs and drivers for a graphics card.
+These programs were also a test for [`pccheck.py`](../tools/guides/pc-programs.md#pc-program-checker). Its rules were written with them in view, so it was also tried on programs that it had not seen: AutoCAD 2.62, GEM 1.2, ImageDisk, Civilization, Donkey Kong, tests for later PCs and drivers for a graphics card.
 
 | | Programs above | Other programs |
 | :--- | ---: | ---: |
@@ -162,4 +162,4 @@ New in this round: **Donkey Kong** (1983) works on both BIOS versions up to its 
 
 - [Software Catalog](software-catalog.md)
 - [PC Compatibility Guide](pc-compatibility.md)
-- [PC program checker and game loader](../tools/README.md#pc-program-checker)
+- [PC program checker and game loader](../tools/guides/pc-programs.md#pc-program-checker)

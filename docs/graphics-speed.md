@@ -113,7 +113,7 @@ For a 16×16 picture the processor needs less than half the time, because most o
 
 ## Find Out Where Your Program Is Slow
 
-Do not guess. [`debugger.py`](../tools/README.md#profiler) can watch your program and tell you which routine takes how much of the time, and which BIOS calls:
+Do not guess. [`debugger.py`](../tools/guides/programming.md#profiler) can watch your program and tell you which routine takes how much of the time, and which BIOS calls:
 
 ```
 - profile 3

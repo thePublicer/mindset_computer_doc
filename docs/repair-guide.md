@@ -142,7 +142,7 @@ The System Configuration screen (`Alt + Sys Config`) shows the memory size. The 
 
 ### With Our Hardware Tester
 
-Start [`hwtest`](../tools/README.md#hardware-tester) from a disk or cartridge and press `1`. A bad place looks like this:
+Start [`hwtest`](../tools/guides/bios-and-testing.md#hardware-tester) from a disk or cartridge and press `1`. A bad place looks like this:
 
 ```text
 Memory         256 KB FAIL at 2F124
@@ -188,7 +188,7 @@ If you have the disk with `DIAG.EXE`, start it and press `M`, `A`, and the numbe
 
 ## Using the Hardware Tester
 
-[`hwtest`](../tools/README.md#hardware-tester) runs on the Mindset, writes to no disk, and needs a working BIOS, screen and keyboard.
+[`hwtest`](../tools/guides/bios-and-testing.md#hardware-tester) runs on the Mindset, writes to no disk, and needs a working BIOS, screen and keyboard.
 
 ```bash
 tools/hwtest.py hwtest.com             # to start from MS-DOS
@@ -282,7 +282,7 @@ Did you repair a Mindset? Please tell us in an [issue](https://github.com/thePub
 ## See Also
 
 - [BIOS Walkthrough](bios-walkthrough.md)
-- [Hardware tester](../tools/README.md#hardware-tester)
+- [Hardware tester](../tools/guides/bios-and-testing.md#hardware-tester)
 - [Testing on a Real Mindset](real-mindset-testing.md)
 - [Cartridge Maker's Guide](cartridge-guide.md)
 - [Module Maker's Guide](module-guide.md)

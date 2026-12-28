@@ -31,16 +31,16 @@ Period sources put it at about 80% of PC programs of the time ([Mindset II](mind
 
 ## If a PC Program Will Not Run
 
-[`pccheck.py`](../tools/README.md#pc-program-checker) looks through a program or a disk for the problems on this page before you try it. [Running PC Software](running-pc-software.md) leads through all of this step by step, with a start-up disk that does the first points for you. If the program does not run, try these in order:
+[`pccheck.py`](../tools/guides/pc-programs.md#pc-program-checker) looks through a program or a disk for the problems on this page before you try it. [Running PC Software](running-pc-software.md) leads through all of this step by step, with a start-up disk that does the first points for you. If the program does not run, try these in order:
 
 1. **"I need an 80x25 display"**, or text in the wrong place: both BIOS versions always report a 40-column screen in the equipment word (`INT 11h`), even in 80 columns. Mindset's `UTILS` disk has a small program for it, `SETEQUIP`. Its notes name *PFS: Proof* as a program that needs it. Type `MODE 80` first, then `SETEQUIP`.
 2. **Garbage or a blank screen after a Mindset program**: go back to a PC text mode with `MODE 80`, or `IBM80` from the same disk.
 3. **It offers a choice of display**: pick *Color/Graphics Adapter*, never monochrome or EGA. If colored text is hard to read, look for a black-and-white option.
-4. **Keys go wrong when you touch the mouse or joystick**: unplug them, or use a BIOS with the [`joystick` patch](../tools/README.md#bios).
+4. **Keys go wrong when you touch the mouse or joystick**: unplug them, or use a BIOS with the [`joystick` patch](../tools/guides/bios-and-testing.md#bios).
 5. **It wants a joystick**: use the keyboard. The PC joystick port is not imitated.
-6. **It wants a mouse driver**: our [`MOUSE.COM`](../tools/README.md#mouse-driver-for-pc-programs) answers `INT 33h` with the Mindset's own mouse. `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two of these turn mouse movement into cursor keys.
-7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/README.md#pc-game-loader). The [`ports` patch](../tools/README.md#bios) for the BIOS helps other programs that hang when they use PC ports.
-8. **"Incorrect DOS version", or a DOS command that hangs**: it belongs to another version of DOS. Use the one from your Mindset's DOS disk. [`GUARD`](../tools/README.md#guard-for-empty-interrupts) turns such a hang into the message.
+6. **It wants a mouse driver**: our [`MOUSE.COM`](../tools/guides/pc-programs.md#mouse-driver-for-pc-programs) answers `INT 33h` with the Mindset's own mouse. `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two of these turn mouse movement into cursor keys.
+7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/guides/pc-programs.md#pc-game-loader). The [`ports` patch](../tools/guides/bios-and-testing.md#bios) for the BIOS helps other programs that hang when they use PC ports.
+8. **"Incorrect DOS version", or a DOS command that hangs**: it belongs to another version of DOS. Use the one from your Mindset's DOS disk. [`GUARD`](../tools/guides/pc-programs.md#guard-for-empty-interrupts) turns such a hang into the message.
 9. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
 
 A Mindset without the Expansion Unit does not imitate PC ports at all: the BIOS turns that on only if it finds a floppy drive.
@@ -117,8 +117,8 @@ The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. N
 - **Memory:** after MS-DOS 2.11 has started, 223 KB are free with 256 KB and 479 KB with 512 KB. AutoCAD 2.62 says "Program too big to fit in memory" on the first and starts on the second.
 - **No instructions of the 286 or 386**, no protected mode, and no math coprocessor.
 - **GEM needs help.** GEM 1.2 hangs without the right picture driver and without a mouse driver. With [our screen driver](gem-guide.md), which also reads the mouse, it works. It also uses `INT EFh` for its own calls, which is where the Mindset has its graphics.
-- **The number of columns** at `0040:004A` takes two bytes on a PC. BIOS 1.07 keeps the Mindset screen mode in the second one, so a program that reads both counts far too many: `LIST` 5 draws garbled text. BIOS 2.10 puts a 0 there, and the [`columns` patch](../tools/README.md#bios) does the same for 1.07.
-- **Interrupts without an owner:** MS-DOS 2.11 leaves `INT 29h`, `2Ah`, `2Fh` and `33h` (mouse) empty. A program that calls one without looking first hangs. [`GUARD`](../tools/README.md#guard-for-empty-interrupts) answers them, and for the mouse there is [a driver](../tools/README.md#mouse-driver-for-pc-programs).
+- **The number of columns** at `0040:004A` takes two bytes on a PC. BIOS 1.07 keeps the Mindset screen mode in the second one, so a program that reads both counts far too many: `LIST` 5 draws garbled text. BIOS 2.10 puts a 0 there, and the [`columns` patch](../tools/guides/bios-and-testing.md#bios) does the same for 1.07.
+- **Interrupts without an owner:** MS-DOS 2.11 leaves `INT 29h`, `2Ah`, `2Fh` and `33h` (mouse) empty. A program that calls one without looking first hangs. [`GUARD`](../tools/guides/pc-programs.md#guard-for-empty-interrupts) answers them, and for the mouse there is [a driver](../tools/guides/pc-programs.md#mouse-driver-for-pc-programs).
 
 ## Why Flight Simulator Does Not Run
 
@@ -161,7 +161,7 @@ Other games fail for the same kind of reason. Those that start from their own di
 
 ### Making It Work
 
-[`gameloader.py`](../tools/README.md#pc-game-loader) puts a small loader in front of the game. It stays at the top of memory and does four things:
+[`gameloader.py`](../tools/guides/pc-programs.md#pc-game-loader) puts a small loader in front of the game. It stays at the top of memory and does four things:
 
 - puts the Mindset's own interrupt vectors back, once a frame and before every disk operation;
 - finishes the timer interrupt itself after the game's handler;

@@ -37,7 +37,7 @@ mindset --bios boot.rom --cart1 bricks.bin
 
 Arrow keys or a joystick move the paddle, and the space bar or a button starts the ball. Any other key stops the paddle. `Esc` ends the game.
 
-To find mistakes, `make` also writes `bricks.map` with the names of the functions, for the [debugger](../tools/README.md#debugger).
+To find mistakes, `make` also writes `bricks.map` with the names of the functions, for the [debugger](../tools/guides/programming.md#debugger).
 
 To begin your own game, copy `bricks.c` to `mygame.c` and build it with `make GAME=mygame`.
 
@@ -92,7 +92,7 @@ int main(void)
 
 ### Your own sprites
 
-[`makeimage.py`](../tools/README.md#pictures) turns a PNG into pixels for C:
+[`makeimage.py`](../tools/guides/graphics.md#pictures) turns a PNG into pixels for C:
 
 ```bash
 ../../tools/makeimage.py sprite ship.png -o ship.h

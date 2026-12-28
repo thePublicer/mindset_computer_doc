@@ -1,0 +1,134 @@
+# Programming Helpers
+
+[← All tools](../README.md)
+
+Finding mistakes and slow places, BASIC programs as text, and reading machine code. Run the commands in the `tools` folder.
+
+## Debugger
+
+`debugger.py` runs a program on the Mindset and controls it over the RS-232 module. Everything it shows appears on this computer, so the program has the Mindset's screen and keyboard to itself. The other half is a small program for MS-DOS:
+
+```bash
+./debugger.py com remote.com
+```
+
+Start it on the Mindset with `REMOTE`. Then, on this computer:
+
+```bash
+./debugger.py run /dev/tty.usbserial-10 game.com
+./debugger.py run --map game.map tcp:2323 game.com    # with names, in the emulator
+```
+
+The program goes over the cable, so it need not be on a disk. `.EXE` files work too. The debugger stops at the first instruction and waits for commands:
+
+| Command | |
+| :--- | :--- |
+| `g`, `g ADDR` | Run, or run to an address. **Ctrl+C stops the program** |
+| `run 2` | Run for two seconds, then stop |
+| `profile 10` | Run for ten seconds, then [show which parts take the time](#profiler) |
+| `s`, `n`, `n 5` | Step one instruction. `s` goes into calls, `n` runs them to their end |
+| `b`, `b main`, `bc main`, `bc *` | List, set and remove breakpoints, up to 15 |
+| `r`, `r ax=12` | Show or change registers |
+| `d`, `m`, `k` | Disassemble, show memory, show the stack |
+| `e ADDR 12 34 "AB"` | Change memory |
+| `i 80C0`, `o 61 3` | Read or write a port (`iw` and `ow` for 16 bits) |
+| `save B800:0 8000 screen.raw` | Copy memory into a file |
+| `screen picture.png` | [Save the picture on the screen](#screen-pictures) |
+| `restart` | Load the file again, with your changes, and keep the breakpoints |
+| `detach` | Let it run without the debugger. `debugger.py attach PORT` comes back |
+| `q` | End the program. `debugger.py quit PORT` also ends `REMOTE` |
+
+Numbers are hexadecimal, except counts and seconds. `help` shows the full list. Commands can also come from a file: `./debugger.py run PORT game.com < commands.txt`.
+
+**Names instead of addresses:** give `--map` a list of names.
+
+| Built with | How to get the list |
+| :--- | :--- |
+| Yasm | `echo '[map symbols]' > map.inc`, then add `-I . -P map.inc --mapfile=game.map` |
+| NASM | Put `[map symbols game.map]` into the source |
+| C Starter Kit | `make` writes `bricks.map`. Functions marked `static` are not in it |
+
+### Profiler
+
+`profile` lets the program run and looks up to 200 times a second where it is. Then it shows the share of each routine:
+
+```
+- profile 3
+1024 samples
+  total    own  BIOS/DOS
+  97.9%  97.9%      0.0%  wait_frame
+   0.6%   0.6%      0.0%  (interrupts and system)
+   0.5%   0.0%      0.5%  read_input
+   0.4%   0.4%      0.0%  sound_tick
+   0.3%   0.0%      0.3%  set_sound
+Calls of the BIOS and DOS that take the most time:
+   0.5%  INT EEh AH=1Fh Joystick/Mouse I/O  at read_input.joystick+2
+   0.3%  INT EEh AH=25h Set Sound Registers  at set_sound+b
+Places that take the most time:
+  53.5%  0A55:0317  wait_frame.same+4
+```
+
+- **own** is the routine's own instructions. **BIOS/DOS** is the time in calls it makes to the BIOS or DOS.
+- `(interrupts and system)` is what the machine does by itself. In a text mode that is about a third of the time, because the BIOS redraws the screen in every frame.
+- Start with `--map`, or you see addresses instead of names. Labels with a dot count for the routine they are in.
+- Without a number it runs for 10 seconds. It keeps at most 1024 samples, so a longer time gives a better mixture, not more samples. A share can be a few percent off by chance.
+- The program runs about 2% slower meanwhile. The clock and the program's own timer interrupt keep their speed. If the program has taken over `INT 08h` or set its own timer rate, the profiler goes along with that rate.
+- Time with interrupts switched off is counted at the next instruction that allows them.
+
+How long the graphics calls take is in the [Graphics Speed Guide](../../docs/graphics-speed.md).
+
+### Screen pictures
+
+`screen picture.png` at the debugger's prompt saves what the Mindset shows, as a PNG of 640×400 dots. Without the prompt it is one command:
+
+```bash
+./debugger.py screen /dev/tty.usbserial-10 picture.png
+```
+
+For that, `REMOTE` must be running on the Mindset. Start your program with `debugger.py run`, then type `detach` when you want to play. Each `debugger.py screen` stops the program for a moment, copies the picture, and lets it run on.
+
+- It works in all seven Mindset modes, with the first or second frame buffer, and in the PC's text and graphics modes.
+- The picture has the 512 colors of the TV and analog RGB outputs. It leaves out the border and anything that genlock mixes in.
+- The program stands still while the picture goes over the cable. Count on at least 17 seconds for 16,000 bytes at 9600 baud, twice that in the modes with 32,000 bytes, and half at 19200 baud.
+- Colors that a program sends to the display chip itself, past the BIOS, come out wrong.
+
+### Limits
+
+- Breakpoints need memory that can be written. In the BIOS you can step, but not set one. `INT` instructions run to their end, except in ROM, where `n` and `s` go into them.
+- Ctrl+C works through the timer interrupt. It cannot stop a program that has switched off interrupts or taken over `INT 08h`. Then only `Alt+Reset` helps.
+- Inside MS-DOS, for example while the program waits for a key, `q` cannot end it. Press the key first.
+- The program must leave the RS-232 module alone. The clock and the program's own interrupts go on while it is stopped.
+- It needs MS-DOS, so it cannot debug a program in a cartridge.
+
+Cable, speed, second module and Windows are as for [`transfer.py`](disks-and-cable.md#serial-file-transfer): `REMOTE 19200 2` there, `--baud 19200` here. The Mindset's half is [`examples/remote.asm`](../examples/remote.asm). For the whole path from source to cartridge, see [Developer Workflow](../../docs/developer-workflow.md).
+
+## BASIC programs
+
+GW-BASIC saves programs in a packed form. `basic.py` turns them into text that you can edit, and back:
+
+```bash
+./basic.py saturn.bas                    # show a program
+./basic.py saturn.bas -o saturn.txt      # save it as text
+./basic.py game.txt                      # only look for mistakes
+./basic.py game.txt -o game.bas          # a program for LOAD and RUN
+```
+
+- It knows the words that only Mindset BASIC has, such as `OBJECT` and `COLLISION`. Programs of other GW-BASICs work too, if they use no words that the Mindset lacks.
+- Every line starts with its number. It reports missing and double numbers, lines over 255 characters, and jumps to lines that do not exist. It does not check the rest of the grammar: BASIC does that when the program runs.
+- Text files are UTF-8. Letters and signs that the Mindset does not have are an error.
+- Programs saved with `,P` (protected) are refused.
+
+[`examples/catch.txt`](../examples/catch.txt) is a small game. The [Mindset BASIC Guide](../../docs/basic-guide.md) explains the language.
+
+## Disassembler
+
+```bash
+./disasm.py game.com -o game.lst
+./disasm.py boot.rom --at F800:14D0 --lines 40      # part of the BIOS
+./disasm.py boot.rom --refs F800:1450               # what calls this routine
+./disasm.py cart.bin --base 8000:0 --entry 8000:0010
+```
+
+It reads `.com` and `.exe` files, both BIOS versions, and raw memory with `--base`. It follows the code from its starting point, including most jump tables, and lists the rest as data. Code that is only reached in other ways needs `--entry`.
+
+[`bios_notes/`](../bios_notes) holds names and comments for BIOS 1.07 and 2.10, but no ROM contents. Use `--notes` for a file of your own in the same format.

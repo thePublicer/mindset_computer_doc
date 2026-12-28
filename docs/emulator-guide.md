@@ -7,7 +7,7 @@ Three programs can stand in for a Mindset: **Mindset_Rust**, the **MiSTer core**
 | You want to | Use |
 | :--- | :--- |
 | Run Mindset programs on a normal computer | **Mindset_Rust** |
-| Write your own programs | **Mindset_Rust**. It starts cartridges, and it works with the [debugger](../tools/README.md#debugger) |
+| Write your own programs | **Mindset_Rust**. It starts cartridges, and it works with the [debugger](../tools/guides/programming.md#debugger) |
 | Run a Mindset II | **Mindset_Rust** |
 | Use real hardware with a real TV | The **MiSTer core**, one day. Nobody has built it for a real MiSTer yet |
 | Look inside the FPGA core, with traces | The **MiSTer core's simulator** |
@@ -62,7 +62,7 @@ Use the Mindset's own MS-DOS. Some disks from an IBM PC start too, such as PC-DO
 
 How to copy your own disks: [Floppy Preservation Guide](floppy-preservation.md).
 
-**Work with copies.** [`makedisk.py`](../tools/README.md) lists a disk image, puts files on it, and changes `.imd` to `.img`. [Mindset Commander](../tools/README.md#mindset-commander) does the same in a window.
+**Work with copies.** [`makedisk.py`](../tools/README.md) lists a disk image, puts files on it, and changes `.imd` to `.img`. [Mindset Commander](../tools/guides/disks-and-cable.md#mindset-commander) does the same in a window.
 
 ---
 

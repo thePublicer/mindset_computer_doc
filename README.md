@@ -12,7 +12,56 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 
 ---
 
-## Documentation Index
+## Start Here
+
+| You want to… | Go to |
+| :--- | :--- |
+| Try a Mindset without owning one | [Emulator Guide](docs/emulator-guide.md) |
+| Run a PC program | [Running PC Software](docs/running-pc-software.md) |
+| Make a game | [Your First Game](docs/first-game.md), or [Mindset BASIC](docs/basic-guide.md) without assembly |
+| Copy files to or from a Mindset or a floppy image | [Mindset Commander](tools/guides/disks-and-cable.md#mindset-commander) |
+| Save old disks | [Floppy Preservation Guide](docs/floppy-preservation.md) |
+| Repair a Mindset | [Repair Guide](docs/repair-guide.md) |
+| Find out why something does not work | [Troubleshooting](docs/troubleshooting.md) |
+| Look up a fact | [Full Specifications](docs/specifications.md) |
+
+---
+
+## All Documents
+
+### Use it
+
+Running programs, in an emulator or on the real machine.
+
+| Document | Contents |
+| :--- | :--- |
+| [**Emulator Guide**](docs/emulator-guide.md) | Mindset_Rust, the MiSTer core and MAME side by side: what each can run, how to set it up, the keys, and what is wrong with it |
+| [**Running PC Software**](docs/running-pc-software.md) | A start-up disk for PC programs, checking, starting, and finding out why one hangs |
+| [**PC Compatibility Guide**](docs/pc-compatibility.md) | Which IBM PC programs run and why others fail, what to try, and how to write a program that works on both |
+| [**Tested PC Programs**](docs/tested-programs.md) | About 100 IBM PC programs started on an emulated Mindset: which work, which do not, and why |
+| [**GEM on the Mindset**](docs/gem-guide.md) | A desktop with windows and a mouse: making the disk for GEM 1.2, using it, and what to do when it hangs |
+| [**Software Catalog**](docs/software-catalog.md) | Programs made for the Mindset, with their 1986 prices, and which copies still start. Also what owners reported about PC programs in 1985 |
+| [**Troubleshooting**](docs/troubleshooting.md) | From what you see on the screen to the page that helps: starting, picture, disks, keyboard, sound, PC programs, cables and emulators |
+
+### Program it
+
+Games and other programs, from the first steps to a finished cartridge.
+
+| Document | Contents |
+| :--- | :--- |
+| [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
+| [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
+| [**Mindset BASIC Guide**](docs/basic-guide.md) | The Mindset's own GW-BASIC: sprites that move by themselves, collisions, four-voice sound and joystick, with short programs to type in and a small game |
+| [**C Starter Kit**](docs/c-starter-kit.md) | A small C library for graphics, sprites, sound, keyboard and joystick, with an example game to change into your own |
+| [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
+| [**Sprites and the Mouse Pointer**](docs/sprites-and-pointer.md) | The Mindset has no hardware sprites. How to move pictures and a mouse pointer over a background without flicker, with a small program |
+| [**Graphics Speed Guide**](docs/graphics-speed.md) | How long each graphics call takes in every mode, how many sprites fit into a frame, and how to make a game faster |
+| [**Developer Workflow**](docs/developer-workflow.md) | From an idea to a cartridge: which tool to use when, with a build script, the emulator, the debugger, the serial cable, RAM cartridges and EPROMs |
+| [**Tools**](tools/README.md) | More than 30 tools for sound, graphics, levels, disks, the serial cable, cartridges, debugging, PC programs, the BIOS and hardware tests |
+
+### Hardware and BIOS
+
+How the machine works, for looking things up.
 
 | Document | Contents |
 | :--- | :--- |
@@ -26,28 +75,20 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | [**Mindset II (`M1000II` / `M1500`)**](docs/mindset-ii.md) | Complete Mindset II documentation and side-by-side comparison with Mindset I (`M1001`): 512 KB mandatory RAM cartridge, 128 KB VRAM (`640×400` 4-color double-buffered), 40 KB BIOS v2.10, analog RGB, `M1011` genlock, and `M42xx` software |
 | [**ROM BIOS Reference**](docs/bios-reference.md) | Interrupt Vector Table, IBM PC compatibility & incompatibilities, complete `INT EFh` (`0x00–0x26`) Graphics API, complete `INT EEh` (`0x00–0x38`) System/RTC/Cart/Sound/RS-232/Misc API, System Configuration screen, and POST errors |
 | [**BIOS Walkthrough**](docs/bios-walkthrough.md) | What happens from power-on to the DOS prompt, step by step: self-tests, module detection, boot order, and how BIOS 1.07 and 2.10 differ |
-| [**Running PC Software**](docs/running-pc-software.md) | **Start here to run a PC program.** A start-up disk for PC programs, checking, starting, and finding out why one hangs |
-| [**GEM on the Mindset**](docs/gem-guide.md) | A desktop with windows and a mouse: making the disk for GEM 1.2, using it, and what to do when it hangs |
-| [**PC Compatibility Guide**](docs/pc-compatibility.md) | Which IBM PC programs run and why others fail, what to try, and how to write a program that works on both |
-| [**Software Catalog**](docs/software-catalog.md) | Programs made for the Mindset, with their 1986 prices, and which copies still start. Also what owners reported about PC programs in 1985 |
-| [**Tested PC Programs**](docs/tested-programs.md) | About 100 IBM PC programs started on an emulated Mindset: which work, which do not, and why |
-| [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
-| [**Graphics Speed Guide**](docs/graphics-speed.md) | How long each graphics call takes in every mode, how many sprites fit into a frame, and how to make a game faster |
-| [**Emulator Guide**](docs/emulator-guide.md) | Mindset_Rust, the MiSTer core and MAME side by side: what each can run, how to set it up, the keys, and what is wrong with it |
 | [**Accuracy Test**](docs/accuracy-test.md) | A program that checks whether an emulator or FPGA core behaves exactly like a Mindset: every test, where its answer comes from, and the results so far |
-| [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
-| [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
-| [**Mindset BASIC Guide**](docs/basic-guide.md) | The Mindset's own GW-BASIC: sprites that move by themselves, collisions, four-voice sound and joystick, with short programs to type in and a small game |
-| [**C Starter Kit**](docs/c-starter-kit.md) | A small C library for graphics, sprites, sound, keyboard and joystick, with an example game to change into your own |
-| [**Developer Workflow**](docs/developer-workflow.md) | From an idea to a cartridge: which tool to use when, with a build script, the emulator, the debugger, the serial cable, RAM cartridges and EPROMs |
+
+### Build, repair and preserve
+
+For owners of a real Mindset, its disks and its cartridges.
+
+| Document | Contents |
+| :--- | :--- |
+| [**Repair Guide**](docs/repair-guide.md) | What to check when a Mindset does not start: voltages, what each error message means, which chip to suspect, and how to find a bad memory chip |
+| [**Testing on a Real Mindset**](docs/real-mindset-testing.md) | For owners of a Mindset: how to try the tools on the real machine, step by step from harmless to risky, and what to report |
 | [**Cartridge Maker's Guide**](docs/cartridge-guide.md) | How to build a real cartridge: the 44-contact connector, which chips to use and how to wire them, battery-backed memory, board size, and what to check when it does not start |
 | [**Module Maker's Guide**](docs/module-guide.md) | How to build your own plug-in module: the 36-pin connector, module IDs, ports, interrupts, and an example with lights and buttons |
-| [**Testing on a Real Mindset**](docs/real-mindset-testing.md) | For owners of a Mindset: how to try the tools on the real machine, step by step from harmless to risky, and what to report |
-| [**Troubleshooting**](docs/troubleshooting.md) | **Start here when something does not work.** From what you see on the screen to the page that helps: starting, picture, disks, keyboard, sound, PC programs, cables and emulators |
-| [**Repair Guide**](docs/repair-guide.md) | What to check when a Mindset does not start: voltages, what each error message means, which chip to suspect, and how to find a bad memory chip |
 | [**Floppy Preservation Guide**](docs/floppy-preservation.md) | How to copy old Mindset disks before they fail: what you need, reading, checking, damaged and copy-protected disks, putting several bad copies together, and writing a copy back to a real floppy |
 | [**Resources, ROMs & Preservation**](docs/resources-and-preservation.md) | MAME & `Mindset_MiSTer` FPGA/Verilator ROM set (`boot.rom` assembly & CRC32s), complete Bitsavers `/pdf/mindset/` archive catalog, and community repositories |
-| [**Tools**](tools/README.md) | Python command-line tools: sound effects, songs, MIDI import and digitized sound for the CSP, a browser sound playground and level editor, stereo module support, PNG conversion to screens, sprites and fonts, animated sprites from PNGs and GIFs, floppy images with `.IMD` conversion, cartridge ROMs with one program or a menu of several, a converter for GW-BASIC programs, saved settings (NVRAM), file transfer over a serial cable, a file manager window for floppy images and that cable, a debugger that works over the same cable and saves the Mindset's screen as a picture, a profiler that shows where a program spends its time, a graphics speed test, an accuracy test for emulators, a hardware tester that names bad memory chips, a cartridge speed tester, a loader for RAM cartridges, a PC program checker, a hang finder that shows what a stuck program waits for, a mouse driver and other helpers for PC programs, a loader for PC games, palette words, blit descriptors, an 80186 disassembler, BIOS patches, the MINDSET logo, and `boot.rom` assembly |
 
 ---
 

@@ -58,7 +58,7 @@ From *Mindset Software Developers Guide* (Table 2-1 & Table 3-1):
 The [PC Compatibility Guide](pc-compatibility.md) covers this from the point of view of a PC program.
 
 1. **`INT 05h` vs. 80186 `BOUND`**: On the 80186, vector `05h` is triggered by an out-of-range `BOUND` instruction; programs using `BOUND` must replace the Print Screen vector.
-2. **Keyboard (`INT 09h`)**: The keyboard's hardware interrupt is **`INT 0Fh`** (`INT3`, System `i8042` MCU), but its BIOS handler then issues a software `INT 09h` for every byte received, so PC programs that hook `INT 09h` are called and can read the scan code from port `60h` ([emulated](#emulated-ibm-pc-ports)). Two differences: joystick and mouse movement arrives there too, as a `6xh` byte followed by four more (pass these on to the old handler, or use the [`joystick` patch](../tools/README.md#bios)), and a Mindset program should prefer `INT 16h`.
+2. **Keyboard (`INT 09h`)**: The keyboard's hardware interrupt is **`INT 0Fh`** (`INT3`, System `i8042` MCU), but its BIOS handler then issues a software `INT 09h` for every byte received, so PC programs that hook `INT 09h` are called and can read the scan code from port `60h` ([emulated](#emulated-ibm-pc-ports)). Two differences: joystick and mouse movement arrives there too, as a `6xh` byte followed by four more (pass these on to the old handler, or use the [`joystick` patch](../tools/guides/bios-and-testing.md#bios)), and a Mindset program should prefer `INT 16h`.
 3. **Character Modes (`INT 10h`)**: 2 colors only (foreground/background; blink and reverse video work, 16-color/intensity attributes do not); half the CGA page count (**4 pages** in 40-col, **2 pages** in 80-col); `WRITE TELETYPE` (`AH=0Eh`) honors the page in `BH` even if it is not the active page.
 4. **Interlaced Graphics Text**: In 400-line interlaced graphics modes, BIOS characters are **16 scanlines tall** instead of 8.
 5. **Vectors `0Ah–0Dh`**: Dedicated to 80186 DMA0, DMA1, `INT0`, and `INT1`.
@@ -94,7 +94,7 @@ Two flaws, found by reading the code and running [Flight Simulator](pc-compatibi
 - **Port accesses cannot be nested** (1.07 and 2.10). The handler runs with interrupts on. If another interrupt handler uses a PC port meanwhile, the BIOS neither finds nor clears the second request. Then `INT 0Ch` repeats forever, or PC ports simply stop working.
 - **Changing the mode through port `3D8h` can hang** (2.10). The BIOS waits for a screen interrupt from inside `INT 0Ch`, which keeps lower-priority interrupts such as the screen's waiting.
 
-The [`ports` patch](../tools/README.md#bios) for your own ROM fixes both.
+The [`ports` patch](../tools/guides/bios-and-testing.md#bios) for your own ROM fixes both.
 
 A write to port `20h` during a floppy operation is lost, because the drive then uses the DMA channel that catches port writes. [`pcload.asm`](../tools/examples/pcload.asm) shows a way around all three problems.
 

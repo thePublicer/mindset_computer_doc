@@ -128,15 +128,15 @@ for round = 0, 1, 2:
 show the logo
 ```
 
-So a cartridge with number 3 is never started. The BIOS screen cannot set that, but [`tools/nvram.py`](../tools/README.md#saved-settings) can.
+So a cartridge with number 3 is never started. The BIOS screen cannot set that, but [`tools/nvram.py`](../tools/guides/bios-and-testing.md#saved-settings) can.
 
 **A cartridge** starts if it has the `AD` header, is marked as ROM and has the auto-start bit ([header format](peripherals-and-storage.md)). The words must add up to 0; if not, you see `Bad Cartridge in Slot 1` and a key press *still starts it*. The jump goes to offset 8 of `8000:` or `C000:`. If the program cleans up the stack and returns, the next round begins.
 
 **The disk** in drive A gets four tries (three in 2.10). The first sector goes to `0000:7C00`, as on a PC, and the BIOS jumps there without checking it for a signature. From then on MS-DOS's own boot sector is in charge.
 
-If all three rounds find nothing, both versions show the turning MINDSET logo until you press `Alt+Reset` ([`tools/logo.py`](../tools/README.md#the-turning-logo) can extract or replace it). They do not look for a disk again. Version 2.10 adds `Can't boot. Press ALT-RESET to restart.`
+If all three rounds find nothing, both versions show the turning MINDSET logo until you press `Alt+Reset` ([`tools/logo.py`](../tools/guides/bios-and-testing.md#the-turning-logo) can extract or replace it). They do not look for a disk again. Version 2.10 adds `Can't boot. Press ALT-RESET to restart.`
 
-To choose what to start from at power-on, add a [boot menu](../tools/README.md#the-boot-menu) to your own ROM.
+To choose what to start from at power-on, add a [boot menu](../tools/guides/bios-and-testing.md#the-boot-menu) to your own ROM.
 
 ## Restarting
 
@@ -145,7 +145,7 @@ To choose what to start from at power-on, add a [boot menu](../tools/README.md#t
 ## What Changed in 2.10
 
 - The ROM area is 64 KB instead of 32 KB, all covered by the checksum.
-- **An early start for cartridges, with a bug.** 2.10 checks both slots for two extra markers. `RB` in the first two bytes is meant to start the cartridge before anything is tested, and `XB` to call it after the tests, both at offset 8. But the code at `F000:0083` and `F000:039F` pushes the two halves of the address in the wrong order, so it goes to `0008:8000`, in RAM, and the machine hangs. The [`cartstart` patch](../tools/README.md#bios) swaps the two instructions, and then both work. An `XB` program returns with a far return and must leave `DS`, `CX` and `SI` as they were. For an unpatched BIOS, do not begin a cartridge with these letters. Version 1.07 ignores them.
+- **An early start for cartridges, with a bug.** 2.10 checks both slots for two extra markers. `RB` in the first two bytes is meant to start the cartridge before anything is tested, and `XB` to call it after the tests, both at offset 8. But the code at `F000:0083` and `F000:039F` pushes the two halves of the address in the wrong order, so it goes to `0008:8000`, in RAM, and the machine hangs. The [`cartstart` patch](../tools/guides/bios-and-testing.md#bios) swaps the two instructions, and then both work. An `XB` program returns with a far return and must leave `DS`, `CX` and `SI` as they were. For an unpatched BIOS, do not begin a cartridge with these letters. Version 1.07 ignores them.
 - **Hard disk support is built in.** It looks for the adapter, waits for the drive to get ready, and prints `Fixed Disk Test Failed` if that goes wrong. In the disk round it tries the hard disk after drive A, and here it does check for the `55 AA` signature. On 1.07 this takes the [Hard Disk BIOS cartridge](peripherals-and-storage.md).
 - System Configuration no longer offers TV or Monitor.
 - A `400 Line Module` has taken the place of `BSR Module` in the error messages.

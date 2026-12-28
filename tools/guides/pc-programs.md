@@ -1,0 +1,202 @@
+# PC Programs
+
+[← All tools](../README.md)
+
+Checking PC programs, finding out why they hang, and drivers that help them. Run the commands in the `tools` folder.
+
+## PC program checker
+
+```bash
+./pccheck.py GAME.EXE EDIT.COM     # programs
+./pccheck.py disk.img other.imd    # every program on an MS-DOS disk, or a disk that starts itself
+./pccheck.py games/                # every program in a folder
+./pccheck.py -s games/             # one line for each program
+./pccheck.py -v GAME.EXE           # list every place in the program
+```
+
+It reads the program without running it and ends up with one of these:
+
+| Answer | Meaning |
+| :--- | :--- |
+| nothing found against it | None of the known problems was seen |
+| runs with limits | Something will be missing, such as the joystick |
+| may not run | A serious problem, but in bytes that may not be code |
+| probably does not run | A serious problem in the program's code |
+| starts from its own disk and needs help | A self-starting PC disk. It says whether the [game loader](#pc-game-loader) could help |
+| cannot tell, it is packed | Most of the program is hidden, and nothing bad was seen in the rest |
+| made for the Mindset, or knows it | It calls the Mindset's own BIOS |
+
+Below that come the reasons, with addresses that [`disasm.py`](programming.md#disassembler) understands. The [PC Compatibility Guide](../../docs/pc-compatibility.md) explains them.
+
+It looks for:
+
+- hardware that the Mindset does not have or uses differently
+- instructions of a 286 or 386, protected mode, Windows programs
+- programs that want a newer DOS
+- **memory**: how much an `.EXE` file needs just to start. MS-DOS 2.11 left 223 KB free with 256 KB of memory and 479 KB with 512 KB
+- what the program itself says it needs, such as "requires DOS 3.0"
+
+**Packed programs** hide their code. The checker undoes EXEPACK and LZEXE first. Others, such as PKLITE, it only recognizes.
+
+**Take the answer as a hint.** A program may contain code for hardware that it never uses on your machine, or work out an address in a way the checker cannot follow. It does not check for copy protection. A program may need more memory once it runs.
+
+## Hang finder
+
+```bash
+./hangfind.py GAME.EXE --bios boot.rom --dos dos.imd
+./hangfind.py LIST.COM --args notes.txt --with notes.txt --bios boot.rom --dos dos.imd
+./hangfind.py GEMVDI --disk gem.img --bios boot.rom --dos dos.imd --screenshot gem.png
+```
+
+It runs the program in [Mindset_Rust](../README.md#trying-programs-in-an-emulator) without a window, and explains how it ended. You need the emulator, your own `boot.rom` and a disk that starts MS-DOS. The program and the files after `--with` go on a new disk in drive B; `--disk` uses a copy of a disk you have. For example, `MEM` of MS-DOS 4:
+
+```
+It hangs: the processor has left the program and runs through memory that is no code.
+It first went astray at 0000:0000. The program's last steps before that:
+
+  0B3C:0185  mov ax,0x122e
+  0B3C:0188  mov dl,0
+  0B3C:018A  int 0x2f  ; INT 2Fh, AH=12h
+
+So INT 2Fh, AH=12h is the last thing it asked for. Nothing useful is installed there.
+```
+
+| Answer | Meaning |
+| :--- | :--- |
+| No hang: the program ended by itself | MS-DOS got control back |
+| No hang: it waits for a key | Send one with `--type` to go on |
+| It hangs: it goes round in a small loop | The loop follows, with the ports, memory and registers it looks at |
+| It hangs: the processor has left the program | It called or jumped to a place without code |
+| It is inside MS-DOS or the BIOS | With the program's last steps before that |
+| Probably no hang | It is still busy. Allow more time with `--seconds` |
+
+- **Time:** the program gets 30 seconds of Mindset time. That takes one to two minutes here, less with a smaller `--seconds`.
+- **Keys:** `--type 3000:x` presses `x` at picture 3000. There are 60 pictures in a second, and the program starts at 2700. If your MS-DOS disk needs longer to start, raise `--start`.
+- **The emulator** is looked for in the `PATH`, in the variable `MINDSET_RUST` and in the Applications folder. `--emulator` names another one.
+- **`?` instead of an instruction** means that the code is in none of the files. The program has unpacked or scrambled it.
+- It shows what the **emulator** does, and that has faults of its own. A long calculation in a small loop also looks like a hang.
+- Your disks are not changed. `IBM80` and `SETEQUIP` are run first if the MS-DOS disk has them.
+
+**No mouse:** a program that hangs at `INT 33h` wants a mouse driver. Give it the [one below](#mouse-driver-for-pc-programs). If you have no mouse, the guard answers that there is none. [`examples/nomouse.asm`](../examples/nomouse.asm) does only that, in 16 bytes.
+
+## Guard for empty interrupts
+
+```bash
+yasm -f bin examples/guard.asm -o guard.com          # nasm works too
+./makedisk.py create guard.img guard.com
+```
+
+PC programs call some interrupts that MS-DOS 2.11 leaves empty. The processor then runs off into nowhere and the Mindset hangs. [`examples/guard.asm`](../examples/guard.asm) gives them an answer. Type `GUARD` once, before the program. It stays in memory until you restart and takes about 300 bytes.
+
+| Interrupt | For | Answer |
+| :--- | :--- | :--- |
+| `29h` | Writing a character fast | Writes it with the BIOS |
+| `2Ah` | Network | Not there |
+| `2Fh` | Resident parts of newer DOS versions | Not there |
+| `33h` | Mouse driver | No mouse |
+
+- **What it does not do:** make MS-DOS newer. `MEM` or `XCOPY` of MS-DOS 4 stop with "Incorrect DOS version" instead of hanging.
+- **Together with others:** an interrupt that has an owner is left alone. Load the mouse driver before or after it.
+- **Other empty interrupts** stay empty. Programs look for free ones to use for themselves.
+
+## Mouse driver for PC programs
+
+```bash
+yasm -f bin examples/mouse.asm -o mouse.com          # nasm works too
+./makedisk.py create mouse.img mouse.com
+```
+
+[`examples/mouse.asm`](../examples/mouse.asm) lets PC programs under MS-DOS 2.11 use the Mindset's own mouse. Type `MOUSE` once, before the program. It stays in memory until you restart and takes 2.4 KB. With it, [GEM 1.2](../../docs/gem-guide.md) can be used.
+
+It answers `INT 33h` like Microsoft's driver:
+
+| Function | What it does |
+| :--- | :--- |
+| `0` | Start afresh, and say that there is a mouse with two buttons |
+| `1`, `2` | Show and hide the pointer |
+| `3`, `4` | Ask for position and buttons, set the position |
+| `5`, `6` | How often a button was pressed or let go, and where |
+| `7`, `8` | Limits for the pointer, across and down |
+| `9`, `0Ah` | Shape of the pointer in graphics and in text |
+| `0Bh` | Movement since the last time |
+| `0Ch` | Call the program when the mouse moves or a button changes |
+| `0Fh` | Speed |
+
+- **Which socket?** It finds out when you first move or click. With a joystick in the other socket that works too. If it goes wrong, say `MOUSE A` or `MOUSE B`.
+- **The pointer** appears in the PC's text modes and in modes 4, 5 and 6. In the Mindset's own modes the driver draws none. Programs such as GEM draw their own. In text, use `MODE 80` or `IBM80` first.
+- **How it works:** it asks the BIOS (`INT EEh`, `AH=1Fh`) at each tick of the timer, `INT 08h`. It does not touch the keyboard's interrupts `0Fh` and `09h`.
+- **18 times a second** is not much, so the pointer of a program that waits to be called moves in small jumps. A click shorter than 1/18 second can get lost. Programs that keep asking for the position get it fresh each time.
+- **It stops working** while a program has the timer interrupt for itself, or takes over the keyboard interrupt `INT 09h` without calling the BIOS. The [`joystick` patch](bios-and-testing.md#bios) should help with the second.
+- **Not there:** the blinking cursor as a pointer (function `0Ah` with `BX=1` gives the usual block), a light pen, and functions above `0Fh`. They change nothing.
+- It cannot tell whether a mouse is plugged in, and always says yes.
+
+## Screen driver for GEM
+
+```bash
+yasm -f bin -D LINES=200 examples/gemdrv.asm -o MINDC200.SYS
+yasm -f bin -D LINES=400 examples/gemdrv.asm -o MINDM400.SYS
+yasm -f bin -D WIDTH=320 examples/gemdrv.asm -o MINDC320.SYS
+```
+
+[`examples/gemdrv.asm`](../examples/gemdrv.asm) is a driver that lets [GEM 1.2](../../docs/gem-guide.md) use the Mindset's own graphics and mouse. One source makes three drivers:
+
+| Driver | Screen | Size |
+| :--- | :--- | :--- |
+| `MINDC200.SYS` | 640×200, 4 colors: white, black, red and green | 30 KB |
+| `MINDM400.SYS` | 640×400, black and white, interlaced | 32 KB |
+| `MINDC320.SYS` | 320×200, 16 colors | 32 KB |
+
+GEM reads the driver's name from `ASSIGN.SYS`. The [guide](../../docs/gem-guide.md) shows how.
+
+- **The mouse is built in.** The driver reads it 60 times a second, in either socket. You do not need `MOUSE.COM`. If it is loaded all the same, the driver asks it instead, because two programs cannot share the mouse.
+- **What it draws:** lines, wide lines and markers, filled shapes, circles and arcs, 24 patterns and 12 hatches, two sizes of letters, all of GEM's text effects, text turned by 90 degrees, and copies of pictures. GEM can load more fonts.
+- **Programs can change the colors** with GEM's own call.
+- **Your own version of the letters:** the big ones come from the BIOS. The small ones are in the source, one line of numbers for each pair.
+
+**Limits**
+
+- Text that comes out taller than 45 lines is cut off after part of the screen's width, because the driver keeps its buffers small.
+- With 320×200, GEM's dialogs are wider than the screen and lose their edges. They were made for 640 dots.
+- With 2 colors, a program that draws in red or green gets black.
+- The 640×400 mode with 4 colors of the Mindset II is not used. We know no BIOS call for it.
+- It does not know GEM 2 or 3.
+
+**Speed**
+
+Milliseconds for one call, in Mindset_Rust with BIOS 1.07:
+
+| | `MINDC200` | `MINDM400` | `MINDC320` |
+| :--- | ---: | ---: | ---: |
+| The whole screen in a pattern | 35 | 43 | 37 |
+| 20 letters of the big size | 4.4 to 5.8 | 5.3 to 7.8 | 7.5 to 8.9 |
+| A filled circle with a radius of 40 dots | 33 | 58 | 66 |
+| A slanted line, 100×60 | 2.4 | 2.4 | 2.5 |
+| 200×100 dots moved to another place on the screen | 7.6 | 7.3 | 14 |
+
+The graphics chip moves larger parts of the screen, such as a window that you drag. The processor draws everything else. Bold, slanted, outlined, turned or double-size letters, the small letters and loaded fonts take longer than the plain big ones.
+
+## Unpacking PC programs
+
+```bash
+./unpack.py GAME.EXE -o GAME2.EXE
+```
+
+Useful before [disassembling](programming.md#disassembler) an old program: packed with EXEPACK or LZEXE, it would show only the part that unpacks the rest. The new file runs like the old one but is bigger. A program that checks its own file may refuse to run.
+
+## PC game loader
+
+```bash
+./gameloader.py patch FS2.IMD -o fs2-mindset.imd   # a copy of the game disk that starts by itself
+./gameloader.py boot loader.img                    # a start-up disk, used with the game's own disk
+./gameloader.py boot loader.bin                    # the same as a cartridge
+```
+
+For PC games that start from their own disk and then ignore the keyboard or hang. [Why Flight Simulator Does Not Run](../../docs/pc-compatibility.md#why-flight-simulator-does-not-run) explains what goes wrong and what the loader does about it.
+
+- **`patch`** never changes the file you give it. The copy has one extra sector on the first track, so it has to be an `.imd` file.
+- **`boot`** is for an unchanged game disk. Start the Mindset from it, change disks when it asks, and press a key.
+- The loader knows no particular game, but only Flight Simulator 2.1 and the Tandy version of 2.12 were tried. **An IBM PC version of 2.12 was not tested**, for lack of a disk.
+- In Flight Simulator, `F2` and `F4` open the throttle.
+- It takes 1 KB at the top of memory. A game that uses all the memory without asking would overwrite it.
+- It does not help with a joystick, EGA graphics or copy protection.
+- No game is included. The loader is [`examples/pcload.asm`](../examples/pcload.asm).

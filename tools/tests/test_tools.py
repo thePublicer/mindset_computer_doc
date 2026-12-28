@@ -1284,7 +1284,7 @@ class Embedded(unittest.TestCase):
     def test_no_386_jumps(self):
         """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
         with tempfile.TemporaryDirectory() as d:
-            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse"):
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "pointer"):
                 listing = os.path.join(d, "x.lst")
                 subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),
                                 "-o", os.path.join(d, "x"), "-l", listing], check=True)

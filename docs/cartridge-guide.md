@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-[`makecart.py`](../tools/README.md#cartridges) turns a program into a cartridge *file*. This page is about the real thing: a board with chips that you plug into the front of a Mindset.
+[`makecart.py`](../tools/guides/cartridges.md#cartridges) turns a program into a cartridge *file*. This page is about the real thing: a board with chips that you plug into the front of a Mindset.
 
 **Nobody has built a board from this page yet.** The connections come from three of Mindset's own drawings, which agree with each other. What the software does was tried in an emulator. See [What Has Been Tested](#what-has-been-tested).
 
@@ -131,7 +131,7 @@ cat eproms/game_lo.bin eproms/game_lo.bin eproms/game_lo.bin eproms/game_lo.bin 
 cat eproms/game_hi.bin eproms/game_hi.bin eproms/game_hi.bin eproms/game_hi.bin > hi256.bin
 ```
 
-To put several programs on one board, with a menu to choose from, use [`makecart.py pack`](../tools/README.md#several-programs-on-one-cartridge) instead of `build`.
+To put several programs on one board, with a menu to choose from, use [`makecart.py pack`](../tools/guides/cartridges.md#several-programs-on-one-cartridge) instead of `build`.
 
 ### Other Chips
 
@@ -241,7 +241,7 @@ This formats 64 KB in slot 1 for up to 4 files:
 
 ### Trying Out a Program Without EPROMs
 
-The BIOS cannot tell whether a program is in ROM or RAM. A cartridge file in a RAM cartridge starts like any other cartridge. [`ramcart.py`](../tools/README.md#ram-cartridge-loader) makes a program that puts it there:
+The BIOS cannot tell whether a program is in ROM or RAM. A cartridge file in a RAM cartridge starts like any other cartridge. [`ramcart.py`](../tools/guides/cartridges.md#ram-cartridge-loader) makes a program that puts it there:
 
 ```bash
 tools/makecart.py build game.com -o game.bin
@@ -295,7 +295,7 @@ Then:
 
 1. **Switch the Mindset off** at the keyboard, wait 5 seconds, plug the cartridge in and turn the knob. According to the Service Manual, the power cord may stay in for cartridges. It has to come out for modules.
 2. Start with [`hwtest.bin`](real-mindset-testing.md#6-try-a-cartridge). Its menu should come up by itself.
-3. Then use [`cartspeed.bin`](../tools/README.md#cartridge-speed), to see whether your chips are fast enough.
+3. Then use [`cartspeed.bin`](../tools/guides/cartridges.md#cartridge-speed), to see whether your chips are fast enough.
 
 ## When It Does Not Start
 
@@ -333,7 +333,7 @@ If you build one, please tell us through an [issue](https://github.com/thePublic
 ## See Also
 
 - [Cartridge header, checksum and speed](peripherals-and-storage.md#cartridge-header)
-- [Cartridge tools](../tools/README.md#cartridges)
+- [Cartridge tools](../tools/guides/cartridges.md#cartridges)
 - [Your First Game](first-game.md), which ends up on a cartridge
 - [Module Maker's Guide](module-guide.md)
 - [Testing on a Real Mindset](real-mindset-testing.md)
