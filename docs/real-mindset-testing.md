@@ -34,7 +34,7 @@ After a while the turning MINDSET logo should appear. If you get the System Conf
 
 ## 2. Make the Test Disk
 
-One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), the [graphics speed test](graphics-speed.md) and four small programs. It writes the results to a file by itself. You need Python 3. From the repository root:
+One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), the [graphics speed test](graphics-speed.md), a mouse test and four small programs. It writes the results to a file by itself. You need Python 3. From the repository root:
 
 ```bash
 tools/testdisk.py test.img
@@ -72,6 +72,7 @@ The results go to RESULT.TXT on this disk.
   3  Small programs to look at
   4  Undocumented behavior. This can stop the machine, so do it last
   5  Write a note, such as your model and monitor
+  6  Mouse, if you have one: does slow movement get lost?
 
 Esc  End
 ```
@@ -91,6 +92,16 @@ A star marks the parts that are done.
 
 4. **Undocumented behavior.** These answers are the most valuable of all, because no document has them. But they can stop the machine: read [the warning](accuracy-test.md#6-undocumented). Everything before is already on the disk.
 5. **A note.** Please write at least your model, monitor or TV, and modules.
+6. **Mouse.** Only with a Mindset mouse. The keyboard's program seems to [lose slow movement to the left and up](peripherals-and-storage.md#mouse--joystick-interfaces), and nobody has checked that on a real one. Put two marks on the table, about as far apart as a hand is wide. The screen tells you how to move between them, six times. Press the space bar before and after each. `Esc` stops.
+
+   The table at the end compares each way there with the way back:
+
+   | It says | Meaning |
+   | :--- | :--- |
+   | `nothing lost` | 85 to 115 % came back |
+   | `MOVEMENT WAS LOST` | Less came back. If only the slow ways say this, the fault is real |
+   | `more than went there` | You probably missed a mark. Please try again |
+   | `too little movement to tell` | Move further, or check the plug |
 
 `Esc` ends the test. Then you can take the disk out, or press a key to start again. You can also go on another day. New results are added to the end of the file.
 
@@ -107,7 +118,7 @@ If a test fails, run it again. A real machine can have a real fault, but the tes
 It begins like this. The answers are those of the emulator with BIOS 1.07:
 
 ```
-==== Mindset test disk, version 2 ====
+==== Mindset test disk, version 3 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1065
@@ -212,6 +223,7 @@ The commands in steps 2, 5 and 6 were run, except `gw`. In Mindset_Rust:
 - The disk started by itself on BIOS 1.07 and 2.10. Part 1 ran to the end on both, and the file held every screen. The space bar was not held, so those three lines said `not run`.
 - Part 2 was tried with the picture test, part 3 with the test card and the pointer, and parts 4 and 5 on 1.07.
 - Ending and starting again added new results to the file. A full disk gave a message, and the file system stayed in order.
+- Part 6 ran on both versions, with the mouse in either socket. One step per frame gave about 52 % for the slow ways left and up, and 100 % for the fast ones. Two steps per frame gave 100 % everywhere. `Esc` in the middle goes back to the menu. No hand has moved a real mouse for it.
 - `TEST` also works from MS-DOS 2.11. Started from the wrong drive, it gives a message.
 
 Not tried: changing disks during the test, a write-protected disk, and a machine that really stops. Nothing on this page was done with a real Mindset, a real floppy or real EPROMs. The advice about handling them is general and not special to the Mindset.

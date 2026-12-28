@@ -57,7 +57,7 @@ menu:   mov     ax,3
         cmp     al,ESC_
         je      quit
         sub     al,'1'
-        cmp     al,5
+        cmp     al,6
         jae     .key
         cbw
         mov     bx,ax
@@ -76,10 +76,10 @@ quit:   mov     ax,3
 exit:   mov     ax,4C00h
         int     21h
 
-items:  dw      automatic, look, programs, undocumented, note
-marks:  dw      mark1, mark2, mark3, mark4, mark5
+items:  dw      automatic, look, programs, undocumented, note, mouse
+marks:  dw      mark1, mark2, mark3, mark4, mark5, mark6
 
-; ---------------------------------------------------------------- the five parts
+; ---------------------------------------------------------------- the six parts
 
 automatic:
         mov     ax,3
@@ -110,6 +110,12 @@ undocumented:
         stc
         ret
 .yes:   mov     si,danger_list
+        call    run_list
+        clc
+        ret
+
+; This one asks for keys itself, and its last screen goes to the results when it ends.
+mouse:  mov     si,mouse_list
         call    run_list
         clc
         ret
@@ -633,6 +639,9 @@ auto_list:
 danger_list:
         dw      accuracy_file, danger_title, danger_keys
         dw      0
+mouse_list:
+        dw      mouse_file, mouse_title, no_keys
+        dw      0
 look_list:
         dw      first_file, look2, '2'
         dw      first_file, look3, '3'
@@ -663,6 +672,7 @@ speed_file      db 'GFXSPEED.COM',0
 card_file       db 'CARD.COM',0
 ode_file        db 'ODE.COM',0
 pointer_file    db 'POINTER.COM',0
+mouse_file      db 'MOUSTEST.COM',0
 catch_file      db 'CATCH.COM',0
 
 settings_title  db 'Saved settings$'
@@ -679,6 +689,7 @@ look7           db 'Lights on the front$'
 card_title      db 'Test card: 16 color bars and patterns in a thin white frame. A key ends it$'
 ode_title       db 'Ode to Joy, played by the sound chip$'
 pointer_title   db 'A ball and a mouse pointer that must not flicker. Space: flicker. Esc: end$'
+mouse_title     db 'Mouse$'
 catch_title     db 'The game Star Catcher: arrow keys or joystick. Esc: end$'
 
 menu_text       db 'MINDSET TEST DISK',13,10,13,10
@@ -687,7 +698,8 @@ mark1           db '  1  Automatic tests, about 4 minutes. Please start with thi
 mark2           db '  2  Picture, sound, keyboard, joystick, disks and lights',13,10
 mark3           db '  3  Small programs to look at',13,10
 mark4           db '  4  Undocumented behavior. This can stop the machine, so do it last',13,10
-mark5           db '  5  Write a note, such as your model and monitor',13,10,13,10
+mark5           db '  5  Write a note, such as your model and monitor',13,10
+mark6           db '  6  Mouse, if you have one: does slow movement get lost?',13,10,13,10
                 db 'Esc  End',13,10,'$'
 lost_text       db 'HWTEST.COM is not here. Go to the drive with the test disk first,',13,10
                 db 'for example B: and Enter, then type TEST.',13,10,'$'
@@ -716,7 +728,7 @@ missing_text    db 'The program did not start. Is the test disk still in its dri
                 db 'Any key: go on$'
 bye_text        db 'Your results are in RESULT.TXT on this disk. Thank you!',13,10,'$'
 
-head_text       db '==== Mindset test disk, version 2 ====',13,10,'$'
+head_text       db '==== Mindset test disk, version 3 ====',13,10,'$'
 star_text       db 13,10,'**** $'
 note_title      db 13,10,'**** Note',13,10,'$'
 yes_text        db 'Seen: right',13,10,'$'

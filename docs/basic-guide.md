@@ -89,6 +89,8 @@ You draw a picture, keep it in an array, and tell BASIC where it should go. It t
 | 80, 200 | When it arrives, line 200 sends it to the other side |
 | 90 | Shows it and lets it go |
 
+You can also draw the pictures in a web browser: the [sprite editor](../tools/guides/graphics.md#sprites) saves a BASIC program like this one, with your own colors.
+
 ### The ten numbers of an object
 
 `OBJECT 1,3=300` sets number 3 of object 1, and `OBJECT(1,3)` reads it.

@@ -106,6 +106,8 @@ static ms_sprite ship = MS_SPRITE(ship_pixels, SHIP_STRIDE, 100, 50, SHIP_WIDTH,
 
 Before the `static const unsigned char ship_pixels` in `ship.h`, add `__attribute__((aligned(2)))`: the graphics chip needs pictures to start at an even address. The colors are in `ship_palette`.
 
+To draw a sprite dot by dot, use the [sprite editor](../tools/guides/graphics.md#sprites) in a web browser. Its `Save .H` gives the same kind of file.
+
 ---
 
 ## What Has Been Tested

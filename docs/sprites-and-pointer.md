@@ -31,6 +31,8 @@ The Mindset's display chip (VDP) only sends out the frame buffer. We know of no 
 
 The [objects of Mindset BASIC](basic-guide.md#objects-sprites-that-move-by-themselves) move by themselves, but they are not hardware sprites either. BASIC does the copying for you.
 
+To draw sprites, there is a [sprite editor](../tools/guides/graphics.md#sprites) for the web browser.
+
 In text modes the BIOS has a blinking cursor. That is not a mouse pointer, and the BIOS draws it into the frame buffer too.
 
 ---

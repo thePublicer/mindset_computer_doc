@@ -46,6 +46,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
 | [`makefont.py`](makefont.py) | A picture of letters to a font for `BLT STRING` |
 | [`animate.py`](animate.py) | PNG frames, sprite sheets and GIFs to moving sprites drawn by the graphics chip |
+| [`spriteeditor.html`](spriteeditor.html) | Draw sprites and animations in a web browser, and save them for assembly, C or BASIC |
 | [`leveleditor.html`](leveleditor.html) | Draw tiles and build game levels in a web browser |
 | [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |

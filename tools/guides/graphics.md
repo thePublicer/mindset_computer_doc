@@ -50,13 +50,35 @@ Draw the characters in a grid of equal cells, reading left to right and then dow
 ./animate.py cat.gif --width 80 -o cat.com
 ```
 
-`-o` picks the output: `.gif` (preview), `.com` (runs on the Mindset until you press a key) or `.h` (frames, timing and palette for C). `--motion` is `still`, `bounce` or `across`, and `--speed` is in pixels every 1/30 second.
+`-o` picks the output: `.gif` (preview), `.com` (runs on the Mindset until you press a key), or `.h` and `.asm` (frames, timing and palette for C and assembly). `--motion` is `still`, `bounce` or `across`, and `--speed` is in pixels every 1/30 second.
 
 - Everything must fit in one 64 KB `.COM`. In mode 2 that is about 25 frames of 64x64, or half as many with a background picture. `--width` shrinks large frames.
 - The sprite and the background share one palette. With a background picture, the sprite gets up to 7 of the 16 colors.
 - Very large sprites can tear while moving, because copying them takes longer than the screen's blank period.
 
 To move pictures and a mouse pointer over any background without flicker, see [Sprites and the Mouse Pointer](../../docs/sprites-and-pointer.md) and its example [`pointer.asm`](../examples/pointer.asm).
+
+## Sprites
+
+Open `spriteeditor.html` in a web browser. It works offline, straight from your copy of this folder, and starts with a swimming fish.
+
+- **Draw** up to 32 pictures of 1x1 to 128x128 dots. `Copy` makes the next picture from this one, and *Picture before* shows the last one faintly.
+- **Color 0** is see-through. The right mouse button picks up a color. The sliders give the Mindset's 512 TV colors.
+- **On the screen** shows the sprite moving as it will in the `.COM` file.
+- **Import a picture**, also one with several pictures side by side.
+- **Screen** changes the screen mode. With fewer colors, the most used ones stay.
+
+| Button | What you get |
+| :--- | :--- |
+| Save .COM | A program that shows the sprite moving, the same as from `animate.py` |
+| Save .ASM, Save .H | Colors and dots, for assembly or C. Several pictures also get their timing |
+| Save .BAS | A program for the [Mindset's own BASIC](../../docs/basic-guide.md#objects-sprites-that-move-by-themselves) that makes a moving object, with up to 8 pictures. A bouncing sprite only goes from side to side there |
+| Save .PNG | All pictures side by side, for `animate.py --sheet` or another program |
+| Save project | A `.json` file that the editor can open again |
+
+`Save .BAS` is text. Copy it to a disk with [`makedisk.py`](disks-and-cable.md), start BASIC and type `RUN "FISH"`. It draws each picture once before the object starts, which takes a few seconds.
+
+The sprite's 16, 4 or 2 colors are those of the whole screen. If your background needs some of them, leave them unused in the sprite.
 
 ## Levels
 

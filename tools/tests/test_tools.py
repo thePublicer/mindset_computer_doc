@@ -507,6 +507,76 @@ class Animate(unittest.TestCase):
             animate.build([[[(0, 0, 0, 255)] * 321]], None)
 
 
+class SpriteEditor(unittest.TestCase):
+    """spriteeditor.html has its own copy of animate.py's program; the files must be the same."""
+    BALL = animate.load([os.path.join(TOOLS, "examples", "ball.png")], (8, 1))[0]
+    BLACK = palette_word(0, 0, 0)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.core = page_core("spriteeditor.html")
+        flat = [v for y in range(len(cls.BALL[0])) for f in cls.BALL for p in f[y] for v in p]
+        cls.core += ("\nconst ball = {data: %s, width: %d, height: %d}, S = Mindset.parse(Mindset.SAMPLE);"
+                     % (json.dumps(flat), 8 * len(cls.BALL[0][0]), len(cls.BALL[0])))
+
+    def js(self, body):
+        return run_js(self, self.core, body)
+
+    def test_same_programs(self):
+        cases = [(mode, motion, speed, fps) for mode in MODES for motion, speed, fps in
+                 (("bounce", 2, 10), ("across", 7, 24), ("still", 1, 0.5))]
+        got = self.js("""return %s.map(([mode, motion, speed, fps]) => {
+            const v = Mindset.fromPicture({...Mindset.setMode(S, mode), motion, speed, fps, words: Mindset.setMode(S, mode).words.map(() => 0)}, ball, 8, 1);
+            return Array.from(Mindset.toCom(v, "ball"));
+        });""" % json.dumps(cases))
+        for (mode, motion, speed, fps), com in zip(cases, got):
+            anim = animate.build(self.BALL, None, mode, motion, speed, fps, color=(0, 0, 0))
+            self.assertEqual(anim.words[0], self.BLACK)
+            self.assertEqual(bytes(com), animate.animation_com(anim, "ball"), (mode, motion))
+
+    def test_same_sources(self):
+        got = self.js("""const all = Mindset.fromPicture({...S, words: S.words.map(() => 0)}, ball, 8, 1), one = {...all, frames: all.frames.slice(0, 1)};
+            return [Mindset.toHeader(all, "ball"), Mindset.toAsm(all, "ball"), Mindset.toHeader(one, "ball"), Mindset.toAsm(one, "ball"), all.words,
+                    Array.from(one.frames[0])];""")
+        anim = animate.build(self.BALL, None, fps=8, color=(0, 0, 0))
+        self.assertEqual(got[:2], [animate.header(anim, "ball"), animate.assembly(anim, "ball")])
+        w = len(self.BALL[0][0])
+        index = [got[5][i:i + w] for i in range(0, len(got[5]), w)]
+        self.assertEqual(got[2:4], [makeimage.sprite_header("ball", got[4], index, 4), makeimage.sprite_asm("ball", got[4], index, 4)])
+
+    def test_changes(self):
+        got = self.js("""const M = Mindset, list = Array.from, v = {...M.create(S, 3, 2), frames: [Uint8Array.of(1, 2, 3, 4, 5, 0)]}, f = v.frames[0];
+            const bad = [], fail = g => { try { g(); bad.push(""); } catch (e) { bad.push(e.message); } };
+            fail(() => M.create(S, 0, 5)); fail(() => M.create(S, 129, 5)); fail(() => M.parse({})); fail(() => M.parse({...M.SAMPLE, frames: ["12"]}));
+            fail(() => M.fromPicture(S, ball, 7, 3)); fail(() => M.addPicture(S, ball, 8, 1)); fail(() => M.check({...S, fps: 0}));
+            fail(() => M.toBasic({...S, frames: Array(9).fill(S.frames[0])}, "A"));
+            fail(() => M.toCom({...M.create(S, 128, 128), frames: Array(9).fill(new Uint8Array(16384))}, "a"));
+            const four = M.setMode(S, 1), back = M.setMode(four, 2), turned = M.turn(v), g = f.slice();
+            M.flood(g, 3, 5, 9);
+            return [list(M.flipX(f, 3, 2)), list(M.flipY(f, 3, 2)), list(M.shift(f, 3, 2, 1, 0)), list(M.shift(f, 3, 2, 0, -1)),
+                    [turned.width, turned.height, ...turned.frames[0]], list(M.resize(v, 2, 3).frames[0]), list(g), bad,
+                    four.words.length, Math.max(...four.frames.flatMap(x => list(x))), back.words.length,
+                    M.toJson(M.parse(JSON.parse(M.toJson(S)))) === M.toJson(S), S.frames.length];""")
+        self.assertEqual(got[:7], [[3, 2, 1, 0, 5, 4], [4, 5, 0, 1, 2, 3], [3, 1, 2, 0, 4, 5], [4, 5, 0, 1, 2, 3],
+                                   [2, 3, 4, 1, 5, 2, 0, 3], [1, 2, 4, 5, 0, 0], [1, 2, 3, 4, 5, 9]])
+        self.assertTrue(all(got[7]), got[7])
+        self.assertEqual(got[8:], [4, 3, 16, True, 4])
+
+    def test_basic_program(self):
+        text = self.js("""return Mindset.toBasic({...S, speed: 2, frames: [...S.frames, ...S.frames]}, "fish");""")
+        self.assertTrue(text.endswith("\r\n"))
+        lines = text.split("\r\n")[:-1]
+        numbers = [int(line.split()[0]) for line in lines]
+        self.assertEqual(numbers, sorted(set(numbers)))
+        self.assertLess(max(map(len, lines)), 255)
+        for target in re.findall(r"(?:GOSUB|THEN) (\d+)", text):
+            self.assertIn(int(target), numbers)
+        arrays = re.findall(r"(\w)%\(", lines[2])
+        self.assertEqual(len(arrays), len(set(arrays)))
+        program, warnings = basic.to_program(text.encode())
+        self.assertEqual((warnings, len(basic.to_text(program))), ([], len(lines)))
+
+
 class Files(unittest.TestCase):
     def test_disk_round_trip(self):
         files = [("a.com", os.urandom(5000), 0), ("empty.txt", b"", 0),
@@ -1467,7 +1537,7 @@ class Embedded(unittest.TestCase):
     PROGRAMS = {"accuracy": accuracy.PROGRAM, "cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM,
                 "gfxspeed": gfxspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
                 "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM, "testdisk": testdisk.MENU,
-                "pointer": testdisk.POINTER, "minidos": testdisk.MINIDOS,
+                "pointer": testdisk.POINTER, "minidos": testdisk.MINIDOS, "mousetest": testdisk.MOUSE,
                 "../../examples/first-game/catch": testdisk.CATCH}
 
     @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")

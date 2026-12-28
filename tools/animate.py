@@ -6,7 +6,7 @@
   animate.py cat.gif --width 80 --motion across --background street.png -o cat.com
 
 The -o extension picks the output: .com runs on the Mindset, .gif is a preview,
-.h holds the frames and palette for C. Transparent pixels show the background.
+.h and .asm hold the frames and palette for C and assembly. Transparent pixels show the background.
 """
 import argparse
 import os
@@ -14,7 +14,7 @@ import struct
 from itertools import cycle, islice
 
 import gif
-from makeimage import choose_palette, quantize, resize, save
+from makeimage import asm_data, choose_palette, quantize, resize, save
 from mindset import (MODES, Com, ToolError, c_array, c_name, pack_rows, palette_word, read_png,
                      run, word_rgb)
 from palette import parse_color
@@ -318,11 +318,26 @@ def header(anim, name):
             + "static const " + c_array(f"{name}_pixels", b"".join(blobs)))
 
 
+def assembly(anim, name):
+    bpp = MODES[anim.mode][2]
+    blobs = [pack_rows(f, bpp, even=True) for f in anim.frames]
+    h = len(anim.frames[0])
+    stride = len(blobs[0]) // h
+    return (f"; {bpp} bpp animation; color 0 is transparent\n"
+            f"; Frame n starts at {name}_pixels + n * {name}_frame_bytes\n"
+            f"{name}_frames equ {len(blobs)}\n{name}_width equ {len(anim.frames[0][0])}\n"
+            f"{name}_height equ {h}\n{name}_stride equ {stride}\n"
+            f"{name}_frame_bytes equ {len(blobs[0])}\n"
+            f"{name}_time:                  ; 60 Hz display frames to show each picture\n"
+            f"        dw      {','.join(str(t * 2) for t in anim.holds)}\n"
+            + asm_data(name, anim.words, b"".join(blobs), stride))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="+", help="PNG frames in order, or a GIF")
-    p.add_argument("-o", "--output", required=True, help=".com, .gif or .h")
+    p.add_argument("-o", "--output", required=True, help=".com, .gif, .h or .asm")
     p.add_argument("--sheet", metavar="COLSxROWS", help="cut one PNG into this many frames")
     p.add_argument("--width", type=int, help="resize the frames to this many pixels wide")
     p.add_argument("--fps", type=float, help="pictures per second (default: the GIF's own "
@@ -336,8 +351,8 @@ def main():
     a = p.parse_args()
 
     kind = os.path.splitext(a.output)[1].lower()
-    if kind not in (".com", ".gif", ".h"):
-        raise ToolError("output must end in .com, .gif or .h")
+    if kind not in (".com", ".gif", ".h", ".asm"):
+        raise ToolError("output must end in .com, .gif, .h or .asm")
     if os.path.abspath(a.output) in map(os.path.abspath, a.files):
         raise ToolError("the output would overwrite an input file")
     if a.background and a.color:
@@ -375,7 +390,7 @@ def main():
     elif kind == ".gif":
         preview(a.output, anim)
     else:
-        save(a.output, header(anim, c_name(name)))
+        save(a.output, (header if kind == ".h" else assembly)(anim, c_name(name)))
     print(f"{len(anim.frames)} frames of {len(anim.frames[0][0])}x{len(anim.frames[0])}")
     print(f"wrote {a.output} ({os.path.getsize(a.output)} bytes)")
 
