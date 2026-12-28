@@ -149,6 +149,14 @@ tools/diskcheck.py compare label.imd second.imd
 
 It lists the sectors that are good in only one of them, and those that differ. If both read without errors but differ, they are probably two different versions, or somebody used one of the disks.
 
+**If each copy has other bad sectors, put them together:**
+
+```bash
+tools/diskcheck.py merge label.imd label-track33.imd second.imd -o best.imd
+```
+
+It takes each sector from the first copy that has it without errors, and says which came from where and what is still missing. It also takes a recording of a single track. If two copies disagree about a sector that both could read, they are different versions, or somebody wrote on one of the disks. Then it writes nothing, because a mixture would be worse than a gap.
+
 If a sector stays bad, save the rest. This also finds deleted files:
 
 ```bash
@@ -224,7 +232,7 @@ If you have a Mindset disk that is not in the [known collections](resources-and-
 
 | How | What |
 | :--- | :--- |
-| **With real images** | `diskcheck.py` on 22 images of Mindset disks. Two copies of the same disk were compared, and the two GW-BASIC copies |
+| **With real images** | `diskcheck.py` on 22 images of Mindset disks. Two copies of the same disk were compared, and the two GW-BASIC copies. `merge` restored 47 different real images, each from three copies that we had damaged in different places. Vyper started from its merged copy. It refused three pairs of similar disks that were different versions. We had no two damaged copies of the same real disk |
 | **In Mindset_Rust** | MS-DOS deleted three files, and `recover` brought them back unchanged, on BIOS 1.07 and 2.10. Vyper, Chess and GW-BASIC start from `.imd` files |
 | **From documents and source code** | All Greaseweazle commands (version 1.23), and what it does with bad sectors |
 | **General knowledge** | Handling, cleaning, mold, drives and floppies |

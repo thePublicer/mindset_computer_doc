@@ -14,8 +14,15 @@ def is_imd(data):
     return data[:4] == b"IMD "
 
 
-def tracks(data):
-    """Yield (cylinder, head, sector size, {sector id: data or None}, damaged ids, copies)."""
+# One track as it is in the file. head is only the side; sectors: [Sector]
+Track = collections.namedtuple("Track", "mode cylinder head size sectors")
+# cylinder and head are the numbers written in front of the sector, which protected disks falsify.
+# kind: 0 = no data, 1 = good, +1 = one repeated byte, +2 = marked as deleted, +4 = wrong checksum
+Sector = collections.namedtuple("Sector", "id cylinder head kind data")
+
+
+def records(data):
+    """Yield each Track of an ImageDisk file."""
     end = data.find(b"\x1A")
     if not is_imd(data) or end < 0:
         raise ToolError("not an ImageDisk file")
@@ -28,25 +35,55 @@ def tracks(data):
         pos += n
         return data[pos - n:pos]
     while pos < len(data):
-        _, cylinder, head, count, code = take(5)
+        mode, cylinder, head, count, code = take(5)
         if code > 6:
             raise ToolError("damaged ImageDisk file: impossible sector size")
         size, ids = 128 << code, take(count)
-        for flag in (0x80, 0x40):               # optional cylinder and head numbers
-            if head & flag:
-                take(count)
-        sectors, damaged, copies = {}, [], 0
-        for n in ids:
+        side = head & 1
+        cylinders = take(count) if head & 0x80 else bytes([cylinder]) * count
+        heads = take(count) if head & 0x40 else bytes([side]) * count
+        sectors = []
+        for n, c, h in zip(ids, cylinders, heads):
             kind = take(1)[0]
             if kind > 8:
                 raise ToolError("damaged ImageDisk file: unknown sector type")
             body = None if kind == 0 else take(1) * size if kind % 2 == 0 else take(size)
-            if kind == 0 or kind > 4:
-                damaged.append(n)
-            copies += n in sectors
-            if sectors.get(n) is None:
-                sectors[n] = body
-        yield cylinder, head & 1, size, sectors, damaged, copies
+            sectors.append(Sector(n, c, h, kind, body))
+        yield Track(mode, cylinder, side, size, sectors)
+
+
+def pack(track):
+    """The bytes of a Track in an ImageDisk file."""
+    ids, cylinders, heads = (bytes(s[i] for s in track.sectors) for i in range(3))
+    odd_c = any(c != track.cylinder for c in cylinders)
+    odd_h = any(h != track.head for h in heads)
+    out = bytearray((track.mode, track.cylinder, track.head | odd_c << 7 | odd_h << 6, len(ids),
+                     (track.size // 128).bit_length() - 1)) + ids
+    out += (cylinders if odd_c else b"") + (heads if odd_h else b"")
+    for s in track.sectors:
+        if not s.kind:
+            out += b"\0"
+            continue
+        same = s.data == s.data[:1] * track.size
+        out += bytes([(s.kind - 1 & ~1) + 1 + same]) + (s.data[:1] if same else s.data)
+    return bytes(out)
+
+
+def tracks(data):
+    """Yield (cylinder, head, sector size, {sector id: data or None}, damaged ids, copies)."""
+    for track in records(data):
+        yield summary(track)
+
+
+def summary(track):
+    sectors, damaged, copies = {}, [], 0
+    for n, _, _, kind, body in track.sectors:
+        if kind == 0 or kind > 4:
+            damaged.append(n)
+        copies += n in sectors
+        if sectors.get(n) is None:
+            sectors[n] = body
+    return track.cylinder, track.head, track.size, sectors, damaged, copies
 
 
 def decode(data):

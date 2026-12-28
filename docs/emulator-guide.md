@@ -58,7 +58,7 @@ A `boot.rom` of 38 KB is a Mindset, one of 70 KB is a Mindset II. The emulators 
 
 ### A disk
 
-MS-DOS must be the Mindset's own version. A PC-DOS disk usually does not start. The [resources page](resources-and-preservation.md) lists where old disks are kept.
+Use the Mindset's own MS-DOS. Some disks from an IBM PC start too, such as PC-DOS 1.00, but they do not know the Mindset's extras. The [resources page](resources-and-preservation.md) lists where old disks are kept.
 
 How to copy your own disks: [Floppy Preservation Guide](floppy-preservation.md).
 
@@ -230,6 +230,8 @@ Nobody has measured a real Mindset with it. If you own one, [please do](real-min
 
 ## When Something Does Not Work
 
+The [Troubleshooting](troubleshooting.md) page has more.
+
 | You see | Try |
 | :--- | :--- |
 | "Power Fail" and a settings screen | Normal without saved settings. `Alt`+`Reset` goes on. In Mindset_Rust and the simulator, `--nvram` keeps the settings |
@@ -251,6 +253,7 @@ Nobody has measured a real Mindset with it. If you own one, [please do](real-min
 
 ## See Also
 
+- [Troubleshooting](troubleshooting.md)
 - [Accuracy Test](accuracy-test.md)
 - [Resources, ROMs & Preservation](resources-and-preservation.md)
 - [Developer Workflow](developer-workflow.md)

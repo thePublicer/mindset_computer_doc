@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Check floppy images: unreadable sectors, damaged file systems, lost and deleted files.
+"""Check and repair floppy images: unreadable sectors, damaged file systems, lost files.
 
   diskcheck.py check dos.imd game.img             is the copy complete and healthy?
   diskcheck.py compare first.imd second.imd       two copies of a disk, sector by sector
+  diskcheck.py merge a.imd b.imd -o best.imd      one good copy from several damaged ones
   diskcheck.py recover old.imd                    what could be saved
   diskcheck.py recover old.imd -d saved           save it: files, deleted files, lost pieces
 
-It reads .IMD and raw .IMG files and never changes them. The exit code of check and compare is 0
+It reads .IMD and raw .IMG files and never changes them: merge writes a new file. The exit code of check and compare is 0
 when all is well and 1 when it is not.
 """
 import argparse
@@ -34,7 +35,7 @@ class Image:
     """An image file: sectors maps (cylinder, side, id) to (data or None, what is wrong with it)."""
 
     def __init__(self, path):
-        self.path, self.sectors, self.notes = path, {}, []
+        self.path, self.sectors, self.notes, self.tracks = path, {}, [], []
         self.img, self.places, self.why = None, [], ""
         with open(path, "rb") as f:
             data = f.read()
@@ -44,18 +45,17 @@ class Image:
         (self.read_imd if imd.is_imd(data) else self.read_img)(data)
 
     def read_imd(self, data):
-        found = []
         try:
-            for track in imd.tracks(data):
-                found.append(track)
+            for track in imd.records(data):
+                self.tracks.append(track._replace(sectors=[
+                    t._replace(kind=0, data=None) if t.data == GW_BAD else t for t in track.sectors]))
         except ToolError as e:
-            if not found:
+            if not self.tracks:
                 raise
-            self.notes.append(f"{e}; {plural(len(found), 'track')} before the damage")
+            self.notes.append(f"{e}; {plural(len(self.tracks), 'track')} before the damage")
+        found = [imd.summary(t) for t in self.tracks]
         for cylinder, head, _, sectors, damaged, _ in found:
             for n, body in sectors.items():
-                if body == GW_BAD:
-                    body, damaged = None, damaged + [n]
                 self.sectors[cylinder, head, n] = body, "" if n not in damaged else ERRORS if body else UNREAD
         try:
             self.img, notes, self.places = imd.layout(found)
@@ -73,13 +73,18 @@ class Image:
                 raise ToolError(f"{self.path}: {len(data)} bytes is not the size of a DOS floppy")
             if len(data) > size:
                 self.notes.append(f"{len(data) - size} extra bytes behind the {size // 1024} KB of the disk")
-        cylinders, heads, count, _ = imd.FORMATS[size]
+        cylinders, heads, count, mode = imd.FORMATS[size]
         self.places = [(c, h, n) for c in range(cylinders) for h in range(heads) for n in range(1, count + 1)]
         self.img = data[:size].ljust(size, bytes([imd.FILL]))
         for i, place in enumerate(self.places):
             body = self.img[i * SECTOR:(i + 1) * SECTOR]
             self.sectors[place] = ((None, CUT) if (i + 1) * SECTOR > len(data) else
                                    (None, UNREAD) if body == GW_BAD else (body, ""))
+        for c in range(cylinders):
+            for h in range(heads):
+                self.tracks.append(imd.Track(mode, c, h, SECTOR, [
+                    imd.Sector(n, c, h, 0 if self.wrong((c, h, n)) else 1, self.sectors[c, h, n][0])
+                    for n in range(1, count + 1)]))
 
     def wrong(self, place):
         return self.sectors.get(place, (None, ABSENT))[1]
@@ -429,6 +434,71 @@ def compare(one, two):
     return same
 
 
+def merge(paths, output, force):
+    """Take each sector from the first copy that has it without errors."""
+    if not output.lower().endswith(".imd"):
+        raise ToolError(f"{output}: name the new image .imd, which can also say what is still missing")
+    for path in paths:
+        if os.path.exists(output) and os.path.samefile(path, output):
+            raise ToolError("choose a new name for the result")
+    if os.path.exists(output) and not force:
+        raise ToolError(f"{output} exists; use --force to replace it")
+    copies = [Image(path) for path in paths]
+    best, source, differ, shared = {}, {}, set(), [0] * len(copies)
+    for i, copy in enumerate(copies):
+        for track in copy.tracks:
+            for s in track.sectors:
+                if not 1 <= s.kind <= 4:
+                    continue
+                key = track.cylinder, track.head, s.id
+                if key not in best:
+                    best[key], source[key] = s, i
+                elif source[key] != i:
+                    shared[i] += 1
+                    if best[key].data != s.data:
+                        differ.add(key)
+    if differ:
+        show(f"{plural(len(differ), 'sector')} can be read in several copies, but not with the same contents:",
+             cylinders(differ, copies[0]), 10, "")
+        blank = sum(any(len(set(c.sectors[k][0])) == 1 for c in copies if c.sectors.get(k, (0, 0))[0]) for k in differ)
+        if blank == len(differ):
+            print("One copy has only a filler there. Perhaps a program hid sectors that it could not read.")
+        raise ToolError("these are different disks or versions, so nothing was written")
+    for copy, n in zip(copies[1:], shared[1:]):
+        if not n:
+            raise ToolError(f"{copy.path} has no readable sector in common with the others; is it the same disk?")
+    out = []
+    for place in sorted({(t.cylinder, t.head) for c in copies for t in c.tracks}):
+        same = [t for c in copies for t in c.tracks if (t.cylinder, t.head) == place]
+        track = max(same, key=lambda t: len(t.sectors))         # the first of the most complete ones
+        if any(t.size != track.size for t in same if t.sectors):
+            raise ToolError(f"cylinder {place[0]} side {place[1]} has sectors of different sizes in the copies")
+        sectors = list(track.sectors)
+        for t in same:
+            sectors += [s for s in t.sectors if s.id not in {x.id for x in sectors}]
+        errors = {s.id: s for t in same for s in t.sectors if s.kind > 4}
+        for i, s in enumerate(sectors):
+            if not 1 <= s.kind <= 4:
+                better = best.get(place + (s.id,)) or errors.get(s.id, s)
+                sectors[i] = s._replace(kind=better.kind, data=better.data)
+        out.append(track._replace(sectors=sectors))
+    names = ", ".join(os.path.basename(p) for p in paths)
+    data = imd.header(f"Merged by diskcheck.py from {names}") + b"\x1A" + b"".join(map(imd.pack, out))
+    with open(output + ".new", "wb") as f:      # so a failure cannot leave half a disk
+        f.write(data)
+    os.replace(output + ".new", output)
+    for i, path in enumerate(paths):
+        mine = [k for k in source if source[k] == i]
+        if i:
+            show(f"{plural(len(mine), 'sector')} from {path}:", cylinders(mine, copies[i]), 10, "")
+        if not i or not mine:
+            print(f"{plural(len(mine), 'sector')} from {path}")
+    result = Image(output)
+    bad = [p for p in set(result.places) | set(result.sectors) if result.wrong(p)]
+    show(f"{plural(len(bad), 'sector')} still missing:", cylinders(bad, result), 10, "")
+    print(f"wrote {output}" + ("" if bad else ", with every sector"))
+
+
 def recover(path, folder):
     image = Image(path)
     if image.img is None:
@@ -492,12 +562,21 @@ def main():
     s = sub.add_parser("compare", help="compare two copies of a disk")
     s.add_argument("first")
     s.add_argument("second")
+    s = sub.add_parser("merge", help="make one good copy from several damaged ones")
+    s.add_argument("images", nargs="+")
+    s.add_argument("-o", "--output", required=True, help="the new .imd file")
+    s.add_argument("--force", action="store_true", help="replace an existing file")
     s = sub.add_parser("recover", help="save files from a damaged disk, and deleted ones")
     s.add_argument("image")
     s.add_argument("-d", "--dir", help="a new folder for the files; without it they are only listed")
     a = p.parse_args()
     if a.cmd == "recover":
         recover(a.image, a.dir)
+        return
+    if a.cmd == "merge":
+        if len(a.images) < 2:
+            p.error("merge needs at least two images")
+        merge(a.images, a.output, a.force)
         return
     if a.cmd == "compare":
         good = compare(a.first, a.second)

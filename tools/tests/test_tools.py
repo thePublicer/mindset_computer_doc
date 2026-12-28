@@ -994,6 +994,60 @@ class DiskCheck(unittest.TestCase):
         disk.add("new", b"x", 0)                    # takes the first free cluster
         self.assertNotIn("deleted/", self.go("recover", "a", a=disk.image())[1])
 
+    def merged(self, *copies, ok=True):
+        """Merge copies given as lists of tracks or bytes; returns (the result's tracks, output)."""
+        with tempfile.TemporaryDirectory() as d:
+            names = []
+            for i, c in enumerate(copies):
+                names.append(f"c{i}")
+                with open(os.path.join(d, names[-1]), "wb") as f:
+                    f.write(c if isinstance(c, bytes) else imd.header("x") + b"\x1A" + b"".join(map(imd.pack, c)))
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, "diskcheck.py"), "merge", *names, "-o", "out.imd"],
+                               cwd=d, capture_output=True, text=True)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(r.returncode == 0, ok, r.stderr)
+            self.assertEqual(os.path.exists(os.path.join(d, "out.imd")), ok)
+            if not ok:
+                return None, r.stdout + r.stderr
+            with open(os.path.join(d, "out.imd"), "rb") as f:
+                return list(imd.records(f.read())), r.stdout
+
+    def test_merge(self):
+        good = list(imd.records(imd.encode(self.IMG, b"IMD ")))
+        good[4] = good[4]._replace(sectors=[good[4].sectors[i] for i in (0, 5, 1, 6, 2, 7, 3, 8, 4)])   # interleaved
+        good.append(imd.Track(5, 40, 0, 512, [imd.Sector(144, 9, 1, 3, os.urandom(512))]))          # protection
+        self.assertEqual(list(imd.records(b"IMD \x1A" + b"".join(map(imd.pack, good)))), good)
+
+        def hurt(kinds, gone=(), without=()):
+            """kinds: {(track, position): new kind}; gone: sectors that left no trace; without: missing tracks"""
+            out = []
+            for t, track in enumerate(good):
+                if t not in without:
+                    out.append(track._replace(sectors=[
+                        s if (t, i) not in kinds else s._replace(kind=kinds[t, i], data=bytes(511) + b"x" if kinds[t, i] else None)
+                        for i, s in enumerate(track.sectors) if (t, i) not in gone]))
+            return out
+        one = hurt({(3, 2): 0, (4, 1): 5, (9, 0): 0}, gone={(4, 6)}, without={7, 80})
+        two = hurt({(4, 3): 0, (9, 0): 5, (80, 0): 1 - 1}, without={12})
+        three = hurt({(5, 5): 0})
+        got, text = self.merged(one, two)
+        want = hurt({(9, 0): 5, (80, 0): 0})
+        self.assertEqual(got, want)                         # still bad in both, with the data there is
+        self.assertIn("2 sectors still missing", text)
+        got, text = self.merged(one, two, three)
+        self.assertEqual(got, good)
+        self.assertIn("with every sector", text)
+        # raw images with Greaseweazle's mark
+        a, b = bytearray(self.IMG), bytearray(self.IMG)
+        a[5120:5632] = b[9216:9728] = b"-=[BAD SECTOR]=-" * 32
+        got, _ = self.merged(bytes(a), bytes(b))
+        self.assertEqual(imd.decode(b"IMD \x1A" + b"".join(map(imd.pack, got)))[0], self.IMG)
+        # different disks
+        b = self.IMG[:9216] + b"?" + self.IMG[9217:]
+        self.assertIn("nothing was written", self.merged(self.IMG, b, ok=False)[1])
+        self.assertIn("filler", self.merged(self.IMG, self.IMG[:7168] + b"\xF6" * 512 + self.IMG[7680:], ok=False)[1])
+        self.assertIn("in common", self.merged(good[:4], good[4:], ok=False)[1])
+
     def test_never_crashes(self):
         rng = random.Random(1)
         blob = imd.encode(self.IMG, imd.header("x"))

@@ -220,6 +220,7 @@ From reading the BIOS code or the manual, not tested: the missing CRT controller
 
 ## See Also
 
+- [Troubleshooting](troubleshooting.md)
 - [Tested PC Programs](tested-programs.md)
 - [ROM BIOS Reference](bios-reference.md): the PC and Mindset calls, and the list of imitated ports
 - [Hardware Architecture](hardware-architecture.md): the I/O trap itself
