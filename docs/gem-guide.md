@@ -199,7 +199,7 @@ In Mindset_Rust 0.1.3, with the Tandy edition and MS-DOS 2.11. BIOS 1.07 had 256
 | Both kinds of disk from step 2 start | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 and 2.10 |
 | Desktop and menus | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 and 2.10 |
 | A disk opened with a double-click | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 and 2.10 |
-| A window dragged | 1.07 and 2.10 | 2.10 | 2.10 |
+| A window dragged | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 and 2.10 |
 | *Quit*, then GEM started again | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 |
 | *Enter DOS Commands* and `EXIT` | 1.07 | 2.10 | 2.10 |
 | With `MOUSE.COM` loaded too | 1.07 | 1.07 and 2.10 | 1.07 |

@@ -3074,6 +3074,23 @@ class GemCpu(SmallCpu):
             self.handler = (r["es"], r["bx"]) if r["es"] else None
         elif ah == 0x25:
             r["es"], r["si"], r["di"] = 0xF000, 0x9000, 0x9400
+        elif ah == 0:
+            self.row, self.depth = (160, 4) if r["ax"] == 2 else (160, 2) if r["ax"] == 4 else (80, 1)
+        elif ah == 8:
+            self.chip(r["es"] * 16 + r["bx"], r["dx"])
+
+    def chip(self, block, flags):
+        """BLT COPY to the screen, pixel for pixel in the order that the flags ask for."""
+        offset, segment, row, sx, sy, x, y, width, height, mask = (self.word(block + 2 * n) for n in range(10))
+        assert mask == 0xFFFF and flags in (0, 3, 12)
+        depth, all_bits = self.depth, (1 << self.depth) - 1
+        for line in range(height)[::-1 if flags & 3 else 1]:
+            here, there = segment * 16 + offset + (sy + line) * row, self.SCREEN * 16 + (y + line) * self.row
+            for n in range(width)[::-1 if flags & 12 else 1]:
+                a, b = (sx + n) * depth, (x + n) * depth
+                value = self.mem[here + a // 8] >> 8 - depth - a % 8 & all_bits
+                shift = 8 - depth - b % 8
+                self.mem[there + b // 8] = self.mem[there + b // 8] & ~(all_bits << shift) | value << shift
 
     def step(self):
         r = self.r
@@ -3219,7 +3236,7 @@ class GemDriver(unittest.TestCase):
             last, pages, moves, header = struct.unpack_from("<4H", image, 2)
             self.assertEqual((image[:2], moves, header), (b"MZ", 0, 2))
             self.assertEqual((pages - 1) * 512 + (last or 512), len(image))
-            self.assertLess(len(image), 32000)                  # GEM has little room on 256 KB
+            self.assertLess(len(image), 33000)                  # GEM has little room on 256 KB; 38 KB still worked
 
     @unittest.skipUnless(ASSEMBLER and "yasm" in ASSEMBLER, "reads yasm's listing")
     def test_no_386_jumps(self):
@@ -3337,10 +3354,51 @@ class GemDriver(unittest.TestCase):
                 cpu.mem[cpu.SCREEN * 16 + n * 37 % 4000] = n * 73 & 0xFF
             screen = struct.pack("<10H", *[0] * 10)
             cpu.mem[0x40000:0x40014] = screen
-            for dx, dy in ((3, 1), (-4, -2), (17, 0)):          # source and target overlap
-                before = {(x, y): self.pixel(name, x, y) for x in range(5, 60) for y in range(3, 20)}
-                cpu.vdi(109, (5, 3, 59, 19, 5 + dx, 3 + dy, 59 + dx, 19 + dy), [3], pointers=(0, 0x4000, 0, 0x4000))
-                self.assertEqual({(x, y): self.pixel(name, x + dx, y + dy) for x, y in before}, before)
+            for right, bottom, chip in ((59, 39, True), (36, 5, False)):    # large ones are for the graphics chip
+                for dx, dy in ((3, 1), (-4, -2), (17, 0), (-3, 0)):         # source and target overlap
+                    before = {(x, y): self.pixel(name, x, y) for x in range(5, right + 1) for y in range(3, bottom + 1)}
+                    cpu.calls.clear()
+                    cpu.vdi(109, (5, 3, right, bottom, 5 + dx, 3 + dy, right + dx, bottom + dy), [3],
+                            pointers=(0, 0x4000, 0, 0x4000))
+                    self.assertEqual({(x, y): self.pixel(name, x + dx, y + dy) for x, y in before}, before)
+                    self.assertEqual((0xEF, 0x800) in cpu.calls, chip)
+
+    def test_copy_from_memory(self):
+        """From the first byte of a segment, at every shift. What is before it must not matter."""
+        for name, cpu, width, lines, black in self.each():
+            depth = self.BUILDS[name][3]
+            data = random.Random(2).randbytes(4 * 8 * depth)
+            cpu.mem[0x40000:0x40014] = bytes(20)
+            cpu.mem[0x40100:0x40114] = struct.pack("<10H", 0, 0x5000, 32, 8, 2, 0, depth, 0, 0, 0)
+            cpu.mem[0x50000:0x50000 + len(data)] = data
+            cpu.mem[0x4FFF0:0x50000] = cpu.mem[0x60000:0x60010] = b"\xFF" * 16
+            for sx in (0, 5):
+                for x in range(40, 57):
+                    cpu.vdi(3)
+                    cpu.vdi(109, (sx, 0, 31, 7, x, 9, x + 31 - sx, 16), [3], pointers=(0x100, 0x4000, 0, 0x4000))
+                    want = {(x + n - sx, 9 + y) for y in range(8) for n in range(sx, 32)
+                            if data[y * 4 * depth + n * depth // 8] >> 8 - depth - n * depth % 8 & black}
+                    self.assertEqual(self.dots(name, 30, 7, 95, 18), want, (name, sx, x))
+
+    def test_text_effects(self):
+        """Light text keeps the same dots of the screen wherever it begins; a line goes under all of it."""
+        for name, cpu, width, lines, black in self.each():
+            cpu.vdi(23, numbers=[1])
+            for x in range(40, 57):
+                pictures = []
+                for effect in (0, 2, 8):
+                    cpu.vdi(3)
+                    cpu.vdi(106, numbers=[effect])
+                    cpu.vdi(8, (x, 50), list(b"TRASH"))
+                    pictures.append(self.dots(name, 30, 30, 110, 60))
+                plain, light, under = pictures
+                self.assertTrue(light < plain < under)
+                self.assertEqual(len({(a + b) % 2 for a, b in light}), 1)
+                if x == 40:
+                    odd = {(a + b) % 2 for a, b in light}
+                self.assertEqual({(a + b) % 2 for a, b in light}, odd)
+                line = {b for _, b in under - plain}
+                self.assertEqual({a for a, b in under if b in line}, set(range(x, x + 40)))
 
     def test_mouse(self):
         for name, cpu, width, lines, black in self.each():

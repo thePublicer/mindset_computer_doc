@@ -426,6 +426,22 @@ make_tables:
         stosw
         inc     bl
         jnz     .byte
+%if DEEP == 4
+        mov     di,wide_bits            ; and each bit four times
+        xor     dl,dl
+.four:  mov     bl,dl
+        shr     bl,3
+        and     bx,1Eh
+        mov     ax,[nibbles+bx]
+        stosw
+        mov     bl,dl
+        and     bl,15
+        add     bl,bl
+        mov     ax,[nibbles+bx]
+        stosw
+        inc     dl
+        jnz     .four
+%endif
         ret
 
 ; ---------------------------------------------------------------- colors and patterns
@@ -581,6 +597,12 @@ row_pattern:
         xor     bx,[c2]
         mov     [row_fk+2],bx
         ret
+%endif
+
+%if DEEP == 4
+PAIRS       equ 4
+%else
+PAIRS       equ 2
 %endif
 
 %macro next_pair 0                      ; si = the pair in row_fk for the next word
@@ -744,22 +766,229 @@ rectangle:
         jle     .y2
         mov     dx,[clip_y2]
 .y2:    cmp     ax,cx
-        jg      .no
+        jg      .out
         cmp     bx,dx
-        jg      .no
-        mov     [r_x1],ax
-        mov     [r_x2],cx
-        mov     [r_y2],dx
-        mov     dx,bx
-        mov     es,[screen]
-.row:   call    row_pattern
-        mov     ax,[r_x1]
-        mov     bx,[r_x2]
-        call    span
+        jle     .some
+.out:   ret
+.some:
+; Everything that is the same in each line is worked out once: a table has an entry of 32 bytes for
+; each row of the pattern.
+R_MIDDLE    equ 0                       ; pairs of flip and keep for the words between the edges
+R_LEFT      equ 16                      ; a pair for the first word, with its mask
+R_RIGHT     equ 20                      ; and for the last
+R_KIND      equ 24                      ; which loop to use for the middle
+        sub     dx,bx
         inc     dx
-        cmp     dx,[r_y2]
-        jle     .row
+        mov     [r_lines],dx
+        mov     [r_y],bx
+        imul    di,bx,ROW
+        mov     bx,cx
+%if DEEP == 4
+        shl     ax,2
+        shl     bx,2
+        add     bx,3
+%elif DEEP == 2
+        add     ax,ax
+        add     bx,bx
+        inc     bx
+%endif
+        mov     cl,al
+        and     cl,15
+        mov     si,0FFFFh
+        shr     si,cl
+        mov     cl,bl
+        not     cl
+        and     cl,15
+        mov     bp,0FFFFh
+        shl     bp,cl
+        shr     ax,4
+        shr     bx,4
+        add     di,ax
+        add     di,ax
+        sub     bx,ax                   ; words after the first
+        jnz     .several
+        and     si,bp
+.several:
+        mov     [r_words],bx
+        mov     [r_start],di
+        mov     cx,si
+        xchg    cl,ch
+        mov     [r_first],cx
+        mov     cx,bp
+        xchg    cl,ch
+        mov     [r_last],cx
+        and     ax,PAIRS-1
+        mov     [r_phase],ax
+        mov     cx,[pat_mask]           ; 0, 14 or 30: 1, 8 or 16 rows
+        shr     cx,1
+        inc     cx
+        cmp     cx,[r_lines]
+        jbe     .rows
+        mov     cx,[r_lines]
+.rows:  mov     bp,buf_2                ; at a multiple of 32
+.entry: push    cx
+        call    .prepare
+        pop     cx
+        inc     word [r_y]
+        add     bp,32
+        loop    .entry
+        mov     [r_end],bp
+
+        mov     es,[screen]
+        mov     di,[r_start]
+        mov     si,buf_2
+        mov     cx,[r_words]
+        jcxz    .single
+        dec     cx
+        mov     [r_words],cx            ; between the edges
+        inc     cx
+        inc     cx
+        add     cx,cx
+        sub     cx,ROW
+        neg     cx
+        mov     [r_skip],cx
+.line:  mov     ax,[es:di]
+        and     ax,[si+R_LEFT+2]
+        xor     ax,[si+R_LEFT]
+        stosw
+        mov     cx,[r_words]
+        jcxz    .right
+        mov     bx,[si+R_KIND]
+        jmp     [.kinds+bx]
+.right: mov     ax,[es:di]
+        and     ax,[si+R_RIGHT+2]
+        xor     ax,[si+R_RIGHT]
+        stosw
+        add     di,[r_skip]
+        add     si,32
+        cmp     si,[r_end]
+        jne     .more
+        mov     si,buf_2
+.more:  dec     word [r_lines]
+        jnz     .line
 .no:    ret
+; One word wide, such as a vertical line
+.single:
+        mov     cx,[r_lines]
+        mov     bp,[r_end]
+.s_line:
+        mov     ax,[es:di]
+        and     ax,[si+R_LEFT+2]
+        xor     ax,[si+R_LEFT]
+        mov     [es:di],ax
+        add     di,ROW
+        add     si,32
+        cmp     si,bp
+        jne     .s_more
+        mov     si,buf_2
+.s_more:
+        loop    .s_line
+        ret
+.kinds: dw      .plain, .repeat, .same, .mix
+.plain: mov     ax,[si]                 ; the same word everywhere
+        rep     stosw
+        jmp     .right
+.repeat:                                ; words that repeat: the first ones, then copy them onwards
+        push    si
+        mov     dx,PAIRS
+.r_word:
+        lodsw
+        stosw
+        inc     si
+        inc     si
+        dec     cx
+        jz      .r_end
+        dec     dx
+        jnz     .r_word
+        push    ds
+        push    es
+        pop     ds
+        lea     si,[di-PAIRS*2]
+        rep     movsw
+        pop     ds
+.r_end: pop     si
+        jmp     .right
+.same:  mov     bx,[si+2]               ; what is there matters, but all words change alike
+        mov     dx,[si]
+.m_word:
+        mov     ax,[es:di]
+        and     ax,bx
+        xor     ax,dx
+        stosw
+        loop    .m_word
+        jmp     .right
+.mix:   mov     bx,si
+.x_word:
+        mov     ax,[es:di]
+        and     ax,[bx+2]
+        xor     ax,[bx]
+        stosw
+%if PAIRS == 4
+        add     bx,4
+        and     bx,~16
+%else
+        xor     bx,4
+%endif
+        loop    .x_word
+        jmp     .right
+
+; Fill in the entry at bp for line r_y.
+.prepare:
+        mov     dx,[r_y]
+        call    row_pattern
+        mov     bx,[r_phase]
+        call    .pair                   ; ax = flip, dx = keep
+        mov     cx,[r_first]
+        call    .masked
+        mov     [ds:bp+R_LEFT],ax
+        mov     [ds:bp+R_LEFT+2],dx
+        mov     bx,[r_phase]
+        add     bx,[r_words]
+        call    .pair
+        mov     cx,[r_last]
+        call    .masked
+        mov     [ds:bp+R_RIGHT],ax
+        mov     [ds:bp+R_RIGHT+2],dx
+        xor     si,si
+        xor     di,di                   ; di: flips that differ from the first
+        xor     cx,cx                   ; cl, ch: all keeps
+        mov     [r_differ],si
+.p_pair:
+        mov     bx,si
+        shr     bx,2
+        inc     bx
+        add     bx,[r_phase]
+        call    .pair
+        mov     [ds:bp+si],ax
+        mov     [ds:bp+si+2],dx
+        or      cx,dx
+        xor     ax,[ds:bp]
+        or      di,ax
+        xor     dx,[ds:bp+2]
+        or      [r_differ],dx
+        add     si,4
+        cmp     si,PAIRS*4
+        jb      .p_pair
+        xor     ax,ax
+        jcxz    .cover
+        mov     al,4
+        or      di,[r_differ]
+.cover: or      di,di
+        jz      .kind
+        inc     ax
+        inc     ax
+.kind:  mov     [ds:bp+R_KIND],ax
+        ret
+.pair:  and     bx,PAIRS-1
+        shl     bx,2
+        mov     ax,[row_fk+bx]
+        mov     dx,[row_fk+bx+2]
+        ret
+.masked:
+        and     ax,cx
+        not     cx
+        or      dx,cx
+        ret
 
 fill_rect:
         call    start_fill
@@ -940,6 +1169,12 @@ line:   cmp     bx,dx
         shr     ah,cl                   ; ah = the pixel's bits
         pop     cx
         mov     bp,[style]
+        cmp     bp,0FFFFh
+        jne     .general
+        cmp     byte [ln_clip],0
+        jne     .general
+        jmp     quick_line
+.general:
         cmp     cx,dx
         jl      .steep
         mov     si,dx                   ; si = error
@@ -1015,6 +1250,64 @@ dot:    mov     bx,[dot_on]
         and     [es:di],bh
         xor     [es:di],bl
 .no:    ret
+
+; The most usual case: without gaps, and all of it is visible. ah = the pixel's bits, es:di = its
+; byte, cx = width, dx = height
+quick_line:
+        mov     bx,[dot_on]             ; bl = flip, bh = keep
+        cmp     cx,dx
+        jl      .steep
+        mov     si,dx                   ; si = error
+        add     si,si
+        mov     bp,si                   ; bp = less
+        sub     si,cx
+        mov     dx,cx
+        add     dx,dx                   ; dx = more
+        inc     cx
+.x:     mov     al,ah
+        not     al
+        or      al,bh
+        and     [es:di],al
+        mov     al,ah
+        and     al,bl
+        xor     [es:di],al
+        dec     cx
+        jz      .done
+        or      si,si
+        js      .same_row
+        add     di,[ln_row]
+        sub     si,dx
+.same_row:
+        add     si,bp
+        ror     ah,DEPTH
+        adc     di,0
+        jmp     .x
+.steep: mov     si,cx
+        add     si,si
+        mov     bp,si
+        sub     si,dx
+        mov     cx,dx
+        add     dx,dx
+        inc     cx
+.y:     mov     al,ah
+        not     al
+        or      al,bh
+        and     [es:di],al
+        mov     al,ah
+        and     al,bl
+        xor     [es:di],al
+        dec     cx
+        jz      .done
+        or      si,si
+        js      .same_x
+        sub     si,dx
+        ror     ah,DEPTH
+        adc     di,0
+.same_x:
+        add     si,bp
+        add     di,[ln_row]
+        jmp     .y
+.done:  ret
 
 ; Lines wider than a pixel: a rectangle for each, and a disc where two meet
 thick_lines:
@@ -1265,10 +1558,15 @@ fill_shape:
 .bottom:
         mov     [sh_y],ax
         mov     [sh_end],bx
+        mov     [sh_next],ax
+        call    list_edges
 .row:   mov     dx,[sh_y]
         cmp     dx,[sh_end]
         jg      .done
-        call    edges
+        cmp     dx,[sh_next]
+        jne     .known
+        call    begin_edges
+.known: call    cross_edges
         mov     si,crossings
 .pair:  cmp     word [sh_count],2
         jb      .next
@@ -1302,48 +1600,134 @@ fill_shape:
         jmp     clipped_span
 .done:  ret
 
-; crossings: where line dx meets the shape's edges, from left to right
-edges:  mov     word [sh_count],0
+; Edges of the shape, 4 words each: upper y, lower y, upper x, lower x. The text buffer is free now.
+EDGES       equ buf_1
+; Those that cross the present line. From line to line, x changes by E_STEP, and the rest of the
+; division adds up in E_REST.
+ACTIVE      equ buf_1+(MAX_PTS+4)*8
+E_X         equ 0
+E_REST      equ 2
+E_STEP      equ 4
+E_MORE      equ 6
+E_HEIGHT    equ 8
+E_SIDE      equ 10                      ; 1 or -1
+E_LAST      equ 12                      ; the line where it ends
+E_SIZE      equ 14
+
+list_edges:
+        push    ds
+        pop     es
         mov     cx,[shape_n]
+        mov     bx,cx
+        dec     bx
+        shl     bx,2
+        add     bx,shape                ; the point before si
         mov     si,shape
-        mov     di,cx
-        dec     di
-        shl     di,2
-        add     di,si                   ; di = the point before si
-.edge:  push    cx
-        push    si
-        push    di
-        mov     ax,[si+2]
-        cmp     ax,[di+2]
-        je      .none
-        jl      .down
-        xchg    si,di
-.down:  cmp     dx,[si+2]               ; si = upper end, di = lower end
-        jl      .none
-        cmp     dx,[di+2]
-        jge     .none
-        push    dx
-        mov     ax,dx
+        mov     di,EDGES
+        cld
+.next:  mov     ax,[bx+2]
+        mov     dx,[si+2]
+        cmp     ax,dx
+        je      .none                   ; level: it does not cross any line
+        jg      .up
+        stosw
+        xchg    ax,dx
+        stosw
+        mov     ax,[bx]
+        stosw
+        mov     ax,[si]
+        stosw
+        jmp     short .none
+.up:    xchg    ax,dx
+        stosw
+        xchg    ax,dx
+        stosw
+        mov     ax,[si]
+        stosw
+        mov     ax,[bx]
+        stosw
+.none:  mov     bx,si
+        add     si,4
+        loop    .next
+        mov     [sh_edges],di
+        mov     word [sh_active],ACTIVE
+        mov     byte [sh_first],1       ; the first line may be in the middle of an edge
+        ret
+
+; Add the edges that begin at line dx to the active ones, and find the next line where some begin.
+begin_edges:
+        mov     si,EDGES
+        mov     di,[sh_active]
+        mov     bp,7FFFh
+.next:  cmp     si,[sh_edges]
+        jae     .done
+        lodsw
+        cmp     ax,dx
+        jl      .before
+        je      .begin
+        cmp     ax,bp
+        jge     .skip
+        mov     bp,ax
+.skip:  add     si,6
+        jmp     .next
+.before:
+        cmp     byte [sh_first],0
+        je      .skip
+        cmp     [si],dx
+        jle     .skip
+.begin: push    dx
+        push    bp
+        mov     bp,dx
+        sub     bp,ax                   ; bp = lines since its upper end
+        mov     bx,[si]
+        mov     [di+E_LAST],bx
+        sub     bx,ax                   ; bx = height
+        mov     [di+E_HEIGHT],bx
+        mov     cx,1
+        mov     ax,[si+4]
         sub     ax,[si+2]
-        mov     bx,[di+2]
-        sub     bx,[si+2]
-        mov     cx,[di]
-        sub     cx,[si]
-        imul    cx
-        mov     cx,bx
-        shr     cx,1
-        or      dx,dx
-        jns     .plus
+        jns     .right
+        neg     ax
         neg     cx
-.plus:  mov     bp,cx
-        sar     bp,15
-        add     ax,cx
-        adc     dx,bp
-        idiv    bx
-        add     ax,[si]
+.right: mov     [di+E_SIDE],cx
+        push    ax
+        xor     dx,dx
+        div     bx
+        mov     [di+E_MORE],dx
+        imul    cx
+        mov     [di+E_STEP],ax
+        pop     ax
+        mul     bp
+        mov     bp,bx
+        shr     bp,1                    ; to the nearest
+        add     ax,bp
+        adc     dx,0
+        div     bx
+        mov     [di+E_REST],dx
+        imul    cx
+        add     ax,[si+2]
+        mov     [di+E_X],ax
+        pop     bp
         pop     dx
-        mov     bx,[sh_count]           ; put it in its place
-        add     bx,bx
+        add     si,6
+        add     di,E_SIZE
+        jmp     .next
+.done:  mov     [sh_active],di
+        mov     [sh_next],bp
+        mov     byte [sh_first],0
+        ret
+
+; crossings: where line dx meets the active edges, from left to right. Then on to the next line.
+cross_edges:
+        mov     si,ACTIVE
+        inc     dx
+        xor     di,di                   ; 2 * number of crossings
+.next:  cmp     si,[sh_active]
+        jae     .done
+        mov     ax,[si+E_X]
+        mov     bx,di
+        inc     di
+        inc     di
 .sort:  or      bx,bx
         jz      .here
         mov     cx,[crossings-2+bx]
@@ -1354,13 +1738,36 @@ edges:  mov     word [sh_count],0
         dec     bx
         jmp     .sort
 .here:  mov     [crossings+bx],ax
-        inc     word [sh_count]
-.none:  pop     di
-        pop     si
-        pop     cx
+        cmp     dx,[si+E_LAST]
+        je      .ends
+        add     ax,[si+E_STEP]
+        mov     bx,[si+E_REST]
+        add     bx,[si+E_MORE]
+        cmp     bx,[si+E_HEIGHT]
+        jb      .rest
+        sub     bx,[si+E_HEIGHT]
+        add     ax,[si+E_SIDE]
+.rest:  mov     [si+E_REST],bx
+        mov     [si+E_X],ax
+        add     si,E_SIZE
+        jmp     .next
+.ends:  mov     bx,[sh_active]          ; the last one takes its place
+        sub     bx,E_SIZE
+        mov     [sh_active],bx
+        cmp     bx,si
+        je      .done
+        push    di
+        push    ds
+        pop     es
         mov     di,si
-        add     si,4
-        loop    .edge
+        xchg    si,bx
+        mov     cx,E_SIZE/2
+        rep     movsw
+        mov     si,bx
+        pop     di
+        jmp     .next
+.done:  shr     di,1
+        mov     [sh_count],di
         ret
 
 ; ---------------------------------------------------------------- bars, circles and the like
@@ -2236,30 +2643,49 @@ get_shift_count:
 
 ; Copy ch words from ds:si to es:di, shifted right by cl bits; dl = 1: begin with one more word.
 ; Changes ax, bx, cx, dx, si, di, bp.
-fetch:  or      cl,cl
-        jz      .plain
+fetch:  xor     bx,bx
         mov     bp,0FFFFh
+        cmp     cl,8
+        jb      .bits
+        sub     cl,8                    ; whole bytes come by themselves: the words begin a byte earlier,
+        jz      .bytes                  ; but that byte is not needed, and may be outside the segment
         shr     bp,cl
-        xor     bx,bx
+        xor     al,al
+        mov     ah,[si]
+        inc     si
+        or      dl,dl
+        jz      .word
+        jmp     short .carry
+.bytes: or      dl,dl
+        jz      .late
+        inc     si
+        jmp     short .plain
+.late:  xor     al,al
+        stosb
+        movsb
+        dec     ch
+        jmp     short .plain
+.bits:  or      cl,cl
+        jz      .plain
+        shr     bp,cl
         or      dl,dl
         jz      .next
         lodsw
-        xchg    al,ah
+.carry: xchg    al,ah
         ror     ax,cl
         mov     bx,bp
         not     bx
         and     bx,ax
 .next:  lodsw
-        xchg    al,ah
+.word:  xchg    al,ah
         ror     ax,cl
         mov     dx,ax
-        and     ax,bp
-        or      ax,bx
+        and     dx,bp
+        xor     ax,dx                   ; ax = what goes into the next word
+        xchg    ax,bx
+        or      ax,dx
         xchg    al,ah
         stosw
-        mov     bx,bp
-        not     bx
-        and     bx,dx
         dec     ch
         jnz     .next
         ret
@@ -2279,6 +2705,20 @@ copy_raster:
 .some:  mov     bx,[intin]
         and     bx,15
         mov     [rule],bl
+        cmp     bl,3
+        jne     .by_hand
+        mov     al,[source+P_SCREEN]    ; within the screen, the graphics chip is faster
+        and     al,[target+P_SCREEN]
+        jz      .by_hand
+        mov     ax,[b_w]
+        shr     ax,4
+        mul     word [b_h]
+        or      dx,dx
+        jnz     .chip
+        cmp     ax,CHIP_MIN             ; but it needs long to begin
+        jb      .by_hand
+.chip:  jmp     chip_copy
+.by_hand:
         add     bx,bx
         mov     ax,[rules+bx]
         mov     [rule_at],ax
@@ -2413,6 +2853,49 @@ copy_raster:
         jmp     .row
 .end:   ret
 
+CHIP_MIN    equ 64/DEEP                 ; times 16 pixels: from here on the chip is worth it
+
+; Copy a part of the screen with the BIOS: BLT COPY.
+chip_copy:
+        xor     bx,bx                   ; opaque, copy
+        mov     ah,2
+        call    bios
+        mov     ax,[screen]
+        mov     [blt+2],ax
+        mov     ax,[b_sx]
+        mov     [blt+6],ax
+        mov     ax,[b_sy]
+        mov     [blt+8],ax
+        mov     ax,[b_dx]
+        mov     [blt+10],ax
+        mov     ax,[b_dy]
+        mov     [blt+12],ax
+        mov     ax,[b_w]
+        mov     [blt+14],ax
+        mov     ax,[b_h]
+        mov     [blt+16],ax
+        xor     dx,dx
+        mov     ax,[b_dy]               ; the two places may overlap: mind the order
+        cmp     ax,[b_sy]
+        jl      .go
+        jg      .up
+        mov     ax,[b_dx]
+        cmp     ax,[b_sx]
+        jle     .go
+        mov     dl,0Ch                  ; from right to left
+        jmp     short .go
+.up:    mov     dl,3                    ; from the last line to the first
+.go:    push    ds
+        pop     es
+        mov     bx,blt
+        mov     cx,1
+        xor     si,si
+        xor     di,di
+        mov     ax,0800h
+        call    bios
+        mov     ah,18h                  ; wait for the chip
+        jmp     bios
+
 ; The 16 rules: ax = source, dx = target -> ax = result; dx stays
 rules:  dw      .0, .1, .2, .3, .4, .5, .6, .7, .8, .9, .10, .11, .12, .13, .14, .15
 .0:     xor     ax,ax
@@ -2472,6 +2955,18 @@ copy_mono:
         jne     .set                    ; only replace and the 0s use the second color
         xor     dx,dx
 .set:   call    set_mode
+%macro next_bits 0                      ; ax = the next word of pixels from si, all bits of a pixel alike
+%if DEEP == 2
+        lodsb
+        mov     bl,al
+        xor     bh,bh
+        add     bx,bx
+        mov     ax,[expand+bx]
+%else
+        lodsw
+%endif
+%endmacro
+
 ; Copy a picture with one bit for each pixel, from source at b_sx, b_sy to target at b_dx, b_dy,
 ; b_w x b_h pixels, with a1 to c2.
 paint:  call    clip_copy
@@ -2503,9 +2998,8 @@ paint:  call    clip_copy
         mov     ax,[b_dx]               ; the word among the four of 16 pixels
         shr     ax,1
         and     ax,6
-        add     ax,wide_buf
 %else
-        mov     ax,line_buf
+        xor     ax,ax
 %endif
 %if DEEP == 2
         mov     dx,[b_dx]
@@ -2528,9 +3022,21 @@ paint:  call    clip_copy
         add     ax,[t_word]
         add     ax,[t_word]
         mov     [t_at],ax
+        call    .choose
+        mov     al,[shift]              ; nothing to shift, and it is ours: no need to fetch it
+        or      al,[preload]
+        mov     ah,al
+        mov     dx,cs
+        cmp     dx,[source+P_SEG]
+        je      .ours
+        inc     ax
+.ours:  or      al,ah
+        mov     [direct],al             ; here 0 means directly
 .row:   push    ds
         pop     es
         mov     si,[s_at]
+        cmp     byte [direct],0
+        je      .fetched
         mov     di,line_buf
         mov     ch,[n_words]
         mov     cl,[shift]
@@ -2539,57 +3045,86 @@ paint:  call    clip_copy
         call    fetch
         push    cs
         pop     ds
-%if DEEP == 4
-        push    ds                      ; 4 pixels -> a word
-        pop     es
         mov     si,line_buf
-        mov     di,wide_buf
+.fetched:
+%if DEEP == 4
+        mov     di,wide_buf             ; 8 pixels -> two words
         mov     cx,[n_words]
         add     cx,cx
 .wide:  lodsb
         mov     bl,al
-        shr     bl,3
-        and     bx,1Eh
-        mov     dx,[nibbles+bx]
-        mov     bl,al
-        and     bl,15
-        add     bl,bl
-        mov     ax,dx
+        xor     bh,bh
+        shl     bx,2
+        mov     ax,[wide_bits+bx]
         stosw
-        mov     ax,[nibbles+bx]
+        mov     ax,[wide_bits+2+bx]
         stosw
         loop    .wide
+        mov     si,wide_buf
 %endif
         mov     es,[target+P_SEG]
-        mov     si,[from_buf]
+        add     si,[from_buf]
         mov     di,[t_at]
         mov     cx,[t_words]
         mov     bp,[m_first]
         call    .edge
         dec     cx
-        jz      .done
+        jnz     .second
+        jmp     .done
+.second:
         dec     cx
-        jz      .last
-.word:
-%if DEEP == 2
-        lodsb
-        mov     bl,al
-        xor     bh,bh
-        add     bx,bx
-        mov     bx,[expand+bx]
-%else
-        lodsw
+        jnz     .middle
+        jmp     .last
+.middle:
+        jmp     [how]
+; Loops for the words between the edges: this one can do everything
+.all:
+        next_bits
         mov     bx,ax
-%endif
-        mov     ax,bx
-        and     bx,[a1]
-        xor     bx,[c1]
-        and     ax,[a2]
-        xor     ax,[c2]
-        and     ax,[es:di]
+        and     ax,[a1]
+        xor     ax,[c1]
+        and     bx,[a2]
+        xor     bx,[c2]
+        and     bx,[es:di]
         xor     ax,bx
         stosw
-        loop    .word
+        loop    .all
+        jmp     short .last
+.replace:                               ; what was there does not matter
+        mov     bp,[a1]
+        mov     dx,[c1]
+.r_word:
+        next_bits
+        and     ax,bp
+        xor     ax,dx
+        stosw
+        loop    .r_word
+        jmp     short .last
+.through:                               ; only the 1s
+        mov     bp,[a1]
+.t_word:
+        next_bits
+        or      ax,ax
+        jz      .t_none
+        mov     bx,ax
+        and     ax,bp
+        not     bx
+        and     bx,[es:di]
+        or      ax,bx
+        stosw
+        loop    .t_word
+        jmp     short .last
+.t_none:
+        inc     di
+        inc     di
+        loop    .t_word
+        jmp     short .last
+.invert:                                ; turn round where there are 1s
+        next_bits
+        xor     [es:di],ax
+        inc     di
+        inc     di
+        loop    .invert
 .last:  mov     bp,[m_last]
         call    .edge
 .done:  mov     ax,[source+P_ROW]
@@ -2622,6 +3157,32 @@ paint:  call    clip_copy
         and     ax,[es:di]
         xor     ax,bx
         stosw
+        ret
+
+; Which loop is right for a1, c1, a2 and c2?
+.choose:
+        mov     word [how],.replace
+        mov     ax,[a2]
+        mov     bx,[c2]
+        mov     cx,ax
+        or      cx,bx
+        jz      .chosen
+        mov     word [how],.all
+        cmp     word [c1],0
+        jne     .chosen
+        cmp     bx,0FFFFh
+        jne     .chosen
+        cmp     ax,bx
+        je      .only_1
+        or      ax,ax
+        jnz     .chosen
+        cmp     [a1],bx
+        jne     .chosen
+        mov     word [how],.invert
+        ret
+.only_1:
+        mov     word [how],.through
+.chosen:
         ret
 
 ; Between GEM's standard form (planes one after the other, words with the left pixel in bit 15) and
@@ -2886,9 +3447,13 @@ F_SIZE      equ 58h
 %endmacro
 
 %if LINES == 200
+QUICK_LINES equ 8
+%define QUICK_BITS bits_8
 small_font:     font_header 8, 4, 3, 1, 2, 6, 32, 127, offsets_6, bits_6, normal_font
 normal_font:    font_header 10, 6, 4, 1, 2, 8, 0, 255, offsets_8, bits_8, 0
 %else
+QUICK_LINES equ 16
+%define QUICK_BITS bits_16
 small_font:     font_header 8, 9, 6, 2, 3, 6, 32, 127, offsets_6, bits_12, normal_font
 normal_font:    font_header 10, 13, 9, 2, 3, 8, 0, 255, offsets_8, bits_16, 0
 %endif
@@ -3460,6 +4025,14 @@ next_gap:
 draw_text:
         mov     [tx_count],cx
         mov     [tx_at],si
+        mov     byte [quick],0
+        call    is_quick
+        jnz     .measure
+        inc     byte [quick]
+        shl     cx,3
+        mov     bp,cx
+        jmp     short .measured
+.measure:
         mov     ax,[gap_rest]
         push    ax
         xor     bp,bp                   ; its width with the gaps
@@ -3473,6 +4046,7 @@ draw_text:
         loop    .width
         pop     ax
         mov     [gap_rest],ax
+.measured:
         mov     ax,bp
         mov     cl,[t_double]
         shl     ax,cl
@@ -3504,6 +4078,10 @@ draw_text:
         mov     dx,[ptsin]
         sub     dx,[tx_back]
         mov     [tx_x],dx
+        cmp     byte [quick],0
+        je      .careful
+        jmp     quick_text
+.careful:
         test    byte [t_effects],14h
         jnz     .phase
 .skip:  mov     si,[tx_at]
@@ -3682,6 +4260,80 @@ draw_text:
         jmp     paint
 .above: dw      .zero, fh+F_HALF, fh+F_ASCENT, fh+F_BOTTOM, fh+F_DESCENT, fh+F_TOP
 .zero:  dw      0
+
+; Zero flag: the text can be done the quick way. That needs the driver's own normal font, not turned,
+; without gaps, double size, bold, slant or outline. Changes ax.
+is_quick:
+        cmp     word [fh+F_OFFSETS],offsets_8
+        jne     .no
+        mov     ax,cs
+        cmp     [fh+F_OFFSETS+2],ax
+        jne     .no
+        mov     ax,[gap]
+        or      ax,[gap_rest]
+        or      ax,[t_angle]
+        or      ax,[t_double]
+        jnz     .no
+        test    byte [t_effects],15h
+.no:    ret
+
+QUICK_ROW   equ 88                      ; bytes for each line in the buffer
+; dx = x of the first character. All are 8 pixels wide, so each line of one is a byte.
+quick_text:
+        mov     cx,[tx_count]
+        mov     si,[tx_at]
+        mov     ax,[clip_x1]
+        sub     ax,dx
+        jle     .left
+        shr     ax,3                    ; leave out what is off to the left
+        sub     cx,ax
+        jle     .out
+        shl     ax,3
+        add     dx,ax
+        shr     ax,2
+        add     si,ax
+        mov     [tx_x],dx
+.left:  mov     ax,[clip_x2]            ; and to the right
+        sub     ax,dx
+        jge     .right
+.out:   ret
+.right: shr     ax,3
+        inc     ax
+        cmp     cx,ax
+        jbe     .all
+        mov     cx,ax
+.all:   mov     ax,cx
+        shl     ax,3
+        mov     [tx_w],ax
+        and     dx,8                    ; in the same half of a word as on the screen
+        mov     [tx_phase],dx
+        add     ax,dx
+        mov     [pen],ax                ; for the underline
+        shr     dx,3
+        mov     di,buf_1
+        mov     [now_buf],di
+        mov     word [other_buf],buf_2
+        add     di,dx
+        mov     word [buf_row],QUICK_ROW
+        mov     word [first_row],0
+        mov     word [tx_h],QUICK_LINES
+.char:  lodsw
+        or      ah,ah
+        jz      .known
+        mov     ax,'?'
+.known: mov     bx,ax
+%assign line 0
+%rep QUICK_LINES
+        mov     al,[QUICK_BITS+256*line+bx]
+        mov     [QUICK_ROW*line+di],al
+%assign line line+1
+%endrep
+        inc     di
+        dec     cx
+        jz      .put
+        jmp     .char
+.put:   jmp     draw_text.effects
+%undef line
 
 ; Put the character whose bits begin at dx, ax wide, into the buffer at "pen".
 glyph:  or      ax,ax
@@ -3892,6 +4544,12 @@ apply_effects:
         test    byte [t_effects],2
         jz      .no_light
         mov     dx,[fh+F_LIGHT]         ; light: every other pixel
+        cmp     byte [quick],0
+        je      .l_ready
+        mov     cx,[tx_x]               ; the same pixels of the screen, wherever the text begins
+        and     cl,7
+        rol     dx,cl
+.l_ready:
         xchg    dl,dh
         mov     si,[now_buf]
         mov     cx,[tx_h]
@@ -4988,6 +5646,7 @@ row_fk:     dw 0, 0, 0, 0               ; flip and keep for even words, then odd
         times -((b_sx-entry) & 3) db 0  ; an error here: clip_copy needs b_sx at a multiple of 4
 %if DEEP == 4
         words   group, four, wide
+wide_bits:  times 512 dw 0
 bits_of:    dw 0, 0, 0, 0
 wide_buf:   times LINE_BUF dw 0
 %endif
@@ -4995,6 +5654,8 @@ source:     times 5 dw 0
 target:     times 5 dw 0
 pblock:     times 10 dw 0
 bios_ef:    dw 0, 0
+; For BLT COPY: address, segment, bytes in a line, from x, y, to x, y, width, height, mask
+blt:        dw 0, 0, ROW, 0, 0, 0, 0, 0, 0, 0FFFFh
 move_to:    dw 0, 0
 button_to:  dw 0, 0
 draw_to:    dw 0, 0
@@ -5003,12 +5664,13 @@ old_tick:   dw 0, 0
 more_fonts: dw 0, 0
 waiting:    dw 0, 0, 0, 0
         words   old_ss, old_sp, back, screen, own_cs, frame_ss, frame_sp
-        words   a1, c1, a2, c2, pat, pat_mask, one_row, style, r_x1, r_x2, r_y2
+        words   a1, c1, a2, c2, pat, pat_mask, one_row, style
+        words   r_lines, r_y, r_words, r_start, r_skip, r_first, r_last, r_phase, r_end, r_differ
         words   ln_x, ln_y, ln_sy, ln_row, ln_less, ln_more, dot_on, dot_off
         words   th_left, th_at, th_dx, th_dy, th_x, th_y
-        words   shape_n, sh_y, sh_end, sh_count, g_x, g_y, g_rx, g_ry, arc_from, arc_span, arc_n, arc_i
+        words   shape_n, sh_y, sh_end, sh_count, sh_next, sh_edges, sh_active, sh_first, g_x, g_y, g_rx, g_ry, arc_from, arc_span, arc_n, arc_i
         words   m_first, m_last, rule_at, n_words, t_words, t_word, s_word, s_at, t_at, s_step, t_step
-        words   from_buf, plane, planes, plane_seg, best, least
+        words   from_buf, how, plane, planes, plane_seg, best, least
         words   gap, gap_rest, gap_char, tx_count, tx_at, tx_back, tx_up, tx_phase, tx_x, tx_w, tx_h
         words   now_buf, other_buf, buf_row, glyph_h, first_row, pen, turn_w, turn_h, turn_row
         words   mouse_x, mouse_y, point_x, point_y, drawn_x, drawn_y, pt_word, pt_di, pt_y
@@ -5016,7 +5678,7 @@ pt_mask:    times P_WORDS+1 dw 0
 pt_data:    times P_WORDS+1 dw 0
 under:      times 16*P_WORDS dw 0
         bytes   text_mode, graphics, timer_on, ln_clip, rule, direct, shift, preload
-        bytes   buttons, known, socket, resident, in_frame, drawing, drawn, pt_shift, fonts_made
+        bytes   buttons, known, socket, resident, in_frame, drawing, drawn, pt_shift, fonts_made, quick
 
 ; Settings of the workstation in use
         align   2
@@ -5054,7 +5716,7 @@ offsets_6:  times 97 dw 0
 bits_16:    times 4096 db 0
 bits_12:    times 72*12+2 db 0
 %endif
-        align   2
+        times (32 - ($-entry) % 32) % 32 db 0   ; the second one is also the table of rectangle
 ; Two buffers for text. Until the first use they hold what the fonts are made from.
 buf_1:
 %if LINES == 400
