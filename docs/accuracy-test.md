@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 80 things, nearly all of them promised by a manual, and measures 24 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
+Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 80 things, nearly all of them promised by a manual, and measures 45 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
 
 > **Nobody has run it on a real Mindset yet.** The expected answers come from the manuals. If a real Mindset fails a test, the test or the manual is wrong, and we would like to know. [Send us your results](#send-in-your-results).
 
@@ -24,8 +24,9 @@ tools/accuracy.py accuracy.bin        # or from a cartridge
 | `3` | Graphics chip |
 | `4` | Display |
 | `5` | Sound, keyboard, clock and disk |
-| `A` | All five pages, then the summary |
-| `S` | The summary: all results in five short lines |
+| `6` | Undocumented: 21 more measured values. Read [the warning](#6-undocumented) first |
+| `A` | Pages 1 to 5, then the summary |
+| `S` | The summary: all results in short lines |
 | `Esc` | End |
 
 On pages 3 and 4 the screen flickers and shows test pictures. The results come afterwards.
@@ -201,6 +202,39 @@ The five tests that read need a disk, and "Read a sector" compares with the BIOS
 | Ten turns of the disk, ms | 2000 on a drive that turns 300 times a minute |
 | Seek over 20 tracks, ms | With the step time that the BIOS sets |
 
+## 6. Undocumented
+
+This page asks what the chips do where no document says anything, or where only a guess exists. It only **measures**. Nothing can pass or fail.
+
+> **It can stop the machine.** The graphics chip gets orders that no program is known to give it. The page only starts when you press `Y`, and `A` leaves it out. Take the disks out first. Each line is on the screen before the next test begins, so if the machine stops, note the last line, then switch it off and on.
+
+In an emulator these values only show what its author chose. They become useful when a **real Mindset** gives them.
+
+| Measured | How to read it |
+| :--- | :--- |
+| Rows of memory, density 0 and 3 | The display control register has two bits for the dots in a byte. The BIOS never sets both. The left two digits are the normal picture, the right two the unknown one: `88` = 160 bytes in a row, `44` = 80, `22` = 40 |
+| AAM and AAD with 16 | `3535` if they work with other numbers than 10. `5323` if they always use 10 |
+| Opcodes D6, F6 /1 and D0 /6 | One digit for each: 0 = does nothing, 1 = calls interrupt 6, 2 = works like `SALC`, `TEST` and `SHL`, 3 = gives `FF`, 4 = something else |
+| Display register 0, 2, 3, 4, 6, 7 | What can be read there. Register 1 gives dots of the picture, and 5 is on page 4 |
+| Display control bits 15, 12, 3 | Which of these bits keep a new value: `9008` = all three |
+| Status word after drawing | As the processor reads it. The program clears the word first |
+| Collision with all but one color | The mode that only the *ISV Toolkit Guide* mentions. Four boxes: on the color, on another, on the color with one other dot, and with a mask that ignores everything. 1 = collision. By that guide it should be `0110` |
+| Transparent, 8 bits for a dot | A depth that no screen mode has. `01FF` = 8 bits belong together, `F1FF` = 4 |
+| Collision, 8 bits for a dot | Pattern `12` on `12`, `32` and `13`. `0100` = all 8 bits count, `0110` = only the lower 4 |
+| Copy onto itself, to the right | 1 2 3 4 5, moved by one word without asking for right to left. `1111` = each word is written before the next is read, `1234` = the source is read ahead |
+| Right to left: words written | The words 4 and 5 go to word 3, and the digits show words 1 to 4. `0045` = the direction does not matter, `0340` = the address is that of the last word. Mindset_Rust's right-to-left copy is a guess, and this checks it |
+| in fast mode | The same |
+| Waits for width 0, height 0 | How often the processor asks until the chip has finished, two digits each. A small number means that nothing was drawn. `FF` means that 0 stands for 65,536 or so. The write mask keeps the memory safe |
+| Bit 15 keeps width, way, both masks | See below. 1 = the old value was used, 0 = the new one, 2 = nothing was drawn |
+| Packet bits 13, 1, 0 | Bits that the BIOS never sets. 0 = no difference, 1 = another picture, 2 = another status, `F` = the chip did not finish |
+| Commands 0501, 0001, 0004, 0100 | The BIOS gives `0101` and `0005` to draw, and `0501` when it sets a screen mode. 0 = draws nothing, 1 = the usual picture, 2 = something else, `F` = the chip did not finish |
+
+If the chip does not finish, the tests after it say `not run` or show `F`, and the BIOS may stop at its next drawing.
+
+**Bit 15 of the packet.** When the BIOS writes text, it uses two packets in turn. It sets bit 15 in each after its first use, and then changes only the addresses, the source shift and the depth. This looks like "keep the other settings", which would save the chip some reading. We changed a copy of Mindset_Rust to work like that for width, height, way of combining and both masks: the text of MS-DOS looked exactly the same on BIOS 1.07 and 2.10. So the idea fits, but it is not proven. No emulator here does anything with the bit.
+
+Nothing is written to unknown display registers, because the program could not put back what was there.
+
 ---
 
 ## Where the Answers Come From
@@ -217,7 +251,7 @@ The five tests that read need a disk, and "Read a sector" compares with the BIOS
 | common | The usual definition for every 8086 processor. We did not look these up in a Mindset or 80186 document |
 | – | Follows from the rest: data must come back as it was |
 
-Some things are left out because the documents do not cover them, for example `AAM` with a number other than 10, or a value other than 0 in `AL` for the collision pattern.
+Things that the documents do not cover, such as `AAM` with a number other than 10, are not in pages 1 to 5. Some are on [page 6](#6-undocumented).
 
 ---
 
@@ -272,6 +306,21 @@ The year after 99 is 100 in all of them. The clock counts on, although the guide
 
 **We do not know which is right.** This is where one evening with a real Mindset would help most.
 
+Page 6 gives the same in all three, except here:
+
+| Value | Mindset_Rust | MiSTer core | MAME 0.289 |
+| :--- | ---: | ---: | ---: |
+| Rows of memory, density 0 and 3 | 8888 | 8888 | 8800 |
+| Status word after drawing | 0300 | 0300 | 0700 |
+| Collision with all but one color | 0110 | 0110 | 1111 * |
+| Collision, 8 bits for a dot | 0110 | 0110 | 0111 * |
+| Right to left, also in fast mode | 0340 | 0340 | 0045 |
+| Waits for width 0, height 0 | 0202 | 0000 | 0000 |
+
+\* MAME reports a collision after every drawing.
+
+The emulators share much of their knowledge, so agreement between them proves little.
+
 ### MAME 0.289
 
 This is MAME as it comes, without any change. It has no cartridge slots for the Mindset and no BIOS 2.10, so the test ran from an MS-DOS disk on BIOS 1.07. The same 14 tests failed in every run: three with the first four pages, and one more after page 5 was added. The reasons come from reading MAME's source code.
@@ -310,7 +359,8 @@ To repeat it:
 
 1. Press `A` and wait for the summary.
 2. Take a photo of the screen, or copy the five lines.
-3. Open an [issue](https://github.com/thePublicer/mindset_computer_doc/issues) with the lines, the BIOS version, the memory size and the modules in the machine.
+3. If you like, run page 6 afterwards, on its own, and take a photo of it. Read [the warning](#6-undocumented) first.
+4. Open an [issue](https://github.com/thePublicer/mindset_computer_doc/issues) with the lines, the BIOS version, the memory size and the modules in the machine.
 
 Please run it twice. Values that change between runs are interesting too.
 
@@ -321,6 +371,8 @@ It writes to no disk and changes no saved setting.
 **Page 5 sets the clock.** It keeps the date, time and alarm, tries others, and puts them back with the seconds that have passed. If you switch off or restart in the middle of the page, the clock stays wrong. Set it again in the System Configuration screen. To be safe, the clock tests do not start in the last minute before midnight.
 
 DMA channel 0 and timer 2 keep the memory alive on a Mindset. The program only reads them, waits for a quiet moment before each test, and keeps interrupts off for less than the 500 µs that the Developer's Guide allows.
+
+Page 6 holds back all other interrupts while the graphics chip draws. That takes microseconds, or one to two seconds if the chip does not finish.
 
 Run it from a cartridge or from plain MS-DOS, without programs that stay in memory. If the machine stops in the middle of a test, switch it off and on, and tell us the name of the last test on the screen.
 
@@ -337,6 +389,8 @@ Run it from a cartridge or from plain MS-DOS, without programs that stay in memo
 | **After the repair** | We first repaired the four faults in a copy of Mindset_Rust, then in Mindset_Rust itself. The 64 tests of that time passed in both, on BIOS 1.07 and 2.10 |
 | **In emulators broken on purpose** | 51 faults on pages 1 to 4, one at a time. 46 gave a `FAIL`, nearly always in the test meant for it. Two stopped the machine during that test: interrupts that leave the single-step flag on, and an unknown opcode that is ignored. Three went unnoticed: `AAM` with a number other than 10, the order of two timer interrupts at once, and the "all but this color" mode of collisions |
 | **The same for page 5** | 26 faults: in the emulator's disk controller, sound chip and clock, in the program of the system controller, and at the space bar. 22 gave a `FAIL`, nearly always in the test meant for it. Two stopped the machine during the test: a disk controller without interrupts, and an alarm signal without its reason. A controller that does not stop after the last byte gave `not run`, because the BIOS could not read the disk either. A wrong byte in every sector went unnoticed, because the BIOS read the same wrong byte. The clock was right again after the page, checked against the time that had passed |
+| **Page 6** | In Mindset_Rust 0.1.3 on BIOS 1.07 and 2.10, in the simulator of the MiSTer core on both, and in MAME 0.289 on 1.07. The first version stopped MAME: there, width 0 means 65,536 words, and the drawing ran over the program. That is why the write mask now protects the memory |
+| **Page 6 in changed emulators** | 17 changes to a copy of Mindset_Rust, one at a time, such as a chip that never finishes or one that keeps its settings with bit 15. All showed up in the line meant for them |
 | **In MAME 0.289** | Pages 1 to 4 four times, page 5 three times, on BIOS 1.07 from an MS-DOS disk. Page 1 crashes after its tests |
 | **Not tested** | A real Mindset |
 

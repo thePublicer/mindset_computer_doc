@@ -218,7 +218,7 @@ What was different from this page:
 
 Photos and a sound recording are welcome. Please do **not** attach ROM files or commercial software: they belong to their owners, and issues are public.
 
-**An hour to spare?** The [Accuracy Test](accuracy-test.md) asks questions that only a real Mindset can answer. Press `A` in it, and send us the five lines it shows at the end. Put a disk in drive A for the last page.
+**An hour to spare?** The [Accuracy Test](accuracy-test.md) asks questions that only a real Mindset can answer. Press `A` in it, and send us the five lines it shows at the end. Put a disk in drive A for page 5. Page 6 asks what no document says and is the most valuable of all, but it can stop the machine: read [its warning](accuracy-test.md#6-undocumented) and run it last.
 
 ## What Has Been Tested
 

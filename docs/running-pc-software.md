@@ -113,7 +113,7 @@ Use the original disk image if you have it. If the program asks which display yo
 
 ## An Example: GEM
 
-GEM 1.2 needed nearly all of this.
+GEM 1.2 needed nearly all of this. The example is the edition for Tandy computers. [The one for the IBM PC](tested-programs.md#other-versions-of-gem) works in the same way.
 
 1. **The first start hangs.** `hangfind.py GEMVDI --disk disk01.img` shows a small loop:
 

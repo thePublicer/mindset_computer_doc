@@ -99,9 +99,19 @@ menu:   call    text_screen
         cmp     al,'s'
         je      summary
         sub     al,'1'|20h
-        cmp     al,5
+        cmp     al,6
         jae     .key
         mov     [page],al
+        cmp     al,5
+        jne     .run
+        mov     dx,warning_text
+        call    print
+        mov     ah,0
+        int     16h
+        or      al,20h
+        cmp     al,'y'
+        jne     menu
+.run:
         call    run_page
         call    wait_key
         jmp     menu
@@ -122,7 +132,7 @@ summary:
         mov     byte [page],0
 .page:  call    page_code
         inc     byte [page]
-        cmp     byte [page],5
+        cmp     byte [page],6
         jb      .page
         call    totals
         call    wait_key
@@ -4046,6 +4056,584 @@ m_seek: call    disk_start              ; milliseconds from track 0 to track 20
         jmp     steps_measured
 .far    db      3, 0Fh,0,20
 
+; ---------------------------------------------------------------- page 6: undocumented
+
+; Nothing here can be right or wrong. The tests that are most likely to stop the machine come last,
+; and each line is on the screen before the next test starts. Nothing is written to the unknown display
+; registers: what they held could not be put back.
+
+BIOS_DATA   equ 0BBE8h                  ; the graphics chip's mailbox, in the screen memory
+GCP_STATUS  equ 3EF4h                   ; everything in it has the high byte first
+GCP_COMMAND equ 3EF6h
+GCP_PACKET  equ 3EF8h
+USUAL       equ 0101h                   ; the command of nearly all drawings
+
+; The screen memory in 16 parts of 2000 bytes, each full of its own number. The chip can say what it
+; shows at a dot, here at line 100: part 8 with 160 bytes in a row, 4 with 80, 2 with 40.
+m_density:
+        mov     al,2
+        call    graphics
+        gfx     0Eh
+        push    es
+        mov     es,bx
+        xor     di,di
+        xor     ax,ax
+.part:  mov     cx,1000
+        rep     stosw
+        add     ax,1111h
+        jnc     .part
+        pop     es
+        xor     cx,cx
+        call    .shown
+        mov     [spare+1],al
+        mov     cx,0600h
+        call    .shown
+        mov     [spare],al
+        call    page_start              ; the text again
+        mov     bx,[entry]
+        call    name
+        mov     ax,[spare]
+        jmp     measured
+.shown: mov     dx,8322h                ; cx = the bits for the density
+        cli
+        in      ax,dx
+        mov     si,ax
+        and     ax,0F9F8h
+        or      ax,cx
+        or      al,2                    ; where to look
+        out     dx,ax
+        outw    8320h,9B63h             ; dot 8 of line 100
+        sti
+        call    frame
+        call    frame
+        mov     dx,8322h
+        cli
+        in      ax,dx
+        and     al,8Fh
+        or      al,10h
+        out     dx,ax
+        inw     8320h
+        mov     bx,ax
+        mov     ax,si
+        mov     dx,8322h
+        out     dx,ax
+        sti
+        mov     al,bl                   ; half a byte may be 0
+        or      al,bh
+        ret
+
+m_ascii:                                ; two digits from AAM, two from AAD
+        mov     ax,0035h
+        db      0D4h,10h
+        shl     ah,4
+        or      ah,al
+        mov     bh,ah
+        mov     ax,0305h
+        db      0D5h,10h
+        mov     bl,al
+        mov     ax,bx
+        jmp     measured
+
+; A digit for each: 0 = does nothing, 1 = interrupt 6, 2 = works like SALC, TEST and SHL,
+; 3 = gives FF, 4 = something else
+m_codes:
+        hook    6,trapped
+        xor     bp,bp
+        mov     di,.table
+.next:  mov     al,[di+2]
+        mov     [spare],al
+        mov     si,[di]
+        push    di
+        push    bp
+        call    try
+        pop     bp
+        pop     di
+        mov     cl,1
+        cmp     word [traps],0
+        jne     .digit
+        mov     al,[spare]
+        dec     cx
+        cmp     al,[di+2]
+        je      .digit
+        mov     cl,2
+        cmp     al,[di+3]
+        je      .digit
+        inc     cx
+        cmp     al,0FFh
+        je      .digit
+        inc     cx
+.digit: xor     ch,ch
+        shl     bp,4
+        or      bp,cx
+        add     di,4
+        cmp     di,.end
+        jb      .next
+        mov     ax,bp
+        jmp     measured
+.table  dw      .salc
+        db      55h,0FFh
+        dw      .test
+        db      07h,80h
+        dw      .shift
+        db      0C1h,82h
+.end:
+.salc:  mov     al,[spare]
+        stc
+        db      0D6h
+        nop
+        nop
+        mov     [spare],al
+        ret
+.test:  mov     al,[spare]
+        or      al,al                   ; not zero
+        db      0F6h,0C8h,0F0h          ; TEST AL,F0 would give zero
+        nop
+        jnz     .store
+        mov     al,80h
+.store: mov     [spare],al
+        ret
+.shift: mov     al,[spare]
+        db      0D0h,0F0h
+        nop
+        nop
+        mov     [spare],al
+        ret
+
+m_register0:
+        mov     cl,00h
+        jmp     short read_register
+m_register2:
+        mov     cl,20h
+        jmp     short read_register
+m_register3:
+        mov     cl,30h
+        jmp     short read_register
+m_register4:
+        mov     cl,40h
+        jmp     short read_register
+m_register6:
+        mov     cl,60h
+        jmp     short read_register
+m_register7:
+        mov     cl,70h
+read_register:
+        mov     dx,8322h
+        cli
+        in      ax,dx
+        mov     bx,ax
+        and     al,8Fh
+        or      al,cl
+        out     dx,ax
+        inw     8320h
+        mov     cx,ax
+        mov     ax,bx
+        mov     dx,8322h
+        out     dx,ax
+        sti
+        mov     ax,cx
+        jmp     measured
+
+m_control:                              ; the bits that can be changed, for a few microseconds
+        mov     dx,8322h
+        cli
+        in      ax,dx
+        mov     bx,ax
+        xor     ax,9008h
+        out     dx,ax
+        in      ax,dx
+        mov     cx,ax
+        mov     ax,bx
+        out     dx,ax
+        sti
+        mov     ax,cx
+        xor     ax,bx
+        jmp     measured
+
+; An ordinary copy of four words, 1111 2222 3333 4444, to an empty place
+raw_ready:
+        mov     di,raw_to
+        mov     cx,TO_SIZE/2
+        xor     ax,ax
+        rep     stosw
+        mov     di,source
+        mov     cx,8
+.words: add     ax,1111h
+        stosw
+        loop    .words
+        mov     si,.packet
+        mov     di,raw
+        mov     cx,14
+        rep     movsw
+        mov     [raw.from_segment],cs
+        mov     [raw.to_segment],cs
+        ret
+.packet dw      1100h, source,15, raw_to,15, 64,1, 16,16, 0FFFFh, 0,0, 0FFFFh, 0
+
+; Give the chip the packet RAW with command dx, without the BIOS. [raw_status] = what it answers.
+; Interrupts are masked, except the one of memory refresh: the BIOS also draws in some of them.
+raw_draw:
+        cmp     byte [stuck],0
+        je      .free
+        jmp     skipped
+.free:  pusha
+        push    es
+        mov     bp,dx
+        inw     MASK
+        push    ax
+        or      ax,0F1h
+        out     dx,ax
+        push    word BIOS_DATA
+        pop     es
+.idle:  test    word [es:GCP_STATUS],200h
+        jz      .idle
+        wait
+        push    word [es:GCP_STATUS]
+        push    word [es:GCP_COMMAND]
+        mov     di,[es:GCP_PACKET]
+        rol     di,8
+        xor     bx,bx
+.fill:  mov     ax,[es:di+bx]
+        mov     [raw_kept+bx],ax
+        mov     ax,[raw+bx]
+        xchg    al,ah
+        mov     [es:di+bx],ax
+        inc     bx
+        inc     bx
+        cmp     bx,28
+        jb      .fill
+        mov     ax,bp
+        xchg    al,ah
+        mov     [es:GCP_COMMAND],ax
+        mov     word [es:GCP_STATUS],0
+        mov     dx,8300h
+        out     dx,ax
+        mov     bx,8                    ; at least a second
+        xor     cx,cx
+.wait:  mov     ax,[es:GCP_STATUS]
+        test    ax,200h
+        jnz     .done
+        loop    .wait
+        dec     bx
+        jnz     .wait
+        inc     byte [stuck]
+.done:  mov     [raw_status],ax
+        neg     cx
+        cmp     bx,8
+        je      .short
+        mov     cx,0FFFFh
+.short: mov     [raw_polls],cx
+        mov     dx,8340h                ; a collision asks for an interrupt
+        out     dx,al
+        mov     si,raw_kept
+        mov     cx,14
+        rep     movsw
+        pop     word [es:GCP_COMMAND]
+        pop     word [es:GCP_STATUS]
+        pop     ax
+        mov     dx,MASK
+        out     dx,ax
+        pop     es
+        popa
+        ret
+
+raw_usual_draw:
+        mov     dx,USUAL
+        jmp     raw_draw
+
+not_stuck:                              ; for tests that need the drawing
+        cmp     byte [stuck],0
+        je      .end
+        mov     ax,0FFFFh
+        jmp     measured
+.end:   ret
+
+m_word: call    raw_ready               ; as the processor reads it
+        call    raw_usual_draw
+        call    not_stuck
+        mov     ax,[raw_status]
+        jmp     measured
+
+; ax = color of the ground, for a box over 8 dots of 4 bits. Shifts bp and adds 1 for a collision.
+hit:    call    ground
+hit_there:
+        call    raw_usual_draw
+        call    not_stuck
+        shl     bp,4
+        test    word [raw_status],400h
+        jz      .end
+        inc     bp
+.end:   ret
+ground: mov     di,raw_to
+        stosw
+        stosw
+        ret
+
+; Exactly color 3, on 3, on 2, on 3 with one dot of 2, and with a mask that ignores everything
+m_all_but:
+        call    raw_ready
+        mov     word [raw.mode],1480h
+        mov     word [raw.wide],32
+        mov     word [raw.pattern],0F03h
+        xor     bp,bp
+        mov     ax,3333h
+        call    hit
+        mov     ax,2222h
+        call    hit
+        mov     ax,3333h
+        call    ground
+        mov     byte [raw_to+1],32h
+        call    hit_there
+        mov     word [raw.pattern],0003h
+        mov     ax,2222h
+        call    hit
+        mov     ax,bp
+        jmp     measured
+
+; The bytes 01 and 00, over FF and FF. 01FF: the 8 bits belong together.
+m_deep: call    raw_ready
+        mov     word [raw.mode],1940h
+        mov     word [raw.wide],16
+        mov     word [source],0001h
+        mov     word [raw_to],0FFFFh
+        call    raw_usual_draw
+        call    not_stuck
+        mov     ax,[raw_to]
+        xchg    al,ah
+        jmp     measured
+
+; Pattern 12 with mask FF, on 12, on 32 and on 13
+m_deep_hit:
+        call    raw_ready
+        mov     word [raw.mode],1980h
+        mov     word [raw.wide],32
+        mov     word [raw.pattern],0FF12h
+        xor     bp,bp
+        mov     ax,1212h
+        call    hit
+        mov     ax,3232h
+        call    hit
+        mov     ax,1313h
+        call    hit
+        mov     ax,bp
+        jmp     measured
+
+digits: xor     ax,ax                   ; one digit from each of the four words at si
+        mov     cx,4
+.next:  shl     ax,4
+        mov     dx,[si]
+        and     dx,15
+        or      ax,dx
+        inc     si
+        inc     si
+        loop    .next
+        ret
+
+; 1 2 3 4 5, copied one word to the right: 1234 if the source survives, 1111 if not
+m_onto: call    raw_ready
+        mov     si,source
+        mov     di,raw_to
+        mov     cx,5
+        rep     movsw
+        mov     word [raw.from],raw_to
+        mov     word [raw.to],raw_to+2
+        call    raw_usual_draw
+        call    not_stuck
+        mov     si,raw_to+2
+        call    digits
+        jmp     measured
+
+; Two words, 4 and 5, to word 3. Shown are words 1 to 4: 0045 without a direction.
+m_left_fast:
+        mov     ax,5120h
+        jmp     short leftward
+m_leftward:
+        mov     ax,1120h
+leftward:
+        push    ax
+        call    raw_ready
+        pop     word [raw.mode]
+        mov     word [raw.wide],32
+        mov     word [raw.from],source+6
+        mov     word [raw.to],raw_to+6
+        call    raw_usual_draw
+        call    not_stuck
+        mov     si,raw_to+2
+        call    digits
+        jmp     measured
+
+; 0 could also mean 65536, and such a drawing would run over this program. So the write mask lets
+; nothing change, and what counts is how often the processor has to ask until the chip has finished:
+; at most FF, first for width 0, then for height 0.
+m_empty:
+        call    .ready
+        mov     word [raw.wide],0
+        call    .count
+        push    ax
+        call    .ready
+        mov     word [raw.high],0
+        call    .count
+        pop     bx
+        mov     ah,bl
+        jmp     measured
+.ready: call    raw_ready
+        xor     ax,ax
+        mov     [raw.write_mask],ax
+        mov     [raw.from_step],ax
+        mov     [raw.to_step],ax
+        ret
+.count: call    raw_usual_draw
+        call    not_stuck
+        mov     ax,[raw_polls]
+        cmp     ax,255
+        jbe     .end
+        mov     ax,255
+.end:   ret
+
+; When the BIOS writes text with two packets in turn, it sets bit 15 after the first use of each, and
+; then changes only the addresses, the source shift and the depth. Does the chip keep the rest from the drawing before? An ordinary drawing,
+; then one with bit 15 and another width, way of combining, source mask or write mask.
+; Digits: 0 = the new value counts, 1 = the old one, 2 = nothing drawn, F = the chip did not finish
+m_keep: xor     bp,bp
+        mov     bx,.table
+.next:  mov     al,15
+        cmp     byte [stuck],0
+        jne     .digit
+        push    bx
+        call    raw_ready
+        pop     bx
+        inw     MASK                    ; the BIOS must not draw its cursor between the two
+        push    ax
+        or      ax,0F1h
+        out     dx,ax
+        call    raw_usual_draw
+        mov     di,raw_to
+        mov     cx,4
+        xor     ax,ax
+        rep     stosw
+        or      byte [raw.mode+1],80h
+        mov     di,[bx]
+        mov     ax,[bx+2]
+        mov     [di],ax
+        cmp     byte [stuck],0
+        jne     .drawn
+        call    raw_usual_draw
+.drawn: pop     ax
+        mov     dx,MASK
+        out     dx,ax
+        mov     al,15
+        cmp     byte [stuck],0
+        jne     .digit
+        call    as_usual
+        je      .digit
+        call    nothing
+        mov     al,2
+        je      .digit
+        mov     al,0
+.digit: xor     ah,ah
+        shl     bp,4
+        or      bp,ax
+        add     bx,4
+        cmp     bx,.end
+        jb      .next
+        mov     ax,bp
+        jmp     measured
+.table  dw      raw.wide,32, raw.mode,9110h, raw.source_mask,0F0Fh, raw.write_mask,0F0Fh
+.end:
+
+nothing:                                ; zero = the place is still empty
+        mov     di,raw_to
+        mov     cx,TO_SIZE/2
+        xor     ax,ax
+        repe    scasw
+        ret
+
+; The usual drawing, with one more bit in the packet. Digits: 0 = no difference, 1 = another picture,
+; 2 = only another status, F = the chip did not finish
+m_bits: call    raw_ready
+        call    raw_usual_draw
+        call    not_stuck
+        mov     ax,[raw_status]
+        mov     [raw_usual],ax
+        xor     bp,bp
+        mov     bx,.table
+.next:  mov     al,15
+        cmp     byte [stuck],0
+        jne     .digit
+        push    bx
+        call    raw_ready
+        pop     bx
+        mov     ax,[bx]
+        or      [raw.mode],ax
+        call    raw_usual_draw
+        mov     al,15
+        cmp     byte [stuck],0
+        jne     .digit
+        call    as_usual
+        jne     .digit
+        mov     al,2
+        mov     dx,[raw_status]
+        cmp     dx,[raw_usual]
+        jne     .digit
+        mov     al,0
+.digit: xor     ah,ah
+        shl     bp,4
+        or      bp,ax
+        inc     bx
+        inc     bx
+        cmp     bx,.end
+        jb      .next
+        mov     ax,bp
+        jmp     measured
+.table  dw      2000h, 0002h, 0001h
+.end:
+
+as_usual:                               ; al = 1. Zero = the usual four words are there, and no more
+        mov     si,raw_to
+        mov     di,source
+        mov     cx,4
+        repe    cmpsw
+        jne     .end
+        mov     di,si
+        mov     cx,TO_SIZE/2-4
+        xor     ax,ax
+        repe    scasw
+.end:   mov     al,1
+        ret
+
+; Digits: 0 = nothing drawn, 1 = the usual picture, 2 = something else, F = the chip did not finish.
+; The BIOS gives command 0501 itself when it sets a screen mode.
+m_commands:
+        xor     bp,bp
+        mov     bx,.table
+.next:  mov     al,15
+        cmp     byte [stuck],0
+        jne     .digit
+        push    bx
+        call    raw_ready
+        pop     bx
+        mov     dx,[bx]
+        call    raw_draw
+        mov     al,15
+        cmp     byte [stuck],0
+        jne     .digit
+        call    as_usual
+        je      .digit
+        call    nothing
+        mov     al,0
+        je      .digit
+        mov     al,2
+.digit: xor     ah,ah
+        shl     bp,4
+        or      bp,ax
+        inc     bx
+        inc     bx
+        cmp     bx,.end
+        jb      .next
+        mov     ax,bp
+        jmp     measured
+.table  dw      0501h, 0001h, 0004h, 0100h
+.end:
+
 ; ---------------------------------------------------------------- text
 
 text_screen:
@@ -4162,6 +4750,12 @@ result: mov     bp,sp                   ; one line from the result that RUN_PAGE
 ; then the measured values.
 page_code:
         mov     al,[page]
+        cmp     al,5
+        jb      .shown
+        cmp     byte [results+120*RESULT],0
+        jne     .shown
+        ret                             ; page 6 only if somebody asked for it
+.shown:
         add     al,'1'
         call    char
         mov     al,' '
@@ -4247,8 +4841,9 @@ menu_text   db  'MINDSET ACCURACY TEST',13,10,10
             db  '2  Timers, interrupts and DMA',13,10
             db  '3  Graphics chip',13,10
             db  '4  Display',13,10
-            db  '5  Sound, keyboard, clock and disk',13,10,10
-            db  'A  All of them',13,10
+            db  '5  Sound, keyboard, clock and disk',13,10
+            db  '6  Undocumented: only measures, and can stop the machine',13,10,10
+            db  'A  Pages 1 to 5',13,10
             db  'S  Summary to send in',13,10
             db  'Esc  End',13,10,10,'$'
 running_text db 'The picture changes for some seconds.',13,10,'$'
@@ -4269,12 +4864,16 @@ title2      db  '2  TIMERS, INTERRUPTS AND DMA',13,10,'$'
 title3      db  '3  GRAPHICS CHIP',13,10,'$'
 title4      db  '4  DISPLAY',13,10,'$'
 title5      db  '5  SOUND, KEYBOARD, CLOCK AND DISK',13,10,'$'
+title6      db  '6  UNDOCUMENTED',13,10,'$'
+warning_text db 13,10,'Page 6 gives the graphics and display chips orders that no document explains.',13,10
+            db  'If the machine stops, note the last line on the screen, then switch it off.',13,10
+            db  'Take the disks out first. Press Y to start.',13,10,'$'
 space_text  db  'Hold the space bar for two seconds, then let go.$'
 
-pages       dw  page1, page2, page3, page4, page5
+pages       dw  page1, page2, page3, page4, page5, page6
 titles      dw  title1, results, title2, results+24*RESULT
             dw  title3, results+48*RESULT, title4, results+72*RESULT
-            dw  title5, results+96*RESULT
+            dw  title5, results+96*RESULT, title6, results+120*RESULT
 
 page1:  test_   t_opcodes,'Opcodes that do not exist'
         test_   t_bound,'BOUND'
@@ -4385,6 +4984,28 @@ page5:  test_   s_status,'Status of the sound chip'
         test_   m_turn,'Ten turns of the disk, ms'
         test_   m_seek,'Seek over 20 tracks, ms'
         dw      0
+page6:  test_   m_density,'Rows of memory, density 0 and 3'
+        test_   m_ascii,'AAM and AAD with 16'
+        test_   m_codes,'Opcodes D6, F6 /1 and D0 /6'
+        test_   m_register0,'Display register 0'
+        test_   m_register2,'Display register 2'
+        test_   m_register3,'Display register 3'
+        test_   m_register4,'Display register 4'
+        test_   m_register6,'Display register 6'
+        test_   m_register7,'Display register 7'
+        test_   m_control,'Display control bits 15, 12, 3'
+        test_   m_word,'Status word after drawing'
+        test_   m_all_but,'Collision with all but one color'
+        test_   m_deep,'Transparent, 8 bits for a dot'
+        test_   m_deep_hit,'Collision, 8 bits for a dot'
+        test_   m_onto,'Copy onto itself, to the right'
+        test_   m_leftward,'Right to left: words written'
+        test_   m_left_fast,'  in fast mode'
+        test_   m_empty,'Waits for width 0, height 0'
+        test_   m_keep,'Bit 15 keeps width, way, both masks'
+        test_   m_bits,'Packet bits 13, 1, 0'
+        test_   m_commands,'Commands 0501, 0001, 0004, 0100'
+        dw      0
 silence:        times 52 db 0
         align   2
 end:                                    ; what follows is not part of the file
@@ -4392,7 +5013,7 @@ end:                                    ; what follows is not part of the file
         absolute end
         alignb  2
 bss:
-results:        resb 120*RESULT
+results:        resb 144*RESULT
 results_end:
 vectors:        resw 40h
                 resw STATE              ; must follow the vectors
@@ -4426,6 +5047,27 @@ block:          resw 3                  ; a parameter block of BLT COPY
 .mask:          resw 1
 box:            resw 5
 list:           resw 22
+raw:                                    ; a packet for the graphics chip itself
+.mode:          resw 1
+.from:          resw 1
+.from_bit:      resw 1
+.to:            resw 1
+.to_bit:        resw 1
+.wide:          resw 1
+.high:          resw 1
+.from_step:     resw 1
+.to_step:       resw 1
+.source_mask:   resw 1
+.from_segment:  resw 1
+.to_segment:    resw 1
+.write_mask:    resw 1
+.pattern:       resw 1
+raw_kept:       resw 14                 ; the BIOS's own packet
+raw_status:     resw 1
+raw_polls:      resw 1                  ; how often it was not ready yet
+raw_usual:      resw 1                  ; the same for an ordinary copy
+stuck:          resb 1                  ; the graphics chip has not finished
+                alignb 2
 silent:         resw 1
 line_at:        resw 1
 line_count:     resw 1
@@ -4465,3 +5107,5 @@ sectors:        resb 1024
 bss_end:
                 resb 600
 stack_end:
+TO_SIZE         equ 9000
+raw_to:         resb TO_SIZE            ; only page 6 writes here

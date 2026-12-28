@@ -130,6 +130,19 @@ Start it with `MOUSE` and then `GEMVDI`. The pointer moves, menus open, a double
 
 Without a mouse, use [`GUARD`](../tools/README.md#guard-for-empty-interrupts) in place of `MOUSE`. It answers that there is none. The desktop then appears, but there is little to do in it.
 
+### Other versions of GEM
+
+| Version | Result |
+| :--- | :--- |
+| 1.2 for Tandy computers | Works, as above |
+| 1.2 for the IBM PC (September 1985) | **Works** with the same list of files and `ASSIGN.SYS`, on 1.07 and 2.10. `TD1000H3.SYS` must come from the Tandy edition. The pointer moved on both, and a menu opened on 1.07. The rest was not tried |
+| The same with its own CGA driver, `IBMCHMP3.SYS` | The desktop begins to appear, then says "Drive B: is not responding" |
+| 1.1, 2 and 3 | Not tried: we have no copies |
+
+`IBMCHMP3.SYS` comes set up for a serial mouse and uses the serial port at `3F8h`. A PC's first serial port has interrupt `0Ch`, which the Mindset's disk drive also needs, so that is probably the reason. GEM's setup program can choose another mouse, "Microsoft Buss Mouse (Uses MOUSE.COM)", which may help. We did not try it.
+
+The first disk of the IBM edition also hangs as it comes. Its `ASSIGN.SYS` names `IBMCHMP3`, which is on the second disk.
+
 All this was in the emulator. Neither GEM nor the driver has run on a real Mindset. GEM also takes `INT EFh` away from the Mindset's own graphics, so expect trouble with Mindset programs until you restart.
 
 ## How Well the Checker Did
