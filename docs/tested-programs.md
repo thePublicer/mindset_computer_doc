@@ -102,7 +102,7 @@ Norton's `SI` 4.50 calls the machine 2.5 times as fast as an IBM XT. The speeds 
 | MS-DOS 4: `ATTRIB`, `CHKDSK`, `COMMAND`, `DEBUG`, `EDLIN`, `MEM`, `MODE`, `SORT`, `TREE`, `XCOPY` | **Hang** | `INT 2Fh`: they check the version too, but then call it, and DOS 2.11 has nothing there |
 | `KEYB` of MS-DOS 3.30, `KEYBUK` of 3.20 | **Hang** | `KEYBUK`: `INT 2Fh` as well. `KEYB`: probably the same |
 | `BASIC` and `BASICA` of PC-DOS 1.00 | **Hang** | Most of IBM's BASIC sits in the PC's own ROM. Use GW-BASIC |
-| `LIST` 5 | Garbled text on BIOS 1.07, **fine on 2.10** | It reads the number of columns at `0040:004A` as two bytes, as on a PC. BIOS 1.07 keeps something else in the second one, so `LIST` counts 848 columns instead of 80. 2.10 puts a 0 there |
+| `LIST` 5 | Garbled text on BIOS 1.07, **fine on 2.10** | It reads the number of columns at `0040:004A` as two bytes, as on a PC. BIOS 1.07 keeps its screen mode in the second one, so `LIST` counts 848 columns instead of 80. 2.10 puts a 0 there. With the [`columns` patch](../tools/README.md#bios), it is fine on 1.07 too |
 | `OPTIMIZE` | **Hangs** | It scrambles its own code. The first obstacle is a fault of the emulator, see below. What stops it after that is not known |
 
 `ATTRIB`, `MEM`, `TREE` and `XCOPY` of MS-DOS 4, `JOIN`, `KEYBUK`, `LIST` and `OPTIMIZE` were followed to the place where they fail, with the [hang finder](../tools/README.md#hang-finder). The other reasons come from reading parts of the code. Of the MS-DOS 4 programs, only `MEM` was tried on 2.10 as well, where it also hung.

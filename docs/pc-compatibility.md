@@ -117,7 +117,7 @@ The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. N
 - **Memory:** after MS-DOS 2.11 has started, 223 KB are free with 256 KB and 479 KB with 512 KB. AutoCAD 2.62 says "Program too big to fit in memory" on the first and starts on the second.
 - **No instructions of the 286 or 386**, no protected mode, and no math coprocessor.
 - **GEM needs help.** GEM 1.2 hangs without the right picture driver and without a mouse driver. With [both repaired](tested-programs.md#gem) it works. It also uses `INT EFh` for its own calls, which is where the Mindset has its graphics.
-- **The number of columns** at `0040:004A` takes two bytes on a PC. BIOS 1.07 keeps something else in the second one, so a program that reads both counts far too many: `LIST` 5 draws garbled text. BIOS 2.10 puts a 0 there.
+- **The number of columns** at `0040:004A` takes two bytes on a PC. BIOS 1.07 keeps the Mindset screen mode in the second one, so a program that reads both counts far too many: `LIST` 5 draws garbled text. BIOS 2.10 puts a 0 there, and the [`columns` patch](../tools/README.md#bios) does the same for 1.07.
 - **Interrupts without an owner:** MS-DOS 2.11 leaves `INT 29h`, `2Ah`, `2Fh` and `33h` (mouse) empty. A program that calls one without looking first hangs. [`GUARD`](../tools/README.md#guard-for-empty-interrupts) answers them, and for the mouse there is [a driver](../tools/README.md#mouse-driver-for-pc-programs).
 
 ## Why Flight Simulator Does Not Run
@@ -231,4 +231,4 @@ From reading the BIOS code or the manual, not tested: the missing CRT controller
 - [ROM BIOS Reference](bios-reference.md): the PC and Mindset calls, and the list of imitated ports
 - [Hardware Architecture](hardware-architecture.md): the I/O trap itself
 - [Programming Guide](programming-guide.md)
-- [Tools](../tools/README.md): `biospatch.py` for the `joystick` and `ports` patches, `makedisk.py` to put PC files on a disk image
+- [Tools](../tools/README.md): `biospatch.py` for the `joystick`, `ports` and `columns` patches, `makedisk.py` to put PC files on a disk image

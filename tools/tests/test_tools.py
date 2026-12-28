@@ -515,9 +515,18 @@ class BiosPatch(unittest.TestCase):
             names = [disasm.decode(new, at, at), disasm.decode(new, at + 1, at + 1)]
             self.assertEqual([(n.name, n.size) for n in names], [("push", 1), ("push", 2)])
 
+    def test_columns_is_only_for_107(self):
+        self.assertEqual(biospatch.state(self.fake(0x10000), "columns"), "not needed")
+        rom = self.fake(0x8000)
+        new = biospatch.apply(rom, ["columns"])
+        for at, old, _ in biospatch.COLUMNS:
+            was, now = disasm.decode(rom, at, at), disasm.decode(new, at, at)
+            self.assertEqual((now.size, now.text), (len(old), was.text.replace("0x4b", "0x6a")))
+            self.assertIn("0x4b", was.text)
+
     def test_code_is_whole_instructions(self):
         for name, (_, versions) in biospatch.PATCHES.items():
-            if name == "cartstart":         # no added code
+            if name in ("cartstart", "columns"):    # no added code
                 continue
             for size, edits in versions.items():
                 for at, old, new in edits:

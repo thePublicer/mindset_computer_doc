@@ -87,7 +87,7 @@ Use the original disk image if you have it. If the program asks which display yo
 | :--- | :--- |
 | "I need an 80x25 display", or 40 columns | `IBM80`, then `SETEQUIP` |
 | `Incorrect DOS version` | It belongs to another DOS. Use the command from your own MS-DOS disk |
-| Garbled text, on the first Mindset only | BIOS 1.07 gives some programs a [wrong number of columns](pc-compatibility.md#processor-and-memory). 2.10 does not |
+| Garbled text, on the first Mindset only | BIOS 1.07 gives some programs a [wrong number of columns](pc-compatibility.md#processor-and-memory). The [`columns` patch](../tools/README.md#bios) repairs it. 2.10 does not need it |
 | "Program too big to fit in memory" | More memory. Leave out `MOUSE` |
 | Text that is hard to read | An option for black and white |
 | Keys go wrong when the mouse or joystick moves | Unplug it, or the [`joystick` patch](../tools/README.md#bios) for the BIOS |

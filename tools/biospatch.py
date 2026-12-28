@@ -180,6 +180,15 @@ def boot_menu(config, print_string, free, hard_disk=0):
 CARTSTART = [(at, bytes.fromhex("6A0806"), bytes.fromhex("066A08")) for at in (0x0083, 0x039F)]
 
 
+# A PC keeps the number of columns as a word at 0040:004A. BIOS 1.07 has only a byte there and its
+# own screen mode in the next one, so a program that reads the word gets 848 columns, not 80. These
+# are all the instructions that use the mode. They get the byte 0040:006A instead, which nothing
+# else in the BIOS uses, and 004B keeps the 0 that the memory test leaves. 2.10 has a 0 there too.
+COLUMNS = [(at, bytes.fromhex(code.format("4B")), bytes.fromhex(code.format("6A"))) for at, code in (
+    (0x29F5, "26A2{}00"), (0x2B87, "268A1E{}00"), (0x2BD2, "A0{}00"), (0x457C, "A2{}00"),
+    (0x53AD, "268A1E{}00"), (0x53F6, "26803E{}0002"))]
+
+
 # name: (description, {size of the BIOS it is for: edits})
 PATCHES = {
     "joystick": ("joystick and mouse movement no longer reaches PC programs as key presses",
@@ -193,6 +202,8 @@ PATCHES = {
                   0x10000: boot_menu(0x103A, 0x04CF, 0x8820, hard_disk=0x7F73)}),
     "cartstart": ('cartridges marked "RB" or "XB" start early instead of hanging the machine',
                   {0x10000: CARTSTART}),
+    "columns": ("PC programs that read the number of columns as a word get the right one",
+                {0x8000: COLUMNS}),
 }
 
 
