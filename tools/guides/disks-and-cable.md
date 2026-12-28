@@ -23,6 +23,16 @@ Floppy images, the file manager window, and copying files over a serial cable. R
 - Disks that mix sector sizes cannot become an `.IMG`, and are refused.
 - `add --to FOLDER` copies into a folder that is already on the disk. It cannot make new folders.
 
+### Disk builder in the browser
+
+Open `diskbuilder.html` in a web browser, or choose it on the start page, `start.html`. It works offline, or [online](https://thepublicer.github.io/mindset_computer_doc/tools/diskbuilder.html), and your files stay on your computer.
+
+1. Start with the empty 360 KB disk, or open an `.IMG` or `.IMD` file.
+2. Drop files anywhere on the page. A long name becomes a DOS name, which you can change in the list. A file with the same name is replaced; Undo brings the old one back.
+3. `Save .IMG` for an emulator or a real floppy, or `Save .IMD`. `Save files` takes everything out as one `.ZIP`.
+
+It makes the same disks as `makedisk.py`, with the same limits: it opens folders but cannot make them, and it does not change copy-protected or damaged `.IMD` disks. The empty disk does not start by itself. To have MS-DOS and your program on one disk, open an image of your own MS-DOS disk and add the program there.
+
 ### Disk checker
 
 ```bash

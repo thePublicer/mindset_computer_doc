@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from unittest import mock
 import urllib.error
 import urllib.request
@@ -25,6 +26,7 @@ sys.path.insert(0, TOOLS)
 import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, testdisk, transfer, unpack  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
+ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
 
 
 def page_core(name):
@@ -526,6 +528,79 @@ class StartPage(unittest.TestCase):
             text = self.read(os.path.join("..", path))
             slugs = [re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.M)]
             self.assertTrue(not anchor or anchor in slugs, path + "#" + anchor)
+
+
+class FontEditor(unittest.TestCase):
+    """fonteditor.html has its own copy of makefont.py; the files must be the same."""
+    PNG = read_png(os.path.join(TOOLS, "examples", "font.png"))
+
+    @classmethod
+    def setUpClass(cls):
+        flat = [v for row in cls.PNG for p in row for v in p]
+        cls.core = page_core("fonteditor.html") + ("\nconst src = {data: %s, width: %d, height: %d}, S = Mindset.parse(Mindset.SAMPLE);"
+                                                   % (json.dumps(flat), len(cls.PNG[0]), len(cls.PNG)))
+
+    def js(self, body):
+        return run_js(self, self.core, body)
+
+    def test_same_files(self):
+        chars = "".join(map(chr, range(32, 127)))
+        cases = [(mode, wide, spacing, text) for mode in MODES for wide, spacing, text in
+                 ((True, 1, "Hello, Mindset!\nAgain"), (False, 0, None), (True, 3, "x" * 90), (False, 2, "A B"))]
+        got = self.js("""const chars = %s; return %s.map(([mode, proportional, spacing, text]) => {
+            const v = {...Mindset.setMode(Mindset.fromPicture(S, src, 8, 8, chars), mode), proportional, spacing, text: text || ""};
+            return [Array.from(Mindset.toCom(v)), Mindset.toHeader(v, "f"), Mindset.toAsm(v, "f"), Array.from(Mindset.draw(v)).join("")];
+        });""" % (json.dumps(chars), json.dumps(cases)))
+        for (mode, wide, spacing, text), (com, header, asm, screen) in zip(cases, got):
+            bpp = MODES[mode][2]
+            font = makefont.cut(self.PNG, 8, 8, chars, wide, spacing)
+            lines = makefont.layout(font, text, *MODES[mode][:2])
+            color = (1 << bpp) - 1
+            self.assertEqual(bytes(com), makefont.font_com(font, lines, mode, color), (mode, text))
+            self.assertEqual(header, makefont.font_header(font, bpp, "f"))
+            self.assertEqual(asm, makefont.font_asm(font, bpp, "f"))
+            self.assertEqual(screen, "".join(str(p) for row in makefont.draw(font, lines, mode, color) for p in row))
+
+    def test_gaps_and_missing_space(self):
+        got = self.js("""return [true, false].map(proportional => {
+            const v = {...Mindset.fromPicture(S, src, 8, 8, "AC!"), proportional, spacing: 1, text: "A C"};
+            return [Array.from(Mindset.toCom(v)), Mindset.toHeader(v, "f")];
+        });""")
+        for wide, (com, header) in zip((True, False), got):
+            font = makefont.cut(self.PNG, 8, 8, "AC!", wide, 1)
+            self.assertEqual(header, makefont.font_header(font, 4, "f"))
+            makefont.spaced(font)
+            self.assertEqual(bytes(com), makefont.font_com(font, makefont.layout(font, "A C", 320, 200), 2, 15))
+
+    def test_changes(self):
+        got = self.js("""const M = Mindset, list = Array.from, v = {...M.create(S, 3, 2), glyphs: {65: Uint8Array.of(1, 0, 0, 0, 1, 1)}}, g = v.glyphs[65];
+            const bad = [], fail = f => { try { f(); bad.push(""); } catch (e) { bad.push(e.message); } };
+            fail(() => M.create(S, 0, 5)); fail(() => M.create(S, 65, 5)); fail(() => M.parse({})); fail(() => M.parse({...M.SAMPLE, glyphs: {65: "12"}}));
+            fail(() => M.fromPicture(S, src, 7, 8)); fail(() => M.fromPicture(S, src, 8, 8, "AA")); fail(() => M.fromPicture(S, src, 8, 8, "\u4e00"));
+            fail(() => M.toCom({...S, text: "\u00e4"})); fail(() => M.toCom({...S, text: "A\\n".repeat(30).replace(/\\\\n/g, String.fromCharCode(10))}));
+            fail(() => M.check({...S, glyphs: {}})); fail(() => M.twice(M.resize(S, 33, 8)));
+            const sheet = M.sheet(S), data = list(sheet.dots).flatMap(d => [0, 0, 0, d * 255]), again = M.fromPicture(S, {...sheet, data}, 8, 8, "");
+            return [list(M.flipX(g, 3, 2)), list(M.flipY(g, 3, 2)), list(M.shift(g, 3, 2, 1, 0)), list(M.shift(g, 3, 2, 0, -1)), list(M.bold(v).glyphs[65]),
+                    list(M.resize(v, 2, 3).glyphs[65]), list(M.twice(v).glyphs[65]).join(""), bad, M.toJson(again) === M.toJson(S),
+                    M.toJson(M.parse(JSON.parse(M.toJson(S)))) === M.toJson(S), M.codes(S).length, [0, 1, 2].map(m => M.setMode(S, m).color)];""")
+        self.assertEqual(got[:7], [[0, 0, 1, 1, 1, 0], [0, 1, 1, 1, 0, 0], [0, 1, 0, 0, 0, 1], [0, 1, 1, 0, 0, 0], [1, 1, 0, 0, 1, 1],
+                                   [1, 0, 0, 1, 0, 0], "110000110000001111001111"])
+        self.assertTrue(all(got[7]), got[7])
+        self.assertEqual(got[8:], [True, True, 95, [1, 3, 15]])
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_assembly_is_valid(self):
+        font = makefont.cut(self.PNG, 8, 8, None, True)
+        with tempfile.TemporaryDirectory() as d:
+            path, out = os.path.join(d, "f.asm"), os.path.join(d, "f.bin")
+            with open(path, "w") as f:
+                f.write("org 100h\n" + makefont.font_asm(font, 4, "f"))
+            subprocess.run([ASSEMBLER, "-f", "bin", path, "-o", out], check=True)
+            with open(out, "rb") as f:
+                got = f.read()
+        head, tail, bits = makefont.descriptor(font, 4)
+        at = struct.unpack_from("<H", got, 8)[0] - 0x100
+        self.assertEqual((got[:8], got[10:12 + len(tail)], got[at:]), (head, bytes(2) + tail, bits))
 
 
 class SpriteEditor(unittest.TestCase):
@@ -1195,6 +1270,113 @@ class Disks(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(d)), ["a.img", "b.imd", "c.img", "new.com", "out"])
 
 
+class DiskBuilder(unittest.TestCase):
+    """diskbuilder.html has its own copy of makedisk.py and imd.py; the disks must be the same."""
+    @classmethod
+    def setUpClass(cls):
+        cls.core = page_core("diskbuilder.html") + """
+            const M = Mindset, B = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            const raw = s => { const n = s.length / 4 * 3 - (s.endsWith("==") ? 2 : s.endsWith("=") ? 1 : 0), out = new Uint8Array(n);
+                for (let i = 0, k = 0; k < n; i += 4) { const v = [0, 1, 2, 3].reduce((a, j) => a * 64 + Math.max(0, B.indexOf(s[i + j])), 0);
+                    for (const b of [v >> 16, v >> 8 & 255, v & 255]) if (k < n) out[k++] = b; } return out; };
+            const sum = d => { let a = 1, b = 0; for (const x of d) { a = (a + x) % 65521; b = (b + a) % 65521; } return b * 65536 + a; };
+            const fail = f => { try { f(); return ""; } catch (e) { return e.message; } };"""
+
+    def js(self, body, **data):
+        packed = {k: binascii.b2a_base64(v, newline=False).decode() for k, v in data.items()}
+        return run_js(self, self.core + "const D = %s; for (const k in D) D[k] = raw(D[k]);" % json.dumps(packed), body)
+
+    def with_folder(self, img):
+        """The same disk with a folder GAMES in it."""
+        disk = makedisk.Disk(img)
+        cluster, slot = disk.free()[0], next(s for s in disk.slots(0) if disk.img[s] in (0, 0xE5))
+        disk.link([cluster])
+        disk.img[slot:slot + 32] = b"GAMES   " + b"   " + struct.pack("<B10xHHHI", 16, 0, 33, cluster, 0)
+        at = disk.where(cluster)
+        disk.img[at:at + disk.per] = (b".".ljust(11) + b"\x10").ljust(32, b"\0") + bytes(disk.per - 32)
+        disk.save_fat()
+        return disk.image()
+
+    def test_same_changes(self):
+        """The same work on the same disks leaves the same bytes."""
+        rnd = random.Random(5)
+        files = [(f"F{i}.DAT", bytes(rnd.randrange(256) for _ in range(rnd.choice((0, 1, 1023, 1024, 1025, 6000)))), 1.7e9 + i * 1e6) for i in range(30)]
+        old = bytearray(makedisk.create(files[:3]))
+        old[11:30] = bytes(19)                                   # found by the first byte of the FAT
+        for start in (makedisk.blank(), self.with_folder(makedisk.create(files[:4])), bytes(old)):
+            disk, steps, sums = makedisk.Disk(start), [], []
+            to = "GAMES" if disk.find(0, "GAMES") else ""
+            for i in range(60):
+                name, data, when = rnd.choice(files)
+                where = rnd.choice(("", to))
+                there = disk.find(disk.folder(where), name)
+                if there and rnd.random() < .5:
+                    disk.delete(f"{where}/{name}")
+                    steps.append((where, name, None, 0))
+                else:
+                    disk.add(name, data, when, where, True)
+                    steps.append((where, name, files.index((name, data, when)), when * 1000))
+                if i % 10 == 9:
+                    sums.append(zlib.adler32(disk.image()))
+            got = self.js("""const d = new M.Disk(D.start); return %s.map(([where, name, n, when], i) => {
+                const folder = where ? d.find(0, where).cluster : 0;
+                if (n === null) d.remove(d.find(folder, name)); else d.add(name, D["f" + n], new Date(when), folder);
+                return i %% 10 === 9 ? sum(d.image()) : 0; }).filter(x => x);""" % json.dumps(steps), start=start, **{f"f{i}": f[1] for i, f in enumerate(files)})
+            self.assertEqual(got, sums)
+
+    def test_same_lists_and_formats(self):
+        img = self.with_folder(makedisk.create([("a.com", bytes(3000), 1e9), ("b", b"hello", 1e9)]))
+        early = bytearray(imd.FILL for _ in range(368640))      # 8 sectors in use on tracks of 9
+        fat = b"\xFF\xFF\xFF" + bytes(509)
+        early[512:2048 + 3584] = fat + fat + bytes(1024 + 3584 - 512)
+        early[1536:1547] = b"X       TXT"
+        early = bytes(early)
+        head = imd.header("x")
+        got = self.js("""const d = new M.Disk(D.img), e = new M.Disk(D.early);
+            e.add("NEW.TXT", D.img.slice(0, 5000), new Date(1e12));
+            const files = d.walk().filter(x => !x.dir);
+            return [sum(M.blank()), d.walk().map(x => [x.name, x.size, x.dir, x.date, x.clock]), files.map(x => sum(d.read(x))), d.free().length,
+                    sum(M.encode(D.img, D.head)), M.open(D.imd).notes, sum(M.open(D.imd).img), sum(M.open(D.imd).header), sum(e.image()),
+                    Array.from(M.imdHeader("x", new Date(2024, 1, 3, 4, 5, 6))).map(c => String.fromCharCode(c)).join("")];""",
+                      img=img, early=early, head=head, imd=imd.encode(img, head))
+        disk, other = makedisk.Disk(img), makedisk.Disk(early)
+        other.add("NEW.TXT", img[:5000], 1e9)
+        walked = list(disk.walk())
+        self.assertEqual(got, [zlib.adler32(makedisk.blank()), [[p, s, f, w[0], w[1]] for p, s, f, _, w in walked],
+                               [zlib.adler32(d) for _, _, f, d, _ in walked if not f], len(disk.free()), zlib.adler32(imd.encode(img, head)),
+                               [], zlib.adler32(img), zlib.adler32(head), zlib.adler32(other.image()),
+                               imd.header("x", (2024, 2, 3, 4, 5, 6, 0, 0, 0)).decode()])
+
+    def test_unusual_disks(self):
+        def protect(tracks):
+            tracks[3][5][4], tracks[5][3][8], tracks[9][5][0] = 0, 131, 5
+            del tracks[40:42]
+        blob = Disks.imd(self, protect)
+        img, notes = imd.decode(blob)
+        got = self.js("""const o = M.open(D.imd); return [sum(o.img), o.notes, fail(() => M.open(D.imd.slice(0, 5000))),
+            fail(() => new M.Disk(new Uint8Array(368640))), fail(() => new M.Disk(new Uint8Array(100)))];""", imd=blob)
+        self.assertEqual(got[:2], [zlib.adler32(img), notes])
+        self.assertTrue(notes and all(got[2:]), got)
+
+    def test_names_and_limits(self):
+        got = self.js("""const d = new M.Disk(M.blank()), now = new Date();
+            d.add("a.com", new Uint8Array(10), now); d.add("b.com", new Uint8Array(20), now);
+            d.rename(d.find(0, "A.COM"), "c.com");
+            const names = d.entries().map(e => e.name), big = new Uint8Array(365000), full = sum(d.image());
+            const bad = [() => d.add("big.bin", big, now), () => d.add("longername1.com", big, now), () => d.rename(d.find(0, "C.COM"), "b.com"), () => d.add("", big, now)].map(fail);
+            const same = full === sum(d.image());
+            for (let i = 0; i < 110; i++) d.add("X" + i, new Uint8Array(1), now);
+            return [names, bad, same, fail(() => d.add("Y", new Uint8Array(1), now)),
+                    [["My Holiday Photo.jpeg", []], ["game.com", ["GAME.COM"]], ["my game.com", ["MYGAME.COM"]], [".profile", []], ["\u00e4 b", []], ["a.b.c", []], ["...", []]].map(([n, t]) => M.shorten(n, t)),
+                    Array.from(M.zip([{name: "A/B.TXT", data: D.x, clock: 0, date: 33}, {name: "C", data: new Uint8Array(0), clock: 0, date: 0}]))];""", x=b"hello" * 100)
+        self.assertEqual(got[0], ["C.COM", "B.COM"])
+        self.assertTrue(all(got[1]) and got[2] and got[3], got[:4])
+        self.assertEqual(got[4], ["MYHOLIDA.JPE", "GAME.COM", "MYGAME~1.COM", "PROFILE", "_B", "AB.C", "FILE"])
+        with zipfile.ZipFile(io.BytesIO(bytes(got[5]))) as z:
+            self.assertIsNone(z.testzip())
+            self.assertEqual({n: z.read(n) for n in z.namelist()}, {"A/B.TXT": b"hello" * 100, "C": b""})
+
+
 class DiskCheck(unittest.TestCase):
     FILES = [("a.com", bytes(range(250)) * 20, 0), ("b.txt", b"hello", 0), ("c.dat", b"C" * 3000, 0)]
     IMG = makedisk.create(FILES)
@@ -1548,9 +1730,6 @@ class HardwareTester(unittest.TestCase):
                 self.assertNotEqual(make(path).returncode, 0)      # never replaces a file unasked
                 self.assertEqual(make(path, "--force").returncode, 0)
             self.assertNotEqual(make(os.path.join(d, "h.txt")).returncode, 0)
-
-
-ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
 
 
 class Embedded(unittest.TestCase):

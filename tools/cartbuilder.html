@@ -18,6 +18,7 @@ p { margin: 0; } .soft { color: var(--soft); }
 .home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
 button, select, input { font: inherit; color: inherit; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
 button:hover:enabled { border-color: var(--ink); }
 button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
 button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }

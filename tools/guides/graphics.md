@@ -41,6 +41,20 @@ With the same settings it writes the same files as `makeimage.py`, which is bett
 
 Draw the characters in a grid of equal cells, reading left to right and then down. They are taken as ASCII starting with the space unless you list them with `--chars`. The most common color is the paper. `--proportional` trims each character to its own width. A font only suits screen modes with the same number of colors as its `--mode`; the default is mode 2.
 
+`-o` takes `.png` (preview), `.com` (shows the text on the Mindset), or `.h` and `.asm` (the font for C and assembly).
+
+### Font editor
+
+Open `fonteditor.html` in a web browser, or choose it on the start page, `start.html`. It works offline, or [online](https://thepublicer.github.io/mindset_computer_doc/tools/fonteditor.html), and starts with a whole alphabet that you can change.
+
+- **Choose** a character in the list, or click the list and type it. Then draw. Start on a white dot, or use the right mouse button, to rub out.
+- **On the screen** shows your own text as the Mindset will.
+- **Each as wide as it is drawn** makes an `i` narrower than an `M`. Without it all letters take the same room.
+- **Bolder** and **Twice the size** change all characters at once. A character can have up to 64x64 dots.
+- **Import picture** reads a grid of letters, as `makefont.py` does. `Save .PNG` writes one, with clear paper and 16 characters in a line.
+
+`Save .COM`, `.H` and `.ASM` give the same files as `makefont.py`. `Save project` keeps everything in a `.json` file for later. The letters `ä` or `é` are no part of ASCII: their codes from 128 on are up to your program.
+
 ## Animations
 
 ```bash

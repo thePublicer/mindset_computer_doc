@@ -7,7 +7,7 @@
 
 The picture is a grid of equal cells, read left to right and then down. The most
 common color is the paper; anything clearly different is ink. The -o extension
-picks the output: .com runs on the Mindset, .png is a preview, .h is for C.
+picks the output: .com runs on the Mindset, .png is a preview, .h is for C and .asm for assembly.
 """
 import argparse
 import os
@@ -202,11 +202,26 @@ def font_header(font, bpp, name):
                                         "unsigned short"))
 
 
+def font_asm(font, bpp, name):
+    head, tail, bits = descriptor(font, bpp)
+
+    def data(blob):
+        return "".join("        db      " + ",".join(f"0x{v:02X}" for v in blob[i:i + 16]) + "\n"
+                       for i in range(0, len(blob), 16))
+    return (f"; Mindset font for {bpp} bit per pixel screens, characters {font.first}-{font.last}.\n"
+            f"; {name}_font is the data area for SET FONT POINTER (INT EFh/1Fh). First store the\n"
+            f"; segment of this data in {name}_segment.\n"
+            f"{name}_height equ {font.height}\n        align   2\n{name}_font:\n" + data(head)
+            + f"        dw      {name}_bits\n{name}_segment:\n        dw      0\n" + data(tail)
+            + f"        align   2\n{name}_bits:                  ; {len(bits) // font.height} bytes for each line\n"
+            + data(bits))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("file", help="PNG grid of characters")
-    p.add_argument("-o", "--output", required=True, help=".com, .png or .h")
+    p.add_argument("-o", "--output", required=True, help=".com, .png, .h or .asm")
     p.add_argument("--size", required=True, metavar="WxH", help="size of one cell, such as 8x8")
     p.add_argument("--chars", help="the characters in the picture, in order "
                    "(default: ASCII, starting with the space)")
@@ -222,8 +237,8 @@ def main():
                    "of colors (default 2, 320x200x16)")
     a = p.parse_args()
     kind = os.path.splitext(a.output)[1].lower()
-    if kind not in (".com", ".png", ".h"):
-        raise ToolError("output must end in .com, .png or .h")
+    if kind not in (".com", ".png", ".h", ".asm"):
+        raise ToolError("output must end in .com, .png, .h or .asm")
     if os.path.abspath(a.output) == os.path.abspath(a.file):
         raise ToolError("the output would overwrite the input")
     try:
@@ -240,8 +255,8 @@ def main():
         raise ToolError(f"--color must be 0-{(1 << bpp) - 1} in mode {a.mode}")
     font = cut(read_png(a.file), cw, ch, a.chars, a.proportional, a.spacing)
     name = c_name(os.path.splitext(os.path.basename(a.output))[0])
-    if kind == ".h":
-        save(a.output, font_header(font, bpp, name))
+    if kind in (".h", ".asm"):
+        save(a.output, (font_header if kind == ".h" else font_asm)(font, bpp, name))
     else:
         text = a.text.replace("\\n", "\n") if a.text is not None else None
         if text is not None and " " in text:

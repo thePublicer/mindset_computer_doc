@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Font Editor</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 66px; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+#work { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+@media (max-width: 860px) { #work { grid-template-columns: minmax(0, 1fr); } }
+#stage { background: var(--screen); border-radius: 8px; padding: 14px; margin-top: 10px; display: flex; justify-content: center; }
+canvas { display: block; image-rendering: pixelated; }
+#pixels { cursor: crosshair; touch-action: none; }
+#tv { width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; margin: 10px 0; background: #000; }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 12px 14px 14px; margin-bottom: 14px; }
+.panel .row { margin-top: 10px; }
+#keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; margin-top: 10px; }
+#keys button { display: flex; flex-direction: column; justify-content: space-between; align-items: center; min-width: 0; padding: 5px 2px 2px; border-width: 2px; font-size: 12px; line-height: 1.3; color: var(--soft); }
+#keys canvas { height: 26px; max-width: 100%; }
+#keys button[aria-pressed=true] { border-color: var(--accent); background: var(--panel); color: var(--ink); }
+#keys .none { background: transparent; border-style: dashed; }
+#colors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; }
+#colors button { height: 26px; padding: 0; border-radius: 4px; }
+#colors button[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 1px; }
+textarea { width: 100%; font: inherit; color: inherit; background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 5px 7px; resize: vertical; }
+#text-note { color: var(--accent); font-weight: 600; }
+.field { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 10px; }
+.field select, .field input[type=text] { width: 100%; min-width: 0; }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; max-width: 460px; }
+dialog .row, dialog p { margin-top: 12px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a></p>
+  <h1>Mindset Font Editor</h1>
+  <p class="soft">Draw letters for the 1984 Mindset, type a text and see it on the screen, and save the font for assembly or C.</p>
+  <div class="row bar">
+    <button id="new">New</button>
+    <button id="open">Open</button>
+    <button id="picture">Import picture</button>
+    <button id="undo" title="Ctrl+Z or Cmd+Z">Undo</button>
+    <button id="redo" title="Shift+Ctrl+Z or Shift+Cmd+Z">Redo</button>
+    <span class="gap"></span>
+    <label>Name <input type="text" id="name" size="9" maxlength="8" value="myfont"></label>
+    <button class="main" data-save="com" title="Program that shows your text on the Mindset">Save .COM</button>
+    <button data-save="asm" title="Data for yasm or nasm">Save .ASM</button>
+    <button data-save="h" title="Data for C programs">Save .H</button>
+    <button data-save="png" title="All characters in a grid">Save .PNG</button>
+    <button data-save="json" title="Open this file again later">Save project</button>
+  </div>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <input type="file" id="image" accept="image/*" hidden>
+
+  <div id="work">
+    <div>
+      <div class="row"><h2 id="title"></h2><span class="gap"></span><span class="soft">Click to draw. Start on a white dot, or use the right button, to rub out.</span></div>
+      <div id="stage"><canvas id="pixels" tabindex="0" role="application"
+        aria-label="The character. Arrow keys move, Space draws or rubs out."></canvas></div>
+      <div class="row" style="margin-top:10px">
+        <button id="copy">Copy</button><button id="paste">Paste</button>
+        <button data-change="flipX">Flip sideways</button><button data-change="flipY">Flip over</button>
+        <span class="row" role="group" aria-label="Move the character">
+          <button data-shift="-1,0" aria-label="Move left">&larr;</button><button data-shift="1,0" aria-label="Move right">&rarr;</button>
+          <button data-shift="0,-1" aria-label="Move up">&uarr;</button><button data-shift="0,1" aria-label="Move down">&darr;</button></span>
+        <button data-change="clear">Clear</button><button id="remove" title="Takes the character out of the font">Remove</button>
+      </div>
+      <div class="row" style="margin-top:20px"><h2>Characters</h2><span class="soft" id="count"></span><span class="gap"></span>
+        <label><input type="checkbox" id="high"> Show 128 to 255</label></div>
+      <div id="keys" role="group" aria-label="Characters. Type one to choose it."></div>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>On the screen</h2>
+        <canvas id="tv" role="img" aria-label="Your text on the Mindset's screen"></canvas>
+        <textarea id="text" rows="4" aria-label="Text to show" placeholder="Empty: every character"></textarea>
+        <p id="text-note" role="status"></p>
+        <div id="colors" role="group" aria-label="Color of the text"></div>
+        <label class="field">Screen <select id="mode"></select></label>
+        <p class="soft" style="margin-top:8px">A font works in the screen modes with the same number of colors.</p>
+      </div>
+      <div class="panel">
+        <h2>All characters</h2>
+        <div class="row"><label><input type="checkbox" id="proportional"> Each as wide as it is drawn</label></div>
+        <div class="row"><label>Space between <input type="number" id="spacing" min="0" max="127"></label></div>
+        <div class="row">
+          <label>Width <input type="number" id="width" min="1" max="64"></label>
+          <label>Height <input type="number" id="height" min="1" max="64"></label>
+          <button id="resize">Change</button>
+        </div>
+        <div class="row"><button id="bold">Bolder</button><button id="twice">Twice the size</button></div>
+      </div>
+    </div>
+  </div>
+  <p class="soft" style="margin-top:16px">Your work is kept in this browser; save the project to keep a copy. Nothing is sent anywhere.</p>
+  <dialog id="ask-new">
+    <h2>New font</h2>
+    <div class="row">
+      <label>Width <input type="number" id="new-width" min="1" max="64" value="8"></label>
+      <label>Height <input type="number" id="new-height" min="1" max="64" value="8"></label></div>
+    <p class="soft">It starts with only the space. To change the letters you have, close this and draw on them.</p>
+    <div class="row"><button class="main" id="make">Make it</button><button id="cancel-new">Cancel</button></div>
+  </dialog>
+  <dialog id="ask-picture">
+    <h2>Import picture</h2>
+    <p class="soft" id="picture-info"></p>
+    <div class="row"><label>Cell width <input type="number" id="cell-width" min="1" max="64"></label>
+      <label>height <input type="number" id="cell-height" min="1" max="64"></label></div>
+    <p id="cell-info"></p>
+    <label class="field">Characters <input type="text" id="chars" placeholder="Empty: from the space on, as in ASCII"></label>
+    <p class="soft">The most common color is the paper. Clear parts count as paper too.</p>
+    <div class="row"><button class="main" id="replace">Import</button><button id="cancel-picture">Cancel</button></div>
+  </dialog>
+</main>
+
+<!-- The font engine: matches makefont.py. tools/tests checks that they agree. -->
+<script id="core">
+"use strict";
+var Mindset = (function () {
+  // mode: width, height, bits for each dot
+  const MODES = [[320, 200, 1], [320, 200, 2], [320, 200, 4], [640, 200, 1], [640, 200, 2], [320, 400, 2], [640, 400, 1]];
+  const COLORS = [0x0000, 0x10C0, 0x2018, 0x30D8, 0x4003, 0x50C3, 0x601B, 0x70DB,
+                  0x8049, 0x91C0, 0xA038, 0xB1F8, 0xC007, 0xD1C7, 0xE03F, 0xF1FF];
+  const MAX_SIZE = 64, MAX_BITS = 0xF000, MAX_COM = 0xFE00;
+  const SAMPLE = {width: 8, height: 8, proportional: true, spacing: 1, mode: 2, color: 15, text: "Hello, Mindset!\nThe quick brown fox jumps\nover the lazy dog.\n0123456789",
+    glyphs: {32: "0000000000000000", 33: "3030303030003000", 34: "7878780000000000", 35: "7878fc78fc787800", 36: "307cf0783cf83000", 37: "e0ec183060dc1c00",
+      38: "70d8f060fcd87c00", 39: "7030600000000000", 40: "1830606060301800", 41: "6030181818306000", 42: "0030fc78fc300000", 43: "003030fc30300000",
+      44: "0000000070306000", 45: "000000fc00000000", 46: "0000000000707000", 47: "000c183060c00000", 48: "78ccdcfceccc7800", 49: "3070303030307800",
+      50: "78cc0c183060fc00", 51: "fc1830180ccc7800", 52: "183878d8fc181800", 53: "fcc0f80c0ccc7800", 54: "3860c0f8cccc7800", 55: "fc0c183060606000",
+      56: "78cccc78cccc7800", 57: "78cccc7c0c187000", 58: "0070700070700000", 59: "0070700070306000", 60: "183060c060301800", 61: "0000fc00fc000000",
+      62: "6030180c18306000", 63: "78cc0c1830003000", 64: "78cc0c7cfcfc7800", 65: "78ccccccfccccc00", 66: "f8ccccf8ccccf800", 67: "78ccc0c0c0cc7800",
+      68: "f0d8ccccccd8f000", 69: "fcc0c0f8c0c0fc00", 70: "fcc0c0f8c0c0c000", 71: "78ccc0fccccc7c00", 72: "ccccccfccccccc00", 73: "7830303030307800",
+      74: "3c18181818d87000", 75: "ccd8f0e0f0d8cc00", 76: "c0c0c0c0c0c0fc00", 77: "ccfcfcfccccccc00", 78: "ccccecfcdccccc00", 79: "78cccccccccc7800",
+      80: "f8ccccf8c0c0c000", 81: "78ccccccfcd87c00", 82: "f8ccccf8f0d8cc00", 83: "7cc0c0780c0cf800", 84: "fc30303030303000", 85: "cccccccccccc7800",
+      86: "cccccccccc783000", 87: "ccccccfcfcfc7800", 88: "cccc783078cccc00", 89: "cccccc7830303000", 90: "fc0c183060c0fc00", 91: "7860606060607800",
+      92: "00c06030180c0000", 93: "7818181818187800", 94: "3078cc0000000000", 95: "000000000000fc00", 96: "6030180000000000", 97: "0000780c7ccc7c00",
+      98: "c0c0f8ecccccf800", 99: "000078c0c0cc7800", 100: "0c0c7cdccccc7c00", 101: "000078ccfcc07800", 102: "386c60f060606000", 103: "007ccccc7c0c7800",
+      104: "c0c0f8eccccccc00", 105: "3000703030307800", 106: "1800381818d87000", 107: "c0c0d8f0e0f0d800", 108: "7030303030307800", 109: "0000f8fcfccccc00",
+      110: "0000f8eccccccc00", 111: "000078cccccc7800", 112: "0000f8ccf8c0c000", 113: "00007cdc7c0c0c00", 114: "0000f8ecc0c0c000", 115: "000078c0780cf800",
+      116: "6060f060606c3800", 117: "0000ccccccdc7c00", 118: "0000cccccc783000", 119: "0000ccccfcfc7800", 120: "0000cc783078cc00", 121: "0000cccc7c0c7800",
+      122: "0000fc183060fc00", 123: "1830306030301800", 124: "3030303030303000", 125: "6030301830306000", 126: "0000007cd8000000"}};
+  const range = (n, f) => Array.from({length: n}, (_, i) => f(i));
+  const palette = bpp => bpp === 1 ? [0x0000, 0xF1FF] : bpp === 2 ? [0x0000, 0xB1F8, 0xD1C7, 0xF1FF] : COLORS;
+  const rgb = w => [w & 7, w >> 3 & 7, w >> 6 & 7].map(c => c << 5 | c << 2 | c >> 1);
+
+  // ---- fonts: {width, height, proportional, spacing, mode, color, text, glyphs}.
+  // glyphs[code] has a 0 or 1 for each dot of the cell. A missing one is a character the font does not have.
+  const codes = v => Object.keys(v.glyphs).map(Number).sort((a, b) => a - b);
+  function check(v) {
+    const whole = (n, low, top) => Number.isInteger(n) && n >= low && n <= top;
+    if (!whole(v.width, 1, MAX_SIZE) || !whole(v.height, 1, MAX_SIZE)) throw Error(`a character is 1 to ${MAX_SIZE} dots wide and high`);
+    if (!whole(v.spacing, 0, 127)) throw Error("the space between characters is 0 to 127 dots");
+    if (!whole(v.mode, 0, 6)) throw Error("there are screen modes 0 to 6");
+    if (!whole(v.color, 1, (1 << MODES[v.mode][2]) - 1)) throw Error("the screen mode does not have that color");
+    if (!codes(v).length) throw Error("the font has no characters");
+    if (typeof v.text !== "string" || typeof v.proportional !== "boolean" || !codes(v).every(c => whole(c, 1, 255) && v.glyphs[c].length === v.width * v.height))
+      throw Error("the characters do not fit the font");
+    return v;
+  }
+  const blank = v => new Uint8Array(v.width * v.height);
+  const all = (v, f, more = {}) => check({...v, ...more, glyphs: Object.fromEntries(codes(v).map(c => [c, f(v.glyphs[c])]))});
+  const copy = v => all(v, g => g.slice());
+  const create = (v, width, height) => {
+    if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= MAX_SIZE)) throw Error(`a character is 1 to ${MAX_SIZE} dots wide and high`);
+    return check({...v, width, height, glyphs: {32: new Uint8Array(width * height)}});
+  };
+  // In files: each line of a character as hexadecimal digits, from the left
+  const digits = v => Math.ceil(v.width / 4);
+  const toHex = (v, g) => range(v.height * digits(v), i => {
+    const y = Math.floor(i / digits(v)), x = i % digits(v) * 4;
+    return range(4, k => x + k < v.width && g[y * v.width + x + k] ? 8 >> k : 0).reduce((a, b) => a + b).toString(16);
+  }).join("");
+  function fromHex(v, text) {
+    if (typeof text !== "string" || !/^[0-9a-f]*$/.test(text) || text.length !== v.height * digits(v)) throw Error();
+    return Uint8Array.from({length: v.width * v.height}, (_, i) =>
+      parseInt(text[Math.floor(i / v.width) * digits(v) + (i % v.width >> 2)], 16) >> 3 - (i % v.width & 3) & 1);
+  }
+  function parse(d) {                        // an object from a project file
+    let v;
+    try {
+      if (d.kind !== undefined && d.kind !== "mindset-font" || !(d.width <= MAX_SIZE && d.height <= MAX_SIZE)) throw 0;
+      v = {width: d.width, height: d.height, proportional: d.proportional, spacing: d.spacing, mode: d.mode, color: d.color, text: d.text, glyphs: {}};
+      for (const c in d.glyphs) v.glyphs[c] = fromHex(d, d.glyphs[c]);
+    } catch (e) { throw Error("this is not a font saved by fonteditor.html"); }
+    return check(v);
+  }
+  const toJson = v => JSON.stringify({kind: "mindset-font", width: v.width, height: v.height, proportional: v.proportional, spacing: v.spacing,
+    mode: v.mode, color: v.color, text: v.text, glyphs: Object.fromEntries(codes(v).map(c => [c, toHex(v, v.glyphs[c])]))}, null, 1) + "\n";
+
+  // ---- changes
+  const redraw = (w, h, from) => Uint8Array.from({length: w * h}, (_, i) => from(i % w, Math.floor(i / w)) || 0);
+  const flipX = (g, w, h) => redraw(w, h, (x, y) => g[y * w + w - 1 - x]);
+  const flipY = (g, w, h) => redraw(w, h, (x, y) => g[(h - 1 - y) * w + x]);
+  const shift = (g, w, h, dx, dy) => redraw(w, h, (x, y) => x - dx >= 0 && x - dx < w && y - dy >= 0 && y - dy < h && g[(y - dy) * w + x - dx]);
+  const bold = v => all(v, g => redraw(v.width, v.height, (x, y) => g[y * v.width + x] || x && g[y * v.width + x - 1]));
+  const resize = (v, width, height) => {    // cuts or adds at the right and at the bottom
+    create(v, width, height);
+    return all(v, g => redraw(width, height, (x, y) => x < v.width && y < v.height && g[y * v.width + x]), {width, height});
+  };
+  const twice = v => {
+    create(v, v.width * 2, v.height * 2);
+    return all(v, g => redraw(v.width * 2, v.height * 2, (x, y) => g[(y >> 1) * v.width + (x >> 1)]), {width: v.width * 2, height: v.height * 2});
+  };
+  function setMode(v, mode) {
+    const n = 1 << MODES[mode][2];
+    return check({...v, mode, color: v.color >= n || v.color === (1 << MODES[v.mode][2]) - 1 ? n - 1 : v.color});
+  }
+
+  // ---- pictures: {data: r, g, b, a ..., width, height}, a grid of equal cells
+  function ink(src) {                        // 0 or 1 for each dot
+    const d = src.data, n = src.width * src.height, count = new Map();
+    let clear = false;
+    for (let i = 0; i < n; i++) if (d[i * 4 + 3] < 128) clear = true;
+    if (clear) return Uint8Array.from({length: n}, (_, i) => d[i * 4 + 3] >= 128 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const key = d[i * 4] * 0x1000000 + d[i * 4 + 1] * 65536 + d[i * 4 + 2] * 256 + d[i * 4 + 3];
+      count.set(key, (count.get(key) || 0) + 1);
+    }
+    let paper = 0, most = 0;
+    for (const [key, k] of count) if (k > most) { most = k; paper = key; }
+    const p = [Math.floor(paper / 0x1000000), paper >> 16 & 255, paper >> 8 & 255];
+    const far = range(n, i => Math.abs(d[i * 4] - p[0]) + Math.abs(d[i * 4 + 1] - p[1]) + Math.abs(d[i * 4 + 2] - p[2]));
+    const limit = far.reduce((a, b) => Math.max(a, b), 0) / 2;
+    if (!limit) throw Error("the picture is a single color");
+    return Uint8Array.from(far, f => f > limit ? 1 : 0);
+  }
+  function fromPicture(v, src, width, height, chars) {
+    create(v, width, height);
+    if (src.width % width || src.height % height) throw Error(`a picture of ${src.width} x ${src.height} dots does not divide into cells of ${width} x ${height}`);
+    const cols = src.width / width, cells = cols * src.height / height, glyphs = {};
+    const list = chars ? Array.from(chars, c => c.codePointAt(0)) : range(Math.min(cells, 224), i => 32 + i);
+    if (list.length > cells) throw Error(`there are ${list.length} characters, but the picture has only ${cells} cells`);
+    const dots = ink(src);
+    list.forEach((code, n) => {
+      if (code > 255 || code < 1) throw Error(`${String.fromCodePoint(code)} has no 8-bit character code`);
+      if (glyphs[code]) throw Error(`${String.fromCharCode(code)} is listed twice`);
+      const left = n % cols * width, top = Math.floor(n / cols) * height;
+      const g = redraw(width, height, (x, y) => dots[(top + y) * src.width + left + x]);
+      if (chars || code === 32 || g.includes(1)) glyphs[code] = g;    // an empty cell is no character
+    });
+    return check({...v, width, height, glyphs});
+  }
+  function sheet(v) {                        // all characters from the space on, 16 in a line
+    const list = codes(v), rows = Math.max(1, Math.ceil((list[list.length - 1] - 31) / 16)), width = 16 * v.width;
+    if (list[0] < 32) throw Error("the picture can only hold characters from 32 on");
+    const dots = redraw(width, rows * v.height, (x, y) => {
+      const g = v.glyphs[32 + Math.floor(y / v.height) * 16 + Math.floor(x / v.width)];
+      return g && g[y % v.height * v.width + x % v.width];
+    });
+    return {width, height: rows * v.height, dots};
+  }
+
+  // ---- as the Mindset wants it; makefont.py explains it
+  function trimmed(v) {                      // {code: {width, dots}}, the space added if the text needs it
+    const out = {}, need = v.text.includes(" ") && !v.glyphs[32];
+    const cell = (w, dots) => ({width: w, dots});
+    for (const c of codes(v)) {
+      const g = v.glyphs[c], used = range(v.width, x => x).filter(x => range(v.height, y => g[y * v.width + x]).includes(1));
+      if (!v.proportional) out[c] = cell(v.width, g);
+      else if (!used.length) { const w = Math.max(1, v.width >> 1); out[c] = cell(w, new Uint8Array(w * v.height)); }
+      else {
+        const left = used[0], w = used[used.length - 1] - left + 1;
+        out[c] = cell(w, redraw(w, v.height, (x, y) => g[y * v.width + left + x]));
+      }
+    }
+    if (need) { const w = v.proportional ? Math.max(1, v.width >> 1) : v.width; out[32] = cell(w, new Uint8Array(w * v.height)); }
+    return out;
+  }
+  const low = n => [n & 255, n >> 8 & 255];
+  function descriptor(v, glyphs, bpp) {
+    const list = Object.keys(glyphs).map(Number), first = Math.min(...list), last = Math.max(...list), at = {}, parts = [];
+    let wide = 0;
+    for (let c = first; c <= last; c++) {
+      if (!glyphs[c] && v.proportional) continue;     // marked as missing instead
+      at[c] = wide;
+      if (glyphs[c]) parts.push([wide, glyphs[c]]);
+      wide += glyphs[c] ? glyphs[c].width : v.width;
+    }
+    const row = Math.ceil(Math.ceil(wide * bpp / 8) / 2) * 2, bits = new Uint8Array(row * v.height), per = 8 / bpp, full = (1 << bpp) - 1;
+    if (bits.length > MAX_BITS) throw Error("the font is too big. Use fewer or smaller characters");
+    for (const [x0, g] of parts) g.dots.forEach((dot, i) => {
+      const x = x0 + i % g.width;
+      if (dot) bits[Math.floor(i / g.width) * row + Math.floor(x / per)] |= full << 8 - bpp * (x % per + 1);
+    });
+    const tail = [first, last];
+    if (v.proportional) for (let c = first; c <= last; c++) tail.push(...low(c in at ? at[c] : 0xFFFF), c in at ? glyphs[c].width : v.width, v.height);
+    return {head: [v.proportional ? 1 : 0, v.spacing, ...low(v.width), ...low(v.height), ...low(row)], tail, bits: Array.from(bits), first, last, row};
+  }
+  function layout(v, glyphs) {              // the text in lines: [x, y, character codes]
+    const [width, height] = MODES[v.mode], text = v.text || String.fromCharCode(...codes(v));
+    const advance = c => (v.proportional && glyphs[c] ? glyphs[c].width : v.width) + v.spacing;
+    for (const c of text) if (!glyphs[c.codePointAt(0)] && c !== "\n" && c !== " ") throw Error(`the font has no ${c}`);
+    const lines = [];
+    for (const part of text.split("\n")) {
+      let line = [], x = 0;
+      for (const c of Array.from(part, k => k.codePointAt(0))) {
+        if (x + advance(c) > width && line.length) { lines.push(line); line = []; x = 0; }
+        line.push(c);
+        x += advance(c);
+      }
+      lines.push(line);
+    }
+    const step = v.height + 2;
+    if (lines.length * step - 2 > height || lines.length > 255) throw Error("the text does not fit on the screen");
+    const out = lines.map((l, i) => [0, i * step, l]).filter(l => l[2].length);
+    if (!out.length) throw Error("there is no text to show");
+    return {lines: out, advance};
+  }
+  function draw(v) {                         // the screen of the program: a color number for each dot
+    const [w, h] = MODES[v.mode], glyphs = trimmed(v), {lines, advance} = layout(v, glyphs), out = new Uint8Array(w * h);
+    for (const [x0, y, list] of lines) {
+      let x = x0;
+      for (const c of list) {
+        glyphs[c].dots.forEach((dot, i) => {
+          const at = x + i % glyphs[c].width;
+          if (dot && at < w) out[(y + Math.floor(i / glyphs[c].width)) * w + at] = v.color;
+        });
+        x += advance(c);
+      }
+    }
+    return out;
+  }
+  function toCom(v) {
+    const bpp = MODES[v.mode][2], glyphs = trimmed(v), {lines} = layout(v, glyphs), {head, tail, bits} = descriptor(v, glyphs, bpp), words = palette(bpp);
+    let fill = v.color;
+    for (let n = bpp; n < 8; n *= 2) fill |= fill << n;     // repeat the color through the whole byte
+    const code = [], labels = {}, fixes = [], c = {};
+    const chain = (name, f) => { c[name] = (...a) => { f(...a); return c; }; };
+    chain("b", (...a) => code.push(...a));
+    chain("w", n => { if (typeof n === "string") { fixes.push([code.length, n]); n = 0; } code.push(...low(n)); });
+    chain("label", n => { labels[n] = 0x100 + code.length; });
+    chain("data", a => { for (const x of a) code.push(x); });
+    c.b(0xFC, 0xB8, v.mode, 0x00, 0xCD, 0xEF).b(0x0E, 0x07, 0xBB).w("palette").b(0xB9).w(words.length).b(0x31, 0xD2)
+      .b(0xB8, 0x00, 0x0A, 0xCD, 0xEF).b(0x8C, 0xC8, 0xA3).w("bitsseg").b(0xBF).w("strings").b(0xB9).w(lines.length)
+      .b(0x89, 0x45, 0x08, 0x83, 0xC7, 0x0A, 0xE2, 0xF8)
+      .b(0xBB, 0x00, 0x01, 0xB4, 0x02, 0xCD, 0xEF).b(0xBB).w("font").b(0xB4, 0x1F, 0xCD, 0xEF)
+      .b(0xBB).w("strings").b(0xB9, 0x00, lines.length).b(0xBA, fill, 0x00, 0x31, 0xF6, 0x31, 0xFF)
+      .b(0xB8, 0x00, 0x21, 0xCD, 0xEF, 0xB4, 0x18, 0xCD, 0xEF).b(0x31, 0xC0, 0xCD, 0x16)
+      .b(0xB8, 0x03, 0x00, 0xCD, 0x10).b(0xB8, 0x00, 0x4C, 0xCD, 0x21).label("palette");
+    words.forEach(c.w);
+    c.label("strings");
+    lines.forEach(([x, y, list], i) => c.w(x).w(y).w(list.length).w("text" + i).w(0));
+    c.label("font").data(head).w("bits").label("bitsseg").w(0).data(tail);
+    lines.forEach((l, i) => c.label("text" + i).data(l[2]));
+    if (code.length & 1) c.b(0);
+    c.label("bits").data(bits);
+    if (code.length > MAX_COM) throw Error("the program is too big. Use fewer or smaller characters");
+    for (const [at, name] of fixes) [code[at], code[at + 1]] = low(labels[name]);
+    return Uint8Array.from(code);
+  }
+  const hex = (n, size) => "0x" + n.toString(16).toUpperCase().padStart(size, "0");
+  const cut = (data, per) => range(Math.ceil(data.length / per), i => data.slice(i * per, (i + 1) * per));
+  function source(v) { const bare = {...v, text: ""}, bpp = MODES[v.mode][2]; return {bpp, ...descriptor(bare, trimmed(bare), bpp)}; }
+  function toHeader(v, name) {
+    const {bpp, head, tail, bits, first, last} = source(v);
+    const array = (part, data, type, size) => `${type} ${name}_${part}[${data.length}] = {\n    `
+      + cut(data, 12).map(l => l.map(n => hex(n, size)).join(", ")).join(",\n    ") + "\n};\n";
+    return `/* Mindset font for ${bpp} bit per pixel screens, characters ${first}-${last}.\n`
+      + ` * ${name}_font is the data area for SET FONT POINTER (INT EFh/1Fh). First store the\n`
+      + ` * far address of ${name}_bits in its bytes 8-11 (offset, then segment). The bitmap\n`
+      + ` * must be word-aligned, so it is an array of words. */\n#define ${name.toUpperCase()}_HEIGHT ${v.height}\n`
+      + "static " + array("font", [...head, 0, 0, 0, 0, ...tail], "unsigned char", 2)
+      + "static const " + array("bits", cut(bits, 2).map(([a, b]) => a | b << 8), "unsigned short", 4);
+  }
+  function toAsm(v, name) {
+    const {bpp, head, tail, bits, first, last, row} = source(v);
+    const data = list => cut(list, 16).map(l => `        db      ${l.map(n => hex(n, 2)).join(",")}\n`).join("");
+    return `; Mindset font for ${bpp} bit per pixel screens, characters ${first}-${last}.\n`
+      + `; ${name}_font is the data area for SET FONT POINTER (INT EFh/1Fh). First store the\n; segment of this data in ${name}_segment.\n`
+      + `${name}_height equ ${v.height}\n        align   2\n${name}_font:\n` + data(head)
+      + `        dw      ${name}_bits\n${name}_segment:\n        dw      0\n` + data(tail)
+      + `        align   2\n${name}_bits:                  ; ${row} bytes for each line\n` + data(bits);
+  }
+  return {MODES, SAMPLE, codes, check, blank, create, copy, parse, toJson, flipX, flipY, shift, bold, resize, twice, setMode, fromPicture, sheet,
+          draw, toCom, toHeader, toAsm, palette, rgb};
+})();
+</script>
+
+<script>
+"use strict";
+const M = Mindset, $ = id => document.getElementById(id), KEEP = "mindset-font";
+const SCREENS = ["320 x 200, 2 colors", "320 x 200, 4 colors", "320 x 200, 16 colors", "640 x 200, 2 colors",
+                 "640 x 200, 4 colors", "320 x 400, 4 colors", "640 x 400, 2 colors"];
+let font, code = 65, past = [], future = [], picture = null, cursor = null, pen = null, held = null, keepTimer = 0, inkColor = "";
+const css = word => `rgb(${M.rgb(word).join()})`;
+function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : "soft"; }
+function attempt(f) { try { return f(); } catch (e) { say(e.message[0].toUpperCase() + e.message.slice(1), true); } }
+const label = c => c === 32 ? "space" : c > 32 && c < 127 ? String.fromCharCode(c) : String(c);
+
+// ---- undo: every change goes through change(), or calls before() first
+function before() {
+  past.push(M.copy(font));
+  if (past.length > 100) past.shift();
+  future = [];
+}
+function change(next, text = "") { before(); font = next; say(text); all(); }
+function step(from, to) {
+  if (!from.length) return;
+  to.push(font);
+  font = from.pop();
+  pen = null;
+  say("");
+  all();
+}
+// The character being drawn; a new one joins the font with its first change
+function own() { return font.glyphs[code] || (font.glyphs[code] = M.blank(font)); }
+
+// ---- drawing on the page
+function paint(canvas, dots, width, height, color) {
+  canvas.width = width; canvas.height = height;
+  const g = canvas.getContext("2d");
+  g.fillStyle = color;
+  if (dots) dots.forEach((dot, i) => { if (dot) g.fillRect(i % width, Math.floor(i / width), 1, 1); });
+  return canvas;
+}
+const ratio = () => { const [w, h] = M.MODES[font.mode]; return (4 / w) / (3 / h); };   // of one dot
+function drawPixels() {
+  const c = $("pixels"), w = font.width, h = font.height, s = Math.max(6, Math.floor(480 / Math.max(w, h))), g = c.getContext("2d");
+  c.width = w * s; c.height = h * s;
+  c.style.aspectRatio = w * ratio() / h;
+  c.style.width = `min(100%, ${Math.round(Math.min(480, 400 * w * ratio() / h))}px)`;
+  g.fillStyle = "#0a0d14";
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#fff";
+  (font.glyphs[code] || []).forEach((dot, i) => { if (dot) g.fillRect(i % w * s, Math.floor(i / w) * s, s, s); });
+  g.fillStyle = "rgba(128,128,128,.5)";
+  for (let x = 1; x < w; x++) g.fillRect(x * s, 0, 1, c.height);
+  for (let y = 1; y < h; y++) g.fillRect(0, y * s, c.width, 1);
+  if (cursor) {
+    g.strokeStyle = "#ff55ff"; g.lineWidth = 2;
+    g.strokeRect(cursor.x * s + 1, cursor.y * s + 1, s - 2, s - 2);
+  }
+}
+function drawKey(b) {
+  const c = Number(b.dataset.code), has = c in font.glyphs;
+  paint(b.firstChild, font.glyphs[c], font.width, font.height, inkColor);
+  b.firstChild.style.aspectRatio = font.width * ratio() / font.height;
+  b.classList.toggle("none", !has);
+  b.ariaPressed = c === code;
+  b.tabIndex = c === code ? 0 : -1;
+  b.ariaLabel = b.title = `${c === 32 ? "Space" : label(c)}${c > 32 && c < 127 ? `, code ${c}` : ""}${has ? "" : ", not in the font"}`;
+}
+function drawKeys() {
+  const box = $("keys"), from = 32, to = $("high").checked ? 255 : 127;
+  inkColor = getComputedStyle(document.body).color;
+  if (box.children.length !== to - from + 1) box.replaceChildren(...Array.from({length: to - from + 1}, (_, i) => {
+    const b = document.createElement("button"), t = document.createElement("span");
+    b.dataset.code = from + i;
+    t.textContent = label(from + i);
+    b.append(document.createElement("canvas"), t);
+    b.onclick = () => choose(from + i);
+    return b;
+  }));
+  for (const b of box.children) drawKey(b);
+}
+function choose(c) {
+  code = c;
+  if (c > 127) $("high").checked = true;
+  say("");
+  all();
+}
+function drawScreen() {
+  const c = $("tv"), g = c.getContext("2d"), [w, h, bpp] = M.MODES[font.mode], words = M.palette(bpp).map(M.rgb);
+  c.width = w; c.height = h;
+  c.style.imageRendering = w > 320 || h > 200 ? "auto" : "pixelated";     // it is shown smaller
+  let dots = new Uint8Array(w * h), note = "";
+  try { dots = M.draw(font); } catch (e) { note = e.message[0].toUpperCase() + e.message.slice(1); }
+  const image = g.createImageData(w, h);
+  dots.forEach((n, i) => image.data.set([...words[n], 255], i * 4));
+  g.putImageData(image, 0, 0);
+  $("text-note").textContent = note;
+}
+function one() {                             // after a change of one character
+  drawPixels();
+  const b = $("keys").children[code - 32];
+  if (b) drawKey(b);
+  drawScreen();
+  const n = M.codes(font).length;
+  $("title").textContent = (code === 32 ? "The space" : code < 127 ? `Letter ${label(code)}` : `Character ${code}`) + (code in font.glyphs ? "" : ": not in the font yet");
+  $("count").textContent = `${n} character${n === 1 ? "" : "s"} in the font`;
+  $("remove").disabled = !(code in font.glyphs) || n === 1;
+  $("paste").disabled = !held;
+  $("undo").disabled = !past.length; $("redo").disabled = !future.length;
+  clearTimeout(keepTimer);
+  keepTimer = setTimeout(keep, 400);
+}
+function all() {
+  if (cursor && (cursor.x >= font.width || cursor.y >= font.height)) cursor = null;
+  drawKeys();
+  for (const id of ["mode", "width", "height", "spacing"]) $(id).value = font[id];
+  if ($("text").value !== font.text) $("text").value = font.text;
+  $("proportional").checked = font.proportional;
+  const words = M.palette(M.MODES[font.mode][2]);
+  $("colors").replaceChildren(...words.slice(1).map((w, i) => {
+    const b = document.createElement("button");
+    b.style.background = css(w);
+    b.ariaLabel = b.title = `Color ${i + 1}`;
+    b.ariaPressed = font.color === i + 1;
+    b.onclick = () => { change({...font, color: i + 1}); $("colors").children[i].focus(); };
+    return b;
+  }));
+  one();
+}
+function keep() {
+  try { localStorage.setItem(KEEP, JSON.stringify([$("name").value, JSON.parse(M.toJson(font))])); } catch (e) { /* private window or no space */ }
+}
+addEventListener("pagehide", keep);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawKeys);
+
+// ---- the pen
+function line(a, b, f) {                    // every dot between two places
+  const n = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), 1);
+  for (let i = 0; i <= n; i++) f(Math.round(a.x + (b.x - a.x) * i / n), Math.round(a.y + (b.y - a.y) * i / n));
+}
+function dot(e) {
+  const r = $("pixels").getBoundingClientRect(), at = (v, size, n) => Math.min(n - 1, Math.max(0, Math.floor(v / size * n)));
+  return {x: at(e.clientX - r.left, r.width, font.width), y: at(e.clientY - r.top, r.height, font.height)};
+}
+const mark = (x, y) => { own()[y * font.width + x] = pen.value; };
+function start(p, rub) {
+  before();
+  pen = {...p, value: rub || own()[p.y * font.width + p.x] ? 0 : 1};
+  mark(p.x, p.y);
+  say("");
+  one();
+}
+$("pixels").onpointerdown = e => {
+  if (e.button !== 0 && e.button !== 2 || pen) return;
+  cursor = null;
+  start(dot(e), e.button === 2);
+  $("pixels").setPointerCapture(e.pointerId);
+};
+$("pixels").onpointermove = e => {
+  if (!pen) return;
+  const p = dot(e);
+  line(pen, p, mark);
+  Object.assign(pen, p);
+  one();
+};
+$("pixels").onpointerup = $("pixels").onpointercancel = () => { pen = null; };
+$("pixels").oncontextmenu = e => e.preventDefault();
+$("pixels").onkeydown = e => {
+  const move = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (move) {
+    cursor = cursor ? {x: Math.min(font.width - 1, Math.max(0, cursor.x + move[0])),
+                       y: Math.min(font.height - 1, Math.max(0, cursor.y + move[1]))} : {x: 0, y: 0};
+    drawPixels();
+  } else if (e.key === " " || e.key === "Enter") { cursor = cursor || {x: 0, y: 0}; start(cursor, false); pen = null; } else return;
+  e.preventDefault();
+};
+$("keys").onkeydown = e => {                // arrows walk, any other key chooses its own character
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const across = Array.from($("keys").children).filter(b => b.offsetTop === $("keys").firstChild.offsetTop).length;
+  const by = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across}[e.key];
+  const to = by ? code + by : e.key.length === 1 && e.key !== " " ? e.key.charCodeAt(0) : 0;
+  if (to < 32 || to > ($("high").checked ? 255 : 127)) return;
+  choose(to);
+  $("keys").children[to - 32].focus();
+  e.preventDefault();
+};
+
+// ---- changes of one character and of all
+const CHANGES = {flipX: g => M.flipX(g, font.width, font.height), flipY: g => M.flipY(g, font.width, font.height), clear: () => M.blank(font)};
+function set(g) { before(); font.glyphs[code] = g; say(""); one(); }
+document.querySelectorAll("[data-change]").forEach(b => b.onclick = () => set(CHANGES[b.dataset.change](font.glyphs[code] || M.blank(font))));
+document.querySelectorAll("[data-shift]").forEach(b => b.onclick = () =>
+  set(M.shift(font.glyphs[code] || M.blank(font), font.width, font.height, ...b.dataset.shift.split(",").map(Number))));
+$("copy").onclick = () => {
+  held = {width: font.width, height: font.height, dots: (font.glyphs[code] || M.blank(font)).slice()};
+  say(`Copied ${label(code)}. Choose another character and paste`);
+  one();
+};
+$("paste").onclick = () => set(Uint8Array.from({length: font.width * font.height}, (_, i) => {
+  const x = i % font.width, y = Math.floor(i / font.width);
+  return x < held.width && y < held.height ? held.dots[y * held.width + x] : 0;
+}));
+$("remove").onclick = () => { before(); delete font.glyphs[code]; say("Undo brings it back"); one(); };
+$("bold").onclick = () => change(M.bold(font), "Every upright line is one dot wider now");
+$("twice").onclick = () => attempt(() => { const next = M.twice(font); change(next, `The characters are now ${next.width} x ${next.height}`); });
+$("resize").onclick = () => attempt(() => {
+  const next = M.resize(font, Number($("width").value), Number($("height").value));
+  change(next, `The characters are now ${next.width} x ${next.height}`);
+});
+$("high").onchange = () => { if (code > 127) code = 65; all(); };
+
+// ---- settings
+$("mode").append(...SCREENS.map((s, i) => new Option(s, i)));
+$("mode").onchange = () => change(M.setMode(font, Number($("mode").value)));
+$("proportional").onchange = () => change({...font, proportional: $("proportional").checked, spacing: $("proportional").checked ? 1 : 0});
+$("spacing").onchange = () => { attempt(() => change(M.check({...font, spacing: Number($("spacing").value)}))); $("spacing").value = font.spacing; };
+let typing = false;                         // one undo step for each visit to the text box
+$("text").oninput = () => { if (!typing) before(); typing = true; font = {...font, text: $("text").value}; one(); };
+$("text").onblur = () => { typing = false; };
+
+// ---- files
+$("new").onclick = () => $("ask-new").showModal();
+$("cancel-new").onclick = () => $("ask-new").close();
+$("make").onclick = () => {
+  attempt(() => { change(M.create(font, Number($("new-width").value), Number($("new-height").value)), "New font. Undo brings the old one back."); });
+  $("ask-new").close();
+};
+$("open").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  $("file").value = "";
+  if (!f) return;
+  const text = await f.text();
+  attempt(() => {
+    let d;
+    try { d = JSON.parse(text); } catch (e) { d = {}; }
+    change(M.parse(d), `Opened ${f.name}`);
+    $("name").value = f.name.replace(/\.json$/i, "").slice(0, 8);
+  });
+};
+$("picture").onclick = () => $("image").click();
+$("image").onchange = async () => {
+  const f = $("image").files[0];
+  $("image").value = "";
+  if (!f) return;
+  try {
+    const bitmap = await createImageBitmap(f), c = document.createElement("canvas");
+    if (bitmap.width > 4096 || bitmap.height > 4096) { say("The picture can be at most 4096 dots wide and high", true); return; }
+    c.width = bitmap.width; c.height = bitmap.height;
+    const g = c.getContext("2d");
+    g.drawImage(bitmap, 0, 0);
+    picture = g.getImageData(0, 0, c.width, c.height);
+  } catch (e) { say(`Cannot read ${f.name} as a picture`, true); return; }
+  $("picture-info").textContent = `${f.name}: ${picture.width} x ${picture.height} dots. The characters must stand in a grid of equal cells.`;
+  const side = picture.width / 16;           // 16 in a line is the usual way
+  $("cell-width").value = Number.isInteger(side) && side <= 64 ? side : font.width;
+  $("cell-height").value = Number.isInteger(side) && side <= 64 && picture.height % side === 0 ? side : font.height;
+  cellInfo();
+  $("ask-picture").showModal();
+};
+function cellInfo() {
+  const w = picture.width / $("cell-width").value, h = picture.height / $("cell-height").value;
+  $("cell-info").textContent = Number.isInteger(w) && Number.isInteger(h) ? `That makes ${w} x ${h} characters.` : "That does not cut evenly.";
+}
+$("cell-width").oninput = $("cell-height").oninput = cellInfo;
+$("cancel-picture").onclick = () => $("ask-picture").close();
+$("replace").onclick = () => {
+  attempt(() => {
+    const next = M.fromPicture(font, picture, Number($("cell-width").value), Number($("cell-height").value), $("chars").value);
+    change(next, `${M.codes(next).length} characters of ${next.width} x ${next.height} dots`);
+  });
+  $("ask-picture").close();
+};
+document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => attempt(() => {
+  const kind = b.dataset.save, base = ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "font").slice(0, 8);
+  const name = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
+  const give = blob => {
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = `${base}.${kind}`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    say(`Saved ${base}.${kind}`);
+  };
+  if (kind === "png") {
+    const s = M.sheet(font);
+    paint(document.createElement("canvas"), s.dots, s.width, s.height, "#000").toBlob(give);
+  } else give(new Blob([{com: M.toCom, asm: M.toAsm, h: M.toHeader, json: M.toJson}[kind](font, name)]));
+}));
+$("name").oninput = keep;
+$("undo").onclick = () => step(past, future);
+$("redo").onclick = () => step(future, past);
+addEventListener("keydown", e => {
+  if (e.target.matches("textarea, input[type=text], input[type=number]") || document.querySelector("dialog[open]")) return;
+  const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
+    if (e.shiftKey || key === "y") step(future, past); else step(past, future);
+    e.preventDefault();
+  }
+});
+
+try { const [name, v] = JSON.parse(localStorage.getItem(KEEP)); font = M.parse(v); $("name").value = name; }
+catch (e) { font = M.parse(M.SAMPLE); $("name").value = "myfont"; }
+all();
+</script>
+</body>
+</html>

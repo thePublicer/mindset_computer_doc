@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Disk Builder</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 72px; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 0; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+#work { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+@media (max-width: 860px) { #work { grid-template-columns: minmax(0, 1fr); } }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 12px 14px 14px; margin-bottom: 14px; }
+main.over #files { border-color: var(--accent); }
+#table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+#table th { text-align: left; font-weight: 600; font-size: 13px; color: var(--soft); }
+#table th, #table td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#table th:nth-child(2), #table td:nth-child(2) { text-align: right; padding-right: 16px; }
+#table td { font-variant-numeric: tabular-nums; } #table td:last-child { text-align: right; padding-right: 0; }
+#table input { width: 130px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+#table button { padding: 3px 9px; }
+@media (max-width: 560px) { #table th:nth-child(3), #table td:nth-child(3) { display: none; } #table input { width: 116px; } #table th, #table td { padding-right: 4px; } }
+#empty { border: 2px dashed var(--line); border-radius: 8px; padding: 34px 16px; text-align: center; margin-top: 10px; }
+#bar { height: 18px; border-radius: 5px; overflow: hidden; background: var(--case); border: 1px solid var(--line); margin: 8px 0; }
+#bar span { display: block; height: 100%; background: var(--accent); }
+#notes { margin: 8px 0 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+dl { margin: 0; } dt { font-weight: 600; margin-top: 10px; } dd { margin: 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a></p>
+  <h1>Mindset Disk Builder</h1>
+  <p class="soft">Put programs and files on a floppy image for the 1984 Mindset, or take them out of one.</p>
+  <div class="row bar">
+    <button id="new">New disk</button>
+    <button id="open">Open disk</button>
+    <button id="undo" title="Ctrl+Z or Cmd+Z">Undo</button>
+    <button id="redo" title="Shift+Ctrl+Z or Shift+Cmd+Z">Redo</button>
+    <span class="gap"></span>
+    <label>Name <input type="text" id="name" size="14" maxlength="60" value="demo"></label>
+    <button class="main" id="img" title="Plain sectors: for emulators and for writing a floppy">Save .IMG</button>
+    <button id="imd" title="The format of ImageDisk">Save .IMD</button>
+    <button id="all" title="All files, in one .ZIP">Save files</button>
+  </div>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="image" accept=".img,.ima,.dsk,.imd" hidden>
+  <input type="file" id="file" multiple hidden>
+
+  <div id="work">
+    <section class="panel" id="files">
+      <div class="row"><button id="up">Back</button><h2 id="path" style="margin:0"></h2><span class="gap"></span><button id="add">Add files</button></div>
+      <table id="table"><thead><tr><th>Name</th><th>Bytes</th><th>Date</th><th></th></tr></thead><tbody id="list"></tbody></table>
+      <p id="empty" class="soft">Nothing here yet. Drop files or a disk image anywhere on this page.</p>
+    </section>
+    <div>
+      <div class="panel" id="locked">
+        <h2>This disk can only be read</h2>
+        <p>An .IMG file cannot hold all of it, so changing it would lose something:</p>
+        <ul id="notes"></ul>
+      </div>
+      <div class="panel">
+        <h2>Space</h2>
+        <div id="bar"><span></span></div>
+        <p id="space"></p>
+        <p class="soft" id="facts" style="margin-top:8px"></p>
+      </div>
+      <div class="panel">
+        <h2>What to do with the disk</h2>
+        <dl>
+          <dt>In an emulator</dt>
+          <dd>Put MS-DOS in drive A and this disk in drive B. Type <code>B:</code>, then the name of the program, such as <code>FISH</code>.</dd>
+          <dt>With one drive</dt>
+          <dd>Open an image of your own MS-DOS disk here and add your program to it.</dd>
+          <dt>On a real floppy</dt>
+          <dd>The <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/real-mindset-testing.md#2-make-the-test-disk" target="_blank">testing guide</a> shows how to write an .IMG.</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <p class="soft">Names have up to 8 letters or digits, a dot and up to 3 more. Longer ones are shortened. Nothing is sent anywhere.</p>
+</main>
+
+<!-- The disk engine: matches makedisk.py and imd.py. tools/tests checks that they agree. -->
+<script id="core">
+"use strict";
+var Mindset = (function () {
+  const SECTOR = 512, SIZE = 720 * SECTOR, FILL = 0xF6;
+  // bytes of a disk: cylinders, sides, sectors on a track, recording mode in .IMD files
+  const FORMATS = {163840: [40, 1, 8, 5], 184320: [40, 1, 9, 5], 327680: [40, 2, 8, 5], 368640: [40, 2, 9, 5],
+                   737280: [80, 2, 9, 5], 1228800: [80, 2, 15, 3], 1474560: [80, 2, 18, 3]};
+  // Disks without a parameter block, by the first byte of the FAT: sectors per cluster, root entries,
+  // sectors, sectors per FAT
+  const OLD = {0xFE: [1, 64, 320, 1], 0xFC: [1, 64, 360, 2], 0xFF: [2, 112, 640, 1], 0xFD: [2, 112, 720, 2]};
+  const OK = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'()-@^_`{}~";
+  const HIGH = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0";
+  const range = (n, f) => Array.from({length: n}, (_, i) => f(i));
+  const bytes = text => Array.from(text, c => c.charCodeAt(0));
+  const word = (d, at) => d[at] | d[at + 1] << 8;
+  const join = parts => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+
+  // ---- .IMD files of ImageDisk, as in imd.py
+  const isImd = d => d[0] === 73 && d[1] === 77 && d[2] === 68 && d[3] === 32;
+  function tracks(d) {
+    const end = d.indexOf(0x1A), out = [];
+    if (!isImd(d) || end < 0) throw Error("not an ImageDisk file");
+    let pos = end + 1;
+    const take = n => {
+      if (pos + n > d.length) throw Error("damaged ImageDisk file: it ends too early");
+      pos += n;
+      return d.subarray(pos - n, pos);
+    };
+    while (pos < d.length) {
+      const [, cylinder, head, count, code] = take(5);
+      if (code > 6) throw Error("damaged ImageDisk file: impossible sector size");
+      const size = 128 << code, ids = take(count), sectors = new Map(), damaged = [];
+      let copies = 0;
+      if (head & 0x80) take(count);
+      if (head & 0x40) take(count);
+      for (const id of ids) {
+        const kind = take(1)[0];
+        if (kind > 8) throw Error("damaged ImageDisk file: unknown sector type");
+        const body = kind === 0 ? null : kind % 2 ? take(size) : new Uint8Array(size).fill(take(1)[0]);
+        if (kind === 0 || kind > 4) damaged.push(id);
+        if (sectors.has(id)) copies++;
+        if (!sectors.get(id)) sectors.set(id, body);
+      }
+      out.push({cylinder, head: head & 1, size, sectors, damaged, copies});
+    }
+    return out;
+  }
+  function decode(d) {                       // {img, notes}: the sectors, and what they cannot hold
+    const found = tracks(d), shapes = new Map(), good = new Map(), notes = [];
+    for (const t of found) if (t.sectors.size > 1) {
+      const key = [Math.min(...t.sectors.keys()), t.sectors.size, t.size].join();
+      shapes.set(key, (shapes.get(key) || 0) + 1);
+    }
+    if (!shapes.size) throw Error("this ImageDisk file holds no ordinary tracks");
+    let most = "";
+    for (const [key, n] of shapes) if (!most || n > shapes.get(most)) most = key;
+    const [first, count, size] = most.split(",").map(Number), wanted = range(count, i => first + i);
+    for (const t of found) {
+      const name = `cylinder ${t.cylinder} side ${t.head}`, key = t.cylinder * 2 + t.head;
+      if (good.has(key)) throw Error(`${name} is recorded twice`);
+      const usual = t.size === size ? wanted.filter(n => t.sectors.has(n)) : [];
+      if (usual.length < 2 && count > 1) {
+        if (t.sectors.size > 1)
+          throw Error(`${name} has ${t.sectors.size} sectors of ${t.size} bytes where the rest of the disk has ${count} of ${size}; a plain image cannot hold that`);
+        if (t.sectors.size) notes.push(`${name}: an odd single sector was left out`);
+        continue;
+      }
+      const extra = t.sectors.size - usual.length + t.copies, bad = t.damaged.filter(n => usual.includes(n));
+      if (extra) notes.push(`${name}: ${extra} extra sector(s) left out, probably copy protection`);
+      if (usual.length < count) notes.push(`${name}: ${count - usual.length} sector(s) missing, probably copy protection`);
+      if (bad.length) notes.push(`${name}: sector(s) ${bad.join(", ")} could not be read properly`);
+      good.set(key, t.sectors);
+    }
+    const last = Math.max(...good.keys()) >> 1, heads = 1 + Math.max(...Array.from(good.keys(), k => k & 1));
+    const cylinders = [40, 80].find(n => last < n) || last + 1;
+    const places = range(cylinders * heads, i => [Math.floor(i / heads), i % heads]), empty = places.filter(([c, h]) => !good.has(c * 2 + h));
+    if (empty.length) notes.push(`${empty.length} track(s) were not recorded, from cylinder ${empty[0][0]}`);
+    const none = new Uint8Array(size).fill(FILL);
+    return {img: join(places.flatMap(([c, h]) => wanted.map(n => (good.get(c * 2 + h) || new Map()).get(n) || none))), notes};
+  }
+  const two = n => String(n).padStart(2, "0");
+  const imdHeader = (comment, t) => Uint8Array.from(bytes(`IMD 1.18: ${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()} `
+    + `${two(t.getHours())}:${two(t.getMinutes())}:${two(t.getSeconds())}\r\n${comment}\r\n`));
+  function encode(img, header) {
+    if (!FORMATS[img.length]) throw Error(`${img.length} bytes is not the size of a DOS floppy`);
+    const [cylinders, heads, count, mode] = FORMATS[img.length], out = [header, [0x1A]];
+    let pos = 0;
+    for (let c = 0; c < cylinders; c++) for (let h = 0; h < heads; h++) {
+      out.push([mode, c, h, count, 2], range(count, i => i + 1));
+      for (let i = 0; i < count; i++, pos += SECTOR) {
+        const sector = img.subarray(pos, pos + SECTOR);
+        if (sector.every(b => b === sector[0])) out.push([2, sector[0]]); else out.push([1], sector);
+      }
+    }
+    return join(out);
+  }
+
+  // ---- names
+  function dosName(name) {                   // the 11 letters on the disk
+    const up = name.toUpperCase(), dot = up.lastIndexOf(".");
+    const [base, ext] = dot > 0 ? [up.slice(0, dot), up.slice(dot + 1)] : dot < 0 ? [up, ""] : [up.slice(1), ""];
+    if (!base || base.length > 8 || ext.length > 3 || Array.from(base + ext).some(c => !OK.includes(c)))
+      throw Error(`"${name}" is not a DOS name. Use up to 8 letters or digits, a dot and up to 3 more`);
+    return base.padEnd(8) + ext.padEnd(3);
+  }
+  const plain = raw => (raw.slice(0, 8).trimEnd() + "." + raw.slice(8).trimEnd()).replace(/\.$/, "");
+  function shorten(name, taken) {            // a DOS name for a file that has another one
+    try { return plain(dosName(name)); } catch (e) { /* needs a new name */ }
+    const dot = name.lastIndexOf("."), clean = t => Array.from(t.toUpperCase().replace(/[ .]/g, ""), c => OK.includes(c) ? c : "_").join("");
+    const base = clean(dot > 0 ? name.slice(0, dot) : name) || "FILE", ext = dot > 0 ? clean(name.slice(dot + 1)).slice(0, 3) : "";
+    for (let n = 0; ; n++) {
+      const tail = n ? "~" + n : "", got = base.slice(0, 8 - tail.length) + tail + (ext && "." + ext);
+      if (!taken.includes(got)) return got;
+    }
+  }
+
+  // ---- MS-DOS disks, as the class Disk in makedisk.py
+  function dosTime(t) {
+    const year = Math.min(127, Math.max(0, t.getFullYear() - 1980));
+    return [t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, year << 9 | t.getMonth() + 1 << 5 | t.getDate()];
+  }
+  class Disk {
+    constructor(img) {
+      this.ninth = null;
+      const media = img.length > SECTOR ? img[SECTOR] : 0;
+      if (img.length === SIZE && media === 0xFF || img.length === SIZE / 2 && media === 0xFE) {
+        // An early DOS format on tracks of 9 sectors: DOS uses only the first 8.
+        const track = 9 * SECTOR, starts = range(img.length / track, i => i * track);
+        this.ninth = starts.map(at => img.slice(at + 8 * SECTOR, at + track));
+        img = join(starts.map(at => img.subarray(at, at + 8 * SECTOR)));
+      }
+      this.img = img = img.slice();
+      if (img.length < 4 * SECTOR || img.length > 0x168000) throw Error("not a floppy disk image");
+      const size = word(img, 11);
+      let per = img[13], reserved = word(img, 14), fats = img[16], root = word(img, 17), total = word(img, 19), fat = word(img, 22);
+      if (!(size === SECTOR && [1, 2, 4, 8].includes(per) && reserved && (fats === 1 || fats === 2) && root && root % 16 === 0
+            && total * SECTOR === img.length && fat)) {
+        [per, root, total, fat] = OLD[media] || [0, 0, 0, 0];
+        reserved = 1; fats = 2;
+        if (total * SECTOR !== img.length || img[SECTOR + 1] !== 0xFF || img[SECTOR + 2] !== 0xFF) throw Error("no MS-DOS file system found on this disk");
+      }
+      Object.assign(this, {per: per * SECTOR, fats, fatLen: fat * SECTOR, fatAt: reserved * SECTOR, root});
+      this.rootAt = this.fatAt + fats * this.fatLen;
+      this.dataAt = this.rootAt + root * 32;
+      this.clusters = Math.floor((total * SECTOR - this.dataAt) / this.per);
+      if (this.dataAt >= img.length || (this.clusters + 2) * 3 > this.fatLen * 2 + 2) throw Error("damaged file system: the sizes on the disk do not add up");
+      this.fat = img.slice(this.fatAt, this.fatAt + this.fatLen);
+    }
+    image() {
+      if (!this.ninth) return this.img.slice();
+      return join(this.ninth.flatMap((last, i) => [this.img.subarray(i * 8 * SECTOR, (i + 1) * 8 * SECTOR), last]));
+    }
+    get(n) { const pair = word(this.fat, n * 3 >> 1); return n & 1 ? pair >> 4 : pair & 0xFFF; }
+    set(n, value) {
+      const i = n * 3 >> 1, f = this.fat;
+      if (n & 1) { f[i] = f[i] & 0x0F | value << 4 & 0xF0; f[i + 1] = value >> 4; }
+      else { f[i] = value; f[i + 1] = f[i + 1] & 0xF0 | value >> 8; }
+    }
+    where(cluster) { return this.dataAt + (cluster - 2) * this.per; }
+    chain(cluster, name) {                   // the clusters of a file or folder
+      const out = [];
+      while (cluster < 0xFF8) {
+        if (cluster < 2 || cluster >= this.clusters + 2 || out.length > this.clusters) throw Error(`${name} is damaged on the disk`);
+        out.push(cluster);
+        cluster = this.get(cluster);
+      }
+      return out;
+    }
+    slots(folder, name = "the folder") {     // positions of the entries of a folder; 0 is the main one
+      if (!folder) return range(this.root, i => this.rootAt + i * 32);
+      return this.chain(folder, name).flatMap(c => range(this.per / 32, i => this.where(c) + i * 32));
+    }
+    entries(folder = 0, name) {
+      const out = [], text = (at, n) => Array.from(this.img.subarray(at, at + n), b => b < 128 ? String.fromCharCode(b) : HIGH[b - 128]).join("").trimEnd();
+      for (const at of this.slots(folder, name)) {
+        const e = this.img.subarray(at, at + 32);
+        if (!e[0]) break;
+        if (e[0] === 0xE5 || e[0] === 0x2E || e[11] & 8) continue;     // deleted, . and .., disk name
+        const ext = text(at + 8, 3);
+        out.push({at, name: text(at, 8) + (ext && "." + ext), dir: !!(e[11] & 16), clock: word(e, 22), date: word(e, 24),
+                  cluster: word(e, 26), size: word(e, 28) + word(e, 30) * 65536});
+      }
+      return out;
+    }
+    read(e) {
+      const data = join((e.size ? this.chain(e.cluster, e.name) : []).map(c => this.img.subarray(this.where(c), this.where(c) + this.per)));
+      if (data.length < e.size) throw Error(`${e.name} is damaged on the disk`);
+      return data.slice(0, e.size);
+    }
+    walk(folder = 0, path = "", depth = 0, safe = "") {
+      // everything on the disk, with its folder in front of the name; `safe` has only harmless letters
+      return this.entries(folder, path || undefined).flatMap(e => {
+        const full = {...e, name: path + e.name, safe: safe + Array.from(e.name, c => OK.includes(c.toUpperCase()) || c === "." ? c : "_").join("")};
+        if (e.dir && depth > 16) throw Error(`${full.name} is damaged on the disk`);
+        return e.dir ? [full, ...this.walk(e.cluster, full.name + "/", depth + 1, full.safe + "/")] : [full];
+      });
+    }
+    label() {
+      const e = this.slots(0).map(at => this.img.subarray(at, at + 32));
+      const end = e.findIndex(x => !x[0]), found = (end < 0 ? e : e.slice(0, end)).find(x => x[0] !== 0xE5 && (x[11] & 0x1F) === 8);
+      return found ? Array.from(found.subarray(0, 11), b => b < 128 ? String.fromCharCode(b) : HIGH[b - 128]).join("").trimEnd() : "";
+    }
+    free() { return range(this.clusters, i => i + 2).filter(c => !this.get(c)); }
+    find(folder, name) { return this.entries(folder).find(e => e.name === name); }
+    link(clusters, previous) {
+      clusters.forEach((c, i) => this.set(c, i + 1 < clusters.length ? clusters[i + 1] : 0xFFF));
+      if (previous) this.set(previous, clusters[0]);
+    }
+    saveFat() { for (let i = 0; i < this.fats; i++) this.img.set(this.fat, this.fatAt + i * this.fatLen); }
+    add(name, data, time, folder = 0) {      // replaces a file of the same name
+      const raw = dosName(name), shown = plain(raw), old = this.find(folder, shown);
+      if (old && old.dir) throw Error(`${shown} is a folder on this disk`);
+      const room = this.free().length + (old && old.size ? this.chain(old.cluster, shown).length : 0);
+      let slot = old ? old.at : this.slots(folder).find(s => !this.img[s] || this.img[s] === 0xE5);
+      const need = Math.ceil(data.length / this.per);
+      if (slot === undefined && !folder) throw Error(`the main folder of this disk holds ${this.root} files`);
+      if (need + (slot === undefined ? 1 : 0) > room) throw Error(`${shown} does not fit; ${(room * this.per).toLocaleString("en")} bytes are free`);
+      if (old) this.remove(old);
+      if (slot === undefined) {              // give the folder another cluster
+        const more = this.free()[0], chain = this.chain(folder, "the folder");
+        this.link([more], chain[chain.length - 1]);
+        slot = this.where(more);
+        this.img.fill(0, slot, slot + this.per);
+      }
+      if (!this.img[slot]) {                 // keep the end of the list marked
+        const slots = this.slots(folder), after = slots[slots.indexOf(slot) + 1];
+        if (after) this.img[after] = 0;
+      }
+      const clusters = this.free().slice(0, need), [clock, date] = dosTime(time);
+      if (need) this.link(clusters);
+      clusters.forEach((c, i) => this.img.set(data.subarray(i * this.per, (i + 1) * this.per), this.where(c)));
+      const first = need ? clusters[0] : 0, two = n => [n & 255, n >> 8 & 255];
+      this.img.set([...bytes(raw), 0x20, ...new Array(10).fill(0), ...two(clock), ...two(date), ...two(first), ...two(data.length & 0xFFFF), ...two(data.length >>> 16)], slot);
+      this.saveFat();
+    }
+    remove(e) {
+      for (const c of e.size ? this.chain(e.cluster, e.name) : []) this.set(c, 0);
+      this.img[e.at] = 0xE5;
+      this.saveFat();
+    }
+    rename(e, name, folder = 0) {
+      const raw = dosName(name), other = this.find(folder, plain(raw));
+      if (other && other.at !== e.at) throw Error(`${plain(raw)} is on the disk already`);
+      this.img.set(bytes(raw), e.at);
+    }
+  }
+  function blank() {                         // an empty 360 KB disk; boot_sector in makedisk.py explains it
+    const img = new Uint8Array(SIZE).fill(FILL, 12 * SECTOR);
+    img.set([0xEB, 0x1C, 0x90, ...bytes("MINDSET "), 0, 2, 2, 1, 0, 2, 112, 0, 0xD0, 2, 0xFD, 2, 0, 9, 0, 2, 0, 0, 0]);
+    img.set([0x0E, 0x1F, 0xE8, 0, 0, 0x5E, 0x83, 0xC6, 0x17, 0xFC, 0xAC, 0x84, 0xC0, 0x74, 6, 0xB4, 0x0E, 0xCD, 0x10, 0xEB, 0xF5,
+             0x31, 0xC0, 0xCD, 0x16, 0xCD, 0x19, 0x90, ...bytes("Not a system disk. Insert MS-DOS and press a key.\r\n")], 0x1E);
+    img.set([0x55, 0xAA], 510);
+    img.set([0xFD, 0xFF, 0xFF], SECTOR);
+    img.set([0xFD, 0xFF, 0xFF], 3 * SECTOR);
+    return img;
+  }
+  function open(data) {                      // {img, notes, header} from an .IMG or .IMD file
+    if (!isImd(data)) return {img: data, notes: [], header: null};
+    return {...decode(data), header: data.slice(0, data.indexOf(0x1A))};
+  }
+
+  // ---- a .ZIP file without compression: [{name, data, clock, date}]
+  const CRC = range(256, n => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n >>> 0; });
+  function zip(files) {
+    const two = n => [n & 255, n >> 8 & 255], four = n => [...two(n & 0xFFFF), ...two(n >>> 16)], out = [], list = [];
+    let at = 0;
+    for (const f of files) {
+      const name = bytes(f.name), crc = (f.data.reduce((c, b) => CRC[(c ^ b) & 255] ^ c >>> 8, 0xFFFFFFFF) ^ 0xFFFFFFFF) >>> 0;
+      const info = [...two(20), ...two(0x800), 0, 0, ...two(f.clock), ...two(f.date || 33), ...four(crc), ...four(f.data.length), ...four(f.data.length), ...two(name.length), 0, 0];
+      out.push([0x50, 0x4B, 3, 4, ...info], name, f.data);
+      list.push([0x50, 0x4B, 1, 2, ...two(20), ...info, ...new Array(10).fill(0), ...four(at)], name);
+      at += 30 + name.length + f.data.length;
+    }
+    const size = list.reduce((n, p) => n + p.length, 0);
+    return join([...out, ...list, [0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...two(files.length), ...two(files.length), ...four(size), ...four(at), 0, 0]]);
+  }
+  return {FORMATS, Disk, blank, open, encode, imdHeader, dosName, shorten, zip};
+})();
+</script>
+
+<script>
+"use strict";
+const M = Mindset, $ = id => document.getElementById(id), kb = n => n.toLocaleString("en");
+// state: {disk, notes, header, path: [{name, cluster}], file}. Changes make a new one, so undo only goes back.
+let state, saved, past = [], future = [];
+function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : "soft"; }
+const upper = text => text[0].toUpperCase() + text.slice(1);
+function attempt(f) { try { return f(); } catch (e) { say(upper(e.message), true); } }
+const locked = () => state.notes.length > 0;
+const folder = () => state.path.length ? state.path[state.path.length - 1].cluster : 0;
+
+function go(next, text = "") {
+  if (state) past.push(state);
+  if (past.length > 30) past.shift();
+  future = [];
+  state = next;
+  say(text);
+  draw();
+}
+function step(from, to) {
+  if (!from.length) return;
+  to.push(state);
+  state = from.pop();
+  say("");
+  draw();
+}
+function change(f, text) {                  // f changes a copy of the disk
+  if (locked()) throw Error("this disk can only be read. Save it as .IMG and open that to change it");
+  const disk = new M.Disk(state.disk.image());
+  f(disk);
+  go({...state, disk}, text);
+}
+
+// ---- the list
+function button(label, name, act) {
+  const b = document.createElement("button");
+  b.textContent = label; b.ariaLabel = name; b.onclick = () => attempt(act);
+  return b;
+}
+const two = n => String(n).padStart(2, "0");
+const date = e => e.date ? `${(e.date >> 9) + 1980}-${two(e.date >> 5 & 15)}-${two(e.date & 31)}` : "";
+function row(e) {
+  const tr = document.createElement("tr"), cells = [0, 1, 2, 3].map(() => tr.appendChild(document.createElement("td")));
+  if (e.dir) {
+    cells[0].append(button(e.name, `Open folder ${e.name}`, () => { state = {...state, path: [...state.path, {name: e.name, cluster: e.cluster}]}; say(""); draw(); }));
+    cells[1].textContent = "folder";
+  } else {
+    const input = document.createElement("input");
+    Object.assign(input, {type: "text", value: e.name, maxLength: 12, spellcheck: false, disabled: locked(), ariaLabel: `Name of ${e.name}`});
+    input.onchange = () => {
+      attempt(() => change(d => d.rename(e, input.value.trim(), folder()), `${e.name} is now ${input.value.trim().toUpperCase()}`));
+      draw();
+    };
+    input.onkeydown = k => { if (k.key === "Enter") input.blur(); };
+    cells[0].append(input);
+    cells[1].textContent = kb(e.size);
+    const remove = button("Delete", `Delete ${e.name}`, () => change(d => d.remove(e), `Deleted ${e.name}. Undo brings it back`));
+    remove.disabled = locked();
+    cells[3].append(button("Save", `Save ${e.name} to this computer`, () => { save(state.disk.read(e), e.name); }), " ", remove);
+  }
+  cells[2].textContent = date(e);
+  return tr;
+}
+function draw() {
+  const d = state.disk;
+  let list = [], files = 0;
+  try { list = d.entries(folder()); } catch (e) { say(upper(e.message), true); }
+  try { files = d.walk().filter(e => !e.dir).length; } catch (e) { files = list.filter(e => !e.dir).length; }
+  $("list").replaceChildren(...list.map(row));
+  $("table").hidden = !list.length;
+  $("empty").hidden = list.length > 0;
+  $("path").textContent = state.path.length ? state.path.map(p => p.name).join(" / ") : "Files on the disk";
+  $("up").hidden = !state.path.length;
+  $("add").disabled = locked();
+  $("all").disabled = !files;
+  const free = d.free().length * d.per, room = d.clusters * d.per, used = room - free;
+  $("bar").firstElementChild.style.width = `${used / room * 100}%`;
+  $("space").textContent = `${kb(free)} of ${kb(room)} bytes free`;
+  const system = list.some(e => /^(IO|IBMBIO|MINIDOS)\.(SYS|COM)$/.test(e.name)) || state.path.length && d.entries().some(e => /^(IO|IBMBIO|MINIDOS)\.(SYS|COM)$/.test(e.name));
+  $("facts").textContent = `${kb(d.image().length / 1024)} KB disk${d.label() ? ` called ${d.label()}` : ""}, ${files} file${files === 1 ? "" : "s"}. `
+    + (system ? "It has a system, so it should start by itself." : "It has no system: start MS-DOS from its own disk first.");
+  $("locked").hidden = !locked();
+  $("notes").replaceChildren(...state.notes.slice(0, 12).map(n => Object.assign(document.createElement("li"), {textContent: n})));
+  if (state.notes.length > 12) $("notes").append(`and ${state.notes.length - 12} more`);
+  $("imd").disabled = locked();
+  $("undo").disabled = !past.length; $("redo").disabled = !future.length;
+}
+
+// ---- files
+async function add(files) {
+  const image = files.find(f => /\.(img|ima|dsk|imd)$/i.test(f.name));
+  if (image) { load(image); return; }
+  const read = await Promise.all(files.map(async f => ({name: f.name, time: new Date(f.lastModified), size: f.size, data: f.size <= 0x168000 ? new Uint8Array(await f.arrayBuffer()) : null})));
+  attempt(() => {
+    const said = [], wrong = [];
+    change(d => {
+      for (const f of read) {
+        const there = d.entries(folder()).map(e => e.name), name = M.shorten(f.name, there);
+        try {
+          if (!f.data) throw Error(`${f.name} is bigger than any floppy`);
+          d.add(name, f.data, f.time, folder());
+          said.push((there.includes(name) ? `replaced ${name}` : `added ${name}`) + (name === f.name.toUpperCase() ? "" : ` (${f.name})`));
+        } catch (e) { wrong.push(e.message); }
+      }
+      if (!said.length) throw Error(wrong.join(". "));
+    });
+    say([...said.length > 6 ? [`Added ${said.length} files`] : [upper(said.join(", "))], ...wrong.map(upper)].join(". "), wrong.length > 0);
+  });
+}
+async function load(file) {
+  if (file.size > 0x400000) { say(`${file.name} is too big for a floppy image`, true); return; }
+  const data = new Uint8Array(await file.arrayBuffer());
+  try {
+    const {img, notes, header} = M.open(data), disk = new M.Disk(img);
+    go({disk, notes, header, path: []}, `Opened ${file.name}`);
+    saved = state.disk;
+    $("name").value = file.name.replace(/\.[^.]*$/, "");
+  } catch (e) { say(`Cannot open ${file.name}: ${e.message}`, true); }
+}
+function save(data, name) {
+  const url = URL.createObjectURL(new Blob([data])), a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  say(`Saved ${name}`);
+}
+const base = () => $("name").value.replace(/[^a-z0-9 ._-]/gi, "").trim() || "disk";
+$("img").onclick = () => { save(state.disk.image(), `${base()}.img`); saved = state.disk; };
+$("imd").onclick = () => attempt(() => {
+  save(M.encode(state.disk.image(), state.header || M.imdHeader("Written by diskbuilder.html", new Date())), `${base()}.imd`);
+  saved = state.disk;
+});
+$("all").onclick = () => attempt(() => save(M.zip(state.disk.walk().filter(e => !e.dir).map(e => ({...e, name: e.safe, data: state.disk.read(e)}))), `${base()}.zip`));
+$("new").onclick = () => { go({disk: new M.Disk(M.blank()), notes: [], header: null, path: []}, "New disk. Undo brings the old one back"); saved = state.disk; $("name").value = "demo"; };
+$("open").onclick = () => $("image").click();
+$("image").onchange = () => { const f = $("image").files[0]; $("image").value = ""; if (f) load(f); };
+$("add").onclick = () => $("file").click();
+$("file").onchange = () => { const files = Array.from($("file").files); $("file").value = ""; if (files.length) add(files); };
+$("up").onclick = () => { state = {...state, path: state.path.slice(0, -1)}; say(""); draw(); };
+$("undo").onclick = () => step(past, future);
+$("redo").onclick = () => step(future, past);
+for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e => {
+  e.preventDefault();
+  document.querySelector("main").classList.toggle("over", type === "dragover");
+  if (type === "drop" && e.dataTransfer.files.length) add(Array.from(e.dataTransfer.files));
+});
+addEventListener("keydown", e => {
+  const key = e.key.toLowerCase();
+  if (e.target.matches("input[type=text]") || !(e.ctrlKey || e.metaKey) || key !== "z" && key !== "y") return;
+  if (e.shiftKey || key === "y") step(future, past); else step(past, future);
+  e.preventDefault();
+});
+addEventListener("beforeunload", e => { if (state.disk !== saved) e.preventDefault(); });
+
+state = {disk: new M.Disk(M.blank()), notes: [], header: null, path: []};
+saved = state.disk;
+draw();
+say("An empty 360 KB disk. Add files, or open a disk you have");
+</script>
+</body>
+</html>

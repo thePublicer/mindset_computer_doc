@@ -8,7 +8,7 @@ Run any command-line tool with `--help` for its options.
 
 ## In the browser
 
-**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite editor, level editor, sound playground and cartridge builder. There is nothing to install, and your files stay on your computer.
+**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, cartridge builder and disk builder. There is nothing to install, and your files stay on your computer.
 
 They also work offline: open `start.html` from your copy of this folder.
 
@@ -50,6 +50,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | :--- | :--- |
 | [`pictures.html`](pictures.html) | See a picture in all seven screen modes in a web browser, adjust it, and save it as a program, for a game or as a sprite |
 | [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
+| [`fonteditor.html`](fonteditor.html) | Draw letters in a web browser, type a text and see it on the screen, and save the font for assembly or C |
 | [`makefont.py`](makefont.py) | A picture of letters to a font for `BLT STRING` |
 | [`animate.py`](animate.py) | PNG frames, sprite sheets and GIFs to moving sprites drawn by the graphics chip |
 | [`spriteeditor.html`](spriteeditor.html) | Draw sprites and animations in a web browser, and save them for assembly, C or BASIC |
@@ -68,6 +69,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 
 | Tool | What it does |
 | :--- | :--- |
+| [`diskbuilder.html`](diskbuilder.html) | Put files on floppy images and take them out in a web browser |
 | [`makedisk.py`](makedisk.py) | Make floppy images, copy files in and out, and convert between `.IMD` and `.IMG` |
 | [`diskcheck.py`](diskcheck.py) | Check floppy images for bad sectors and damaged files, compare copies, make one good copy from several damaged ones, and save deleted or lost files |
 | [`commander.py`](commander.py) | A file manager window: drag files between your computer, floppy images and a Mindset on a serial cable |
