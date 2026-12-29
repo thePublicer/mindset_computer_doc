@@ -21,8 +21,9 @@ Open `playground.html` in a web browser, or choose it on the start page, `start.
 - **Sound effect**: start from a built-in effect, then change its pitch, volume, slide, wobble and noise. Extra steps change the sound partway through.
 - **Song**: type a [song](#song-files) or add notes from the on-screen keyboard.
 - **MIDI**: on the *Song* tab, open a `.mid` file or drop it on the page. See [below](#midi-files-in-the-browser).
+- **BASIC**: open a `.bas` program the same way to get [its music](#music-from-a-basic-program).
 
-It saves the same `.COM`, `.WAV`, `.ASM` and `.H` files as `makesound.py`, plus `.TXT` songs that `makesound.py song` can read, and [`.BAS` programs](#tunes-for-basic). The page address holds your current sound, so you can bookmark or share it.
+It saves the same `.COM`, `.WAV`, `.ASM` and `.H` files as `makesound.py`, plus `.TXT` songs that `makesound.py song` can read, [`.BAS` programs](#tunes-for-basic) and, for songs, `.MID` files for music programs. The page address holds your current sound, so you can bookmark or share it.
 
 ## MIDI files
 
@@ -60,9 +61,42 @@ What gets lost:
 - **More than four notes at once.** The highest and lowest stay, as in the other files. The melody takes the highest note of a MIDI file, or the first voice of a song. If it picks the wrong ones, turn off channels.
 - **Fading**, and the volume of single notes. Each voice has one volume.
 - **Small differences in time.** Notes move to the nearest step that BASIC can write. The line next to *Copy* says how far, if it is more than 5 ms.
-- **Notes below C2 or above B8** move by an octave.
+- **Notes below C2 or above D#8** move by an octave.
 
 Why only one voice during a game? In BASIC, a tune for several voices in the background [comes out wrong](../../docs/basic-guide.md#sound) when more notes are added.
+
+### Music from a BASIC program
+
+Open a `.BAS` file on the *Song* tab, saved by the Mindset or as plain text. You can hear its music, save it as `.MID`, or choose *Edit as song text*.
+
+The page follows the program as BASIC would, with its loops, `DATA`, variables and subroutines, and writes down every `PLAY` and `SOUND`. It draws nothing, and it does not wait. A tune that repeats is written down once.
+
+**Part** lets you choose, if there is more than one:
+
+- *From the start* is what you hear when you run the program and press the space bar.
+- *Line 600* and so on are subroutines that make other sounds, such as the effects of a game.
+
+What it cannot do:
+
+- **Sounds that depend on the player.** The page says how many `PLAY` and `SOUND` lines it did not reach. To get those, play the program in the emulator and [record the notes](#record-what-the-mindset-plays).
+- **Pauses.** `FOR I=1 TO 1000:NEXT` takes no time here. Rests in `PLAY`, and `SOUND` with volume 0, are kept.
+- **Pitches between two notes.** A `SOUND` gets the nearest note, so a slide becomes a scale.
+- **Programs saved with `,P`.** Save them without it.
+
+### Record what the Mindset plays
+
+The emulator can write down the notes of any program: games, cartridges, BASIC or machine code. It reads them from the memory of the sound chip, so it does not have to guess them from the sound.
+
+- **In the browser**: open the [Mindset Emulator](https://thepublicer.github.io/mindset_computer_doc/tools/emulator.html), and click **Record notes**. Play, then click **Stop and save**.
+- **Mindset_Rust on your computer**: add `--midi tune.mid`. The file is written when you leave. This needs a version later than 0.1.4.
+
+You get a `.mid` file with one channel for each voice. It starts at the first note. With the stereo module, its voices are channels 7 to 9 and 11 to 13, on the right. Open the file in the Sound Playground, or in any music program.
+
+- Noise becomes a snare drum on channel 10, because MIDI has no pitch for it.
+- Digitized sound has no notes, so it is left out.
+- A slide becomes a row of short notes.
+- Fades are not kept. A note gets the volume of its loudest moment.
+- The file always says 120 beats per minute, since the chip knows no beat. The notes are at the right time, but not on the bar lines of a music program.
 
 ## Stereo
 

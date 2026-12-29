@@ -71,6 +71,7 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
     <button data-save="asm" title="Register table for yasm or nasm">Save .ASM</button>
     <button data-save="h" title="Register table for C programs">Save .H</button>
     <button data-save="txt" id="save-txt" title="Song file for makesound.py">Save .TXT</button>
+    <button data-save="mid" id="save-mid" title="MIDI file for music programs">Save .MID</button>
     <button data-save="bas" id="save-bas" title="PLAY lines for the Mindset's own BASIC">Save .BAS</button>
   </div>
   <p id="status" role="status"></p>
@@ -92,12 +93,14 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
 
   <div id="song" role="tabpanel" aria-labelledby="tab-song">
     <section class="row">
-      <button id="open">Open MIDI or song file</button>
-      <input type="file" id="file" accept=".mid,.midi,.txt,audio/midi" aria-label="MIDI or song file" hidden>
+      <button id="open">Open MIDI, BASIC or song file</button>
+      <input type="file" id="file" accept=".mid,.midi,.bas,.txt,audio/midi" aria-label="MIDI, BASIC or song file" hidden>
       <span class="soft">Or drop the file anywhere on this page.</span>
     </section>
     <section id="midi" hidden>
       <h2 id="midi-name"></h2>
+      <div id="parts" class="row" style="margin-bottom:12px" hidden><label id="part-label">Part <select id="part" style="width:auto"></select></label>
+        <span class="soft" id="part-note"></span></div>
       <div class="cols">
         <fieldset><legend>Sound</legend>
           <div class="knob"><label for="m-mode">Voices</label><select id="m-mode" style="grid-column:2/4"><option value="1">4 smooth voices<option value="3">6 harsher voices</select></div>
@@ -107,7 +110,7 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
         <fieldset><legend>Channels</legend><div id="m-channels" class="row"></div>
           <p class="soft" style="margin-top:8px">When too many notes play at once, some are left out. Turning off an accompaniment often sounds better. Channel 10 is usually drums, which the page would play as notes.</p></fieldset>
       </div>
-      <div class="row" style="margin-top:12px"><button id="m-edit">Edit as song text</button><button id="m-close">Close MIDI file</button>
+      <div class="row" style="margin-top:12px"><button id="m-edit">Edit as song text</button><button id="m-close">Close file</button>
         <span class="soft">Song text has one volume for all notes, so soft and loud notes become the same. It replaces the song you have now.</span></div>
     </section>
     <section id="song-text">
@@ -255,7 +258,7 @@ var Mindset = (function () {
         if (name.toUpperCase() === "R") continue;
         let count;
         try { count = countFor(pitch(name), mode); } catch (e) { throw Error(`line ${n}: ${e.message}`); }
-        notes.push([voice, start, stop, count, volume, decay[voice] || 0]);
+        notes.push([voice, start, stop, count, volume, decay[voice] || 0, beat - beats, beat]);
       }
     }
     return Object.assign(compileNotes(notes, mode, volume, end), {tempo});
@@ -438,7 +441,7 @@ var Mindset = (function () {
   // .report, and .text: the same notes as a song, where they all share one volume.
   function midiSong(d, opts = {}) {
     const {mode = 1, transpose = 0, fade = 1, channels} = opts, volume = 230;
-    const {notes: found, drums} = readMidi(d, channels);
+    const {notes: found, drums, tempos} = readMidi(d, channels);
     if (!found.length) throw Error("no notes to play" + (drums ? " (only drums)" : ""));
     const first = found[0][0], loudest = found.reduce((a, n) => Math.max(a, n[3]), 0) || 1;
     const {fitted, dropped, shortened} = fitVoices(found.map(([a, b, key, loud]) => {
@@ -456,7 +459,7 @@ var Mindset = (function () {
       if (n) report += `, ${n} ${what}`;
     const sound = compileNotes(notes, mode, volume, notes.reduce((a, n) => Math.max(a, n[2]), 0));
     const average = round(notes.reduce((a, n) => a + n[4], 0) / notes.length);
-    return Object.assign(sound, {report, text: noteText(named, mode, average, fade)});
+    return Object.assign(sound, {report, tempo: 60 / tempos[0][1], text: noteText(named, mode, average, fade)});
   }
   // At this tempo one beat is 4 frames, so every length is exact.
   const FRAMES_PER_BEAT = 4, EXACT_TEMPO = round(600 * FRAME_HZ / FRAMES_PER_BEAT) / 10;
@@ -489,6 +492,7 @@ var Mindset = (function () {
     if (n > 1 && WHOLE * 3 / n % 2 === 0) LENGTHS.push([WHOLE * 1.5 / n, n + "."]);
   }
   LENGTHS.sort((a, b) => b[0] - a[0]);
+  const TOP = 111;                          // D#8: the chip plays every higher note at this pitch
   const GRIDS = [24, 16, 12, 8, 6, 4, 3], LINE = 220, QUEUE = 30;       // BASIC's queue holds 34 notes
   const longest = (units, grid) => LENGTHS.find(l => l[0] <= units && l[0] % grid === 0);     // the rest stays on the grid
   function rests(units, grid) {
@@ -579,7 +583,7 @@ var Mindset = (function () {
     const fitting = raw.map(([a, b, key, loud, voice]) => {
       const start = round(units(a) / grid) * grid;
       while (key < 36) { key += 12; moved++; }
-      while (key > 119) { key -= 12; moved++; }
+      while (key > TOP) { key -= 12; moved++; }
       return [start, Math.max(round(units(b) / grid) * grid, start + grid), key, loud, voice];
     });
     // Songs keep their voices if there are at most four
@@ -645,6 +649,402 @@ var Mindset = (function () {
     if (late > 5) report += `, notes moved by up to ${late} ms`;
     for (const [k, what] of [[dropped, "left out"], [shortened, "cut short"], [moved, "octave changes"]]) if (k) report += `, ${k} ${what}`;
     return {text, report, rows};
+  }
+
+  // ---- MIDI files, written: notes are [start, stop, pitch, 1-127, channel], tempos [from, beats per minute], in seconds
+  const TICKS = 480;                        // to a beat
+  function toMidi(notes, tempos) {
+    let beats = 0;
+    const map = tempos.map(([at, bpm], i) => {
+      if (i) beats += (at - tempos[i - 1][0]) * tempos[i - 1][1] / 60;
+      return [at, bpm, beats];
+    });
+    const tick = t => { const m = map.reduce((a, m) => m[0] <= t + 1e-9 ? m : a); return Math.round((m[2] + (t - m[0]) * m[1] / 60) * TICKS); };
+    const events = map.map(([at, bpm]) => { const us = Math.round(6e7 / bpm); return [tick(at), 0, [0xFF, 0x51, 3, us >> 16, us >> 8 & 255, us & 255]]; });
+    for (const [start, stop, key, loud, channel] of notes) {
+      const a = tick(start), k = Math.min(127, Math.max(0, key));
+      events.push([a, 2, [0x90 | channel - 1, k, loud]], [Math.max(tick(stop), a + 1), 1, [0x80 | channel - 1, k, 0]]);
+    }
+    events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const track = [];
+    let last = 0;
+    for (const [at, , bytes] of events) {
+      for (let n = at - last, shift = 21; shift; shift -= 7) if (n >> shift) track.push(n >> shift & 127 | 128);
+      track.push(at - last & 127, ...bytes);
+      last = at;
+    }
+    track.push(0, 0xFF, 0x2F, 0);
+    const n = track.length;
+    return Uint8Array.from([77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, TICKS >> 8, TICKS & 255,
+                            77, 84, 114, 107, n >> 24, n >> 16 & 255, n >> 8 & 255, n & 255, ...track]);
+  }
+  // A song or an opened MIDI file, as the sound chip plays it
+  function songMidi(sound) {
+    const tempo = sound.tempo || 120;
+    const time = (frame, beat) => beat === undefined ? frame / FRAME_HZ : beat * 60 / tempo;
+    return toMidi(sound.notes.filter(n => n[3] && n[4]).map(([voice, start, stop, count, volume, , from, to]) =>
+      [time(start, from), time(stop, to), round(69 + 12 * Math.log2(count / DIVISOR[sound.mode] / 440)), Math.max(1, round(volume * 127 / 255)), voice]),
+      [[0, tempo]]);
+  }
+
+  // ---- BASIC programs: follow one and write down the notes of its PLAY and SOUND lines
+  // The words of a saved program, from their first token on. tools/basic.py has the same list.
+  const WORDS = `81 END FOR NEXT DATA INPUT DIM READ LET GOTO RUN IF RESTORE GOSUB RETURN REM STOP PRINT CLEAR LIST NEW ON WAIT DEF POKE CONT
+9C OUT LPRINT LLIST|A0 WIDTH ELSE TRON TROFF SWAP ERASE EDIT ERROR RESUME DELETE AUTO RENUM DEFSTR DEFINT DEFSNG DEFDBL LINE WHILE WEND CALL
+B7 WRITE OPTION RANDOMIZE OPEN CLOSE LOAD MERGE SAVE COLOR CLS MOTOR BSAVE BLOAD SOUND BEEP PSET PRESET SCREEN KEY LOCATE
+CC TO THEN TAB( STEP USR FN SPC( NOT ERL ERR STRING$ USING INSTR ' VARPTR CSRLIN POINT OFF INKEY$|E6 > = < + - * / ^ AND OR XOR EQV IMP MOD \\
+FA81 OBJECT ACTIVATE DEACTIVATE START COLLISION CLIP ARRIVAL|FD81 CVI CVS CVD MKI$ MKS$ MKD$
+FE81 FILES FIELD SYSTEM NAME LSET RSET KILL PUT GET RESET COMMON CHAIN DATE$ TIME$ PAINT COM CIRCLE DRAW PLAY TIMER ERDEV IOCTL CHDIR MKDIR RMDIR SHELL ENVIRON VIEW WINDOW PMAP PALETTE LCOPY CALLS
+FF81 LEFT$ RIGHT$ MID$ SGN INT ABS SQR RND SIN LOG EXP COS TAN ATN FRE INP POS LEN STR$ VAL ASC CHR$ PEEK SPACE$ OCT$ HEX$ LPOS CINT CSNG CDBL FIX PEN STICK STRIG EOF LOC LOF`;
+  const TOKENS = {};
+  for (const row of WORDS.split(/[|\n]/)) row.split(" ").slice(1).forEach((w, i) => { TOKENS[parseInt(row, 16) + i] = w; });
+  const latin = d => Array.from(d, b => String.fromCharCode(b)).join("");
+  function dataEnd(s, at) {                 // DATA goes on until a colon outside quotes
+    for (let quoted = false; at < s.length && (quoted || s[at] !== ":"); at++) if (s[at] === '"') quoted = !quoted;
+    return at;
+  }
+  function basicLines(d) {                  // file bytes -> [[line number, text]]
+    const out = [];
+    if (d[0] === 0xFE) throw Error("this program was saved with ,P (protected). Save it without P");
+    if (d[0] !== 0xFF) {
+      const typed = new Map();              // as BASIC does: in order, and the last one with a number counts
+      for (const line of latin(d).split("\x1A")[0].split(/[\r\n]+/)) {
+        const m = /^\s*(\d+)\s?(.*)$/.exec(line);
+        if (m) typed.set(Number(m[1]), m[2]);
+      }
+      return [...typed].sort((a, b) => a[0] - b[0]);
+    }
+    const word = at => d[at] | d[at + 1] << 8;
+    const float = (at, size) => {           // Microsoft's old format: the exponent is the last byte
+      let m = d[at + size - 2] | 128;
+      for (let i = size - 3; i >= 0; i--) m = m * 256 + d[at + i];
+      return d[at + size - 1] ? String(m * 2 ** (d[at + size - 1] - 120 - size * 8)) : "0";
+    };
+    for (let at = 1; word(at);) {
+      const number = word(at + 2);
+      let text = "";
+      for (at += 4; d[at];) {
+        const c = d[at++], next = d[at];
+        if (at >= d.length) throw Error("damaged program: it ends too early");
+        if (c === 0x22) {
+          let end = at;
+          while (d[end] && d[end] !== 0x22) end++;
+          text += '"' + latin(d.slice(at, end)) + '"';
+          at = d[end] ? end + 1 : end;
+        }
+        else if (c === 0x3A && next === 0x8F && d[at + 1] === 0xD9) { while (d[at]) at++; }           // '
+        else if (c === 0x3A && next === 0xA1) continue;                                             // ELSE
+        else if (c === 0x8F) { while (d[at]) at++; }
+        else if (c === 0x84) { const rest = latin(d.slice(at, d.indexOf(0, at))), n = dataEnd(rest, 0); text += "DATA" + rest.slice(0, n); at += n; }
+        else if (c === 0x0B || c === 0x0C || c === 0x0D || c === 0x0E) { text += word(at); at += 2; }
+        else if (c === 0x0F) text += d[at++];
+        else if (c >= 0x11 && c <= 0x1B) text += c - 0x11;
+        else if (c === 0x1C) { text += word(at) << 16 >> 16; at += 2; }
+        else if (c === 0x1D) { text += float(at, 4); at += 4; }
+        else if (c === 0x1F) { text += float(at, 8); at += 8; }
+        else if (c < 0x80) text += String.fromCharCode(c);
+        else {
+          const name = TOKENS[c >= 0xFA ? c << 8 | d[at++] : c];
+          if (!name) throw Error(`line ${number}: unknown word`);
+          text += /^[A-Z]/.test(name) ? ` ${name} ` : name;
+        }
+      }
+      at++;
+      out.push([number, text]);
+    }
+    return out;
+  }
+  // One text of PLAY. st: the voice's tempo, length, octave, volume and style. Adds notes, returns its length in seconds.
+  const FRESH = () => ({T: 120, L: 4, O: 4, V: 255, M: 7 / 8});
+  function playNotes(text, st, voice, from, notes, tempos, get) {
+    let now = from;
+    const note = (key, length, dots) => {
+      const whole = 240 / st.T / (length || st.L) * (2 - 0.5 ** dots);    // C.. is 1.75 times as long
+      if (key !== null && st.V) notes.push([now, now + whole * st.M, Math.min(TOP, key), Math.max(1, round(Math.min(st.V, 255) * 127 / 255)), voice]);
+      now += whole;
+    };
+    const t = text.toUpperCase().replace(/ /g, "");
+    const words = /X\x01([^\x02]*)\x02|X([A-Z][A-Z0-9.]*\$);?|M([BFLNS])|QS\d|([TVLON])(?:(\d+)|=\x01([^\x02]*)\x02|=([A-Z][A-Z0-9.]*[%!#]?);?)|([<>])|([A-GP])([#+-]?)(\d*)(\.*)|[^]/g;
+    for (const m of t.matchAll(words)) {
+      if (m[1] !== undefined || m[2]) now = playNotes(m[1] !== undefined ? m[1] : String(get(m[2])), st, voice, now, notes, tempos, get);
+      else if (m[3]) st.M = {L: 1, N: 7 / 8, S: 3 / 4}[m[3]] || st.M;
+      else if (m[4]) {
+        const n = Number(m[5] || m[6] || (m[7] ? get(m[7]) : 0)) || 0;
+        if (m[4] === "N") note(n ? 35 + n : null, 0, 0);
+        else if (n || m[4] === "O" || m[4] === "V") st[m[4]] = n;
+        if (m[4] === "T" && voice === 1) tempos.push([now, st.T]);
+      } else if (m[8]) st.O = Math.min(6, Math.max(0, st.O + (m[8] === ">" ? 1 : -1)));
+      else if (m[9]) {
+        const half = m[10] === "-" ? -1 : m[10] ? 1 : 0;
+        note(m[9] === "P" ? null : 36 + 12 * st.O + SEMITONE[m[9]] + half, Number(m[11]), m[12].length);
+      }
+    }
+    return now;
+  }
+  const LONGEST = 600, SECOND = 18.2;       // seconds of music; the length of a second in SOUND
+  const FUNCTIONS = {
+    ABS: Math.abs, SGN: Math.sign, SQR: Math.sqrt, SIN: Math.sin, COS: Math.cos, TAN: Math.tan, ATN: Math.atan, EXP: Math.exp, LOG: Math.log,
+    INT: Math.floor, FIX: Math.trunc, CINT: round, CSNG: x => x, CDBL: x => x, LEN: s => s.length, ASC: s => s.charCodeAt(0) || 0, VAL: s => parseFloat(s) || 0,
+    CHR$: n => String.fromCharCode(n & 255), STR$: n => (n < 0 ? "" : " ") + n, LEFT$: (s, n) => s.slice(0, Math.max(0, n)), RIGHT$: (s, n) => n > 0 ? s.slice(-n) : "",
+    MID$: (s, a, n) => s.substr(a - 1, n), SPACE$: n => " ".repeat(n & 255), STRING$: (n, c) => (typeof c === "string" ? c.slice(0, 1) : String.fromCharCode(c)).repeat(n & 255),
+    INSTR: (a, b, c) => typeof a === "number" ? b.indexOf(c, a - 1) + 1 : a.indexOf(b) + 1, HEX$: n => n.toString(16).toUpperCase(), OCT$: n => n.toString(8),
+    VARPTR$: x => `\x01${x}\x02`,
+  };
+  const OPS = [["IMP"], ["EQV"], ["XOR"], ["OR"], ["AND"], ["NOT"], ["=", "<>", "<", ">", "<=", ">="], ["+", "-"], ["MOD"], ["\\"], ["*", "/"]];
+  // The program as one list of words: {is: "end" (of a line), "text", "number", "word" or "sign", v}
+  function readBasic(lines) {
+    const code = [], at = new Map(), data = [];
+    for (const [number, text] of lines) {
+      at.set(number, code.length);
+      const word = /"([^"]*)"?|&H([0-9A-F]+)|&O?([0-7]+)|((?:\d+\.?\d*|\.\d+)(?:[ED][+-]?\d+)?)[%!#]?|([A-Z][A-Z0-9.]*[$%!#]?)|<>|><|<=|=<|>=|=>|[^\s]/iy;
+      for (let i = 0; i < text.length;) {
+        if (/\s/.test(text[i])) { i++; continue; }
+        word.lastIndex = i;
+        const m = word.exec(text), name = m[5] && m[5].toUpperCase(), start = i;
+        i = word.lastIndex;
+        if (m[0] === "'" || name === "REM") break;
+        if (name === "DATA") {
+          const end = dataEnd(text, start + 4);
+          for (const item of text.slice(start + 4, end).match(/(?:^|,)(?:\s*"[^"]*"?\s*|[^,]*)/g) || [])
+            data.push([number, item.replace(/^,/, "").trim().replace(/^"([^"]*)"?$/, "$1")]);
+          i = end;
+          continue;
+        }
+        const jump = name && /^(THEN|ELSE|GOTO|GOSUB)(\d+)$/.exec(name);
+        if (jump) code.push({is: "word", v: jump[1]}, {is: "number", v: Number(jump[2])});
+        else code.push(m[1] !== undefined ? {is: "text", v: m[1]} : m[2] ? {is: "number", v: parseInt(m[2], 16)} : m[3] ? {is: "number", v: parseInt(m[3], 8)} :
+          m[4] ? {is: "number", v: Number(m[4].replace(/d/i, "e"))} : name ? {is: "word", v: name} :
+          m[0] === "?" ? {is: "word", v: "PRINT"} : {is: "sign", v: {"><": "<>", "=<": "<=", "=>": ">="}[m[0]] || m[0]});
+      }
+      code.push({is: "end", v: number});
+    }
+    return {code, at, data};
+  }
+  // Run it from a line on: it draws nothing and never waits. from: null for the start, or the line of a subroutine.
+  function follow({code, at, data}, from, kept) {
+    const vars = new Map(kept ? kept.vars : []), voices = [0, 1, 2, 3].map(FRESH), notes = [], tempos = [[0, 120]], heard = new Set(), seen = new Map();
+    let pc = from === null ? 0 : at.get(from), read = kept ? kept.read : 0, stack = [], now = 0, quiet = 0, asked = 0, key = "", keys = 0, seed = 1, playing = false, handler = null, depth = Infinity, last = null;
+    const used = new Set();                 // the variables of the routine that ON PLAY calls
+    const DONE = {}, is = v => pc < code.length && code[pc].v === v && code[pc].is !== "text";
+    const eat = v => is(v) && !!++pc;
+    const ended = () => pc >= code.length || code[pc].is === "end" || is(":") || is("ELSE");
+    const skip = () => { while (!ended()) pc++; };
+    const inTune = () => stack.length > depth;
+    const get = name => {
+      if (inTune()) used.add(name);
+      return vars.has(name) ? vars.get(name) : name.includes("$") ? "" : 0;
+    };
+    const list = () => { const out = []; if (eat("(")) { do out.push(level(0)); while (eat(",")); eat(")"); } return out; };
+    function target() {                     // a variable, or a place in an array
+      if (pc >= code.length || code[pc].is !== "word") throw 0;
+      const name = code[pc++].v;
+      return is("(") ? `${name}(${list().map(x => typeof x === "number" ? round(x) : x)})` : name;
+    }
+    const set = (name, value) => vars.set(name, /\$/.test(name) ? String(value) : /%/.test(name) ? round(Number(value) || 0) : Number(value) || 0);
+    function atom() {
+      const w = code[pc];
+      if (!w || w.is === "end") throw 0;
+      if (eat("(")) { const x = level(0); eat(")"); return x; }
+      if (eat("-")) return -atom2();
+      if (eat("+")) return atom2();
+      if (w.is === "text" || w.is === "number") { pc++; return w.v; }
+      if (w.is !== "word") throw 0;
+      if (w.v === "INKEY$") { pc++; asked++; const k = key; key = ""; return k; }
+      if (w.v === "TIMER") { pc++; return now; }
+      if (w.v === "RND") { pc++; list(); return (seed = seed * 16807 % 2147483647) / 2147483647; }
+      if (w.v === "VARPTR$" || Object.prototype.hasOwnProperty.call(FUNCTIONS, w.v)) { pc++; return FUNCTIONS[w.v](...list()); }
+      return get(target());
+    }
+    function atom2() { let x = atom(); while (eat("^")) x **= eat("-") ? -atom() : atom(); return x; }
+    function level(n) {
+      if (n === OPS.length) return atom2();
+      if (OPS[n][0] === "NOT") return eat("NOT") ? ~round(level(n)) : level(n + 1);
+      let x = level(n + 1);
+      for (let op; (op = OPS[n].find(is));) {
+        pc++;
+        const y = level(n + 1), a = typeof x === "number" ? round(x) : 0, b = typeof y === "number" ? round(y) : 0;
+        x = {"+": () => x + y, "-": () => x - y, "*": () => x * y, "/": () => x / y, "\\": () => Math.trunc(a / b), MOD: () => a % b,
+             AND: () => a & b, OR: () => a | b, XOR: () => a ^ b, EQV: () => ~(a ^ b), IMP: () => ~a | b,
+             "=": () => -(x === y), "<>": () => -(x !== y), "<": () => -(x < y), ">": () => -(x > y), "<=": () => -(x <= y), ">=": () => -(x >= y)}[op]();
+      }
+      return x;
+    }
+    const jump = line => { if (!at.has(line)) throw DONE; pc = at.get(line); };
+    const call = line => { stack.push({sub: pc}); jump(line); };
+    const wait = () => {                    // nothing sounds any more: the tune's handler, a key press, or the end
+      asked = quiet = 0; last = null;
+      if (playing && handler !== null && at.has(handler)) { depth = stack.length; call(handler); }
+      else if (!keys++) key = " ";
+      else throw DONE;
+    };
+    function sound(where, make) {           // stops when the same place comes up in the same state: the tune repeats
+      const state = [read, inTune() || String(stack.map(s => s.sub || s.loop))], before = seen.get(where) || [];
+      if (before.some(([data, calls, vars1]) => data === read && (inTune() || calls === state[1]) && vars1.every(([k, v]) => vars.get(k) === v || inTune() && !used.has(k)))) throw DONE;
+      if (before.length < 200) seen.set(where, [...before, [...state, [...vars].filter(([k]) => !k.includes("("))]]);
+      heard.add(where);
+      const count = notes.length;
+      make();
+      if (notes.length > count) quiet = asked = keys = 0;
+      if (now > LONGEST || notes.length > 20000) throw DONE;
+    }
+    const pass = (open, close) => {         // to the end of a loop that does not run at all
+      for (let deep = 1; deep; pc++) {
+        if (pc >= code.length) throw DONE;
+        if (is(open)) deep++; else if (is(close)) deep--;
+      }
+      skip();
+    };
+    function statement() {
+      const here = pc, w = code[pc++];
+      if (w.is === "end" || w.v === ":") return;
+      if (w.is !== "word") return skip();
+      switch (w.v) {
+        case "PLAY": {
+          if (eat("ON")) { playing = true; return; }
+          if (is("OFF") || is("STOP")) { pc++; playing = false; return; }
+          const texts = [];
+          do texts.push(is(",") || ended() ? "" : String(level(0))); while (eat(","));
+          if (last) { now = last[0]; if (notes[notes.length - 1] === last[1]) notes.pop(); last = null; }      // PLAY cuts it off
+          return sound(here, () => { now = Math.max(...texts.slice(0, 4).map((t, v) => playNotes(t, voices[v], v + 1, now, notes, tempos, get))); });
+        }
+        case "SOUND": {
+          if (is("ON") || is("OFF")) return skip();
+          const a = [];
+          do a.push(is(",") || ended() ? undefined : Number(level(0))); while (eat(","));
+          const [hz, length, volume = 255, voice = 0] = a;
+          return sound(here, () => {
+            const stop = now + Math.max(0, length || 0) / SECOND, count = notes.length;
+            if (hz >= 16 && volume > 0 && stop > now)
+              notes.push([now, stop, Math.min(TOP, round(69 + 12 * Math.log2(hz / 440))), Math.max(1, round(Math.min(volume, 255) * 127 / 255)), (voice & 3) + 1]);
+            last = [now, notes[count]];
+            now = stop;
+          });
+        }
+        case "ELSE": while (code[pc].is !== "end") pc++; return;        // the THEN part is over
+        case "IF": {
+          const yes = level(0);
+          eat(",");
+          if (!yes) for (let deep = 1; deep; pc++) {
+            if (code[pc].is === "end") return;
+            if (is("IF")) deep++; else if (is("ELSE")) deep--;
+          } else eat("THEN");
+          if (pc < code.length && code[pc].is === "number") jump(code[pc].v);
+          return;
+        }
+        case "GOTO": return jump(code[pc].v);
+        case "GOSUB": { const line = code[pc++].v; return call(line); }
+        case "RETURN": {
+          while (stack.length && stack[stack.length - 1].sub === undefined) stack.pop();
+          if (!stack.length) throw DONE;
+          const back = stack.pop().sub;
+          if (code[pc] && code[pc].is === "number") return jump(code[pc].v);
+          pc = back;
+          return;
+        }
+        case "ON": {
+          if (is("PLAY")) { pc++; list(); eat("GOSUB"); handler = code[pc].v; return skip(); }
+          if (["ERROR", "KEY", "TIMER", "STRIG", "PEN", "COM", "COLLISION", "ARRIVAL", "CLIP"].some(is)) return skip();
+          const n = round(level(0)), sub = is("GOSUB"), lines = [];
+          pc++;
+          do lines.push(code[pc++].v); while (eat(","));
+          if (lines[n - 1] !== undefined) (sub ? call : jump)(lines[n - 1]);
+          return;
+        }
+        case "FOR": {
+          const name = target();
+          eat("="); set(name, level(0)); eat("TO");
+          const to = level(0), step = eat("STEP") ? level(0) : 1;
+          if (is(":") && code[pc + 1].v === "NEXT") {           // only a delay
+            if (step > 0 ? to >= get(name) : step < 0) set(name, get(name) + (Math.floor((to - get(name)) / step) + 1) * step);
+            last = null; pc += 2; return skip();
+          }
+          if (step > 0 ? get(name) > to : get(name) < to) return pass("FOR", "NEXT");
+          stack = stack.filter(s => s.name !== name);
+          stack.push({loop: pc, name, to, step});
+          return;
+        }
+        case "NEXT": do {
+          const name = ended() ? null : target();
+          while (stack.length && (stack[stack.length - 1].loop === undefined || stack[stack.length - 1].name === undefined || name && stack[stack.length - 1].name !== name)) {
+            if (stack[stack.length - 1].sub !== undefined) throw DONE;
+            stack.pop();
+          }
+          const s = stack[stack.length - 1];
+          if (!s) throw DONE;
+          set(s.name, get(s.name) + s.step);
+          if (s.step >= 0 ? get(s.name) <= s.to : get(s.name) >= s.to) { pc = s.loop; return; }
+          stack.pop();
+        } while (eat(",")); return;
+        case "WHILE":
+          if (!level(0)) return pass("WHILE", "WEND");
+          if (!stack.some(s => s.loop === here)) stack.push({loop: here});
+          return;
+        case "WEND":
+          while (stack.length && (stack[stack.length - 1].loop === undefined || stack[stack.length - 1].name)) stack.pop();
+          if (!stack.length) throw DONE;
+          pc = stack.pop().loop;
+          return;
+        case "READ": do {
+          const name = target();
+          if (read >= data.length) throw DONE;
+          const item = data[read++][1];
+          set(name, name.includes("$") ? item : parseFloat(item) || 0);
+        } while (eat(",")); return;
+        case "RESTORE": {
+          const line = ended() ? 0 : code[pc++].v;
+          read = data.findIndex(d => d[0] >= line);
+          if (read < 0) read = data.length;
+          return;
+        }
+        case "INPUT": case "RUN": case "CHAIN": case "END": case "STOP": case "SYSTEM": case "NEW": case "LOAD":
+          if (w.v === "RUN" && !ended() && code[pc].is === "number") return jump(code[pc].v);
+          if (w.v === "INPUT") return skip();
+          throw DONE;
+        case "SWAP": { const a = target(); eat(","); const b = target(), x = get(a), y = get(b); set(a, y); set(b, x); return; }
+        case "LET": break;
+        default: pc = here;
+      }
+      const start = pc;
+      if (code[pc].is === "word" && code[pc + 1] && (code[pc + 1].v === "=" || code[pc + 1].v === "(")) {
+        const name = target();
+        if (eat("=")) { set(name, level(0)); return skip(); }
+      }
+      pc = Math.max(start, pc);
+      skip();
+    }
+    try {
+      for (let steps = 0; steps < 400000; steps++) {
+        if (pc >= code.length) throw DONE;
+        try { statement(); } catch (e) {
+          if (e === DONE) throw e;
+          if (pc >= code.length) throw DONE;
+          skip();                           // it uses something that only a Mindset has
+        }
+        if (asked > 50 || ++quiet > 100000) wait();
+      }
+    } catch (e) { if (e !== DONE) throw e; }
+    return {notes, tempos, heard, vars, read, seconds: now};
+  }
+  // File bytes -> [{name, midi}]: what the program plays from its start, then every subroutine with other sounds
+  function fromBasic(d) {
+    const lines = basicLines(d);
+    if (!lines.length) throw Error("not a BASIC program");
+    const program = readBasic(lines), {code, at} = program, main = follow(program, null), found = [];
+    const add = (name, run) => { if (run.notes.length) found.push({name, midi: toMidi(run.notes, run.tempos.filter((t, i) => !run.tempos[i + 1] || run.tempos[i + 1][0] > t[0])), count: run.notes.length}); };
+    add("From the start", main);
+    const heard = new Set(main.heard), subs = new Set();
+    code.forEach((w, i) => {
+      if (w.v === "GOSUB" && w.is === "word") for (let k = i + 1; code[k] && (code[k].is === "number" || code[k].v === ","); k++) if (code[k].is === "number") subs.add(code[k].v);
+    });
+    for (const line of [...subs].sort((a, b) => a - b)) {
+      if (!at.has(line)) continue;
+      const run = follow(program, line, main);
+      if ([...run.heard].some(p => !heard.has(p))) add(`Line ${line}`, run);
+      run.heard.forEach(p => heard.add(p));
+    }
+    const missed = code.filter((w, i) => w.is === "word" && !heard.has(i) && (w.v === "SOUND" || w.v === "PLAY") && code[i + 1] && !["ON", "OFF", "STOP", "("].includes(code[i + 1].v)).length;
+    if (!found.length) throw Error(missed ? "its PLAY and SOUND lines need something that only happens on a Mindset" : "this program has no PLAY or SOUND lines");
+    return {parts: found, missed};
   }
 
   // ---- output
@@ -767,7 +1167,7 @@ ${name}_data:
 ` + sound.events.map(([frame, mask, table]) => line("dw", 4, [frame, mask]) + line("db", 2, table)).join("")
       + `${name}_end:\n` + line("dw", 4, [sound.frames]);
   }
-  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, midiChannels, midiSong, pitch, render, toCom, toWav, toHeader, toAsm, toBasic};
+  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, midiChannels, midiSong, pitch, render, toCom, toWav, toHeader, toAsm, toBasic, toMidi, songMidi, fromBasic, TOKENS};
 })();
 </script>
 
@@ -787,7 +1187,7 @@ decay 3 1
 const FULL = {at: 0, hz: 440, vol: 200, attack: 0, decay: 0, am: 0, fm: 0, ramp: 0, noise: 0, mask: 255};
 const LIMITS = {hz: [1, MAX_HZ], vol: [0, 255], attack: [0, 255], decay: [0, 255], am: [0, 255], fm: [0, 255],
                 ramp: [-2000, 2000], noise: [0, 255], mask: [0, 255]};
-let midi = null;                            // an open MIDI file: {data, name, channels: [[channel, notes]]}
+let midi = null;                            // an open MIDI file or BASIC program: {data, name, channels: [[channel, notes]]}
 let tab = "effect", fx, step = 0, sound = null, basic = null, wave = null, source = null, ctx = null, began = 0, timer = 0;
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || 0));
@@ -1054,7 +1454,7 @@ document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
     if (kind === "try") return tryIt(`${base}.com`, Uint8Array.from(M.toCom(sound)));
     const body = kind === "com" ? M.toCom(sound) : kind === "wav" ? M.toWav(sound) :
       kind === "h" ? M.toHeader(sound, cName) : kind === "asm" ? M.toAsm(sound, cName) :
-      kind === "bas" ? basic.text : midi ? sound.text : $("text").value;
+      kind === "mid" ? M.songMidi(sound) : kind === "bas" ? basic.text : midi ? sound.text : $("text").value;
     const url = URL.createObjectURL(new Blob([body])), a = document.createElement("a");
     a.href = url; a.download = `${base}.${kind}`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -1073,34 +1473,47 @@ function midiOptions() {
           fade: Math.min(10, Math.max(0, Number($("m-fade").value) || 0)),
           channels: on.join() === usual.join() ? undefined : on};      // like makesound.py without --channels
 }
+function useMidi(data, name, fade) {
+  const channels = M.midiChannels(data);
+  if (!channels.length) throw Error("no notes to play");
+  midi = {data, name, channels};
+  const melodic = channels.some(c => c[0] !== 10);
+  $("midi-name").textContent = name;
+  $("m-channels").replaceChildren(...channels.map(([ch, count]) => {
+    const label = document.createElement("label"), box = document.createElement("input");
+    box.type = "checkbox"; box.value = ch; box.checked = ch !== 10 || !melodic;
+    box.onchange = () => { stop(); refresh(); };
+    label.append(box, ` ${ch}${ch === 10 ? " drums" : ""} (${count} note${count === 1 ? "" : "s"})`);
+    return label;
+  }));
+  setKnob("m-transpose", 0); setKnob("m-fade", fade); $("m-mode").value = "1";
+}
 async function openFile(file) {
   if (!file) return;
   try {
-    if (file.size > 4e6) throw Error("too big for a MIDI or song file");
+    if (file.size > 4e6) throw Error("too big for a MIDI, BASIC or song file");
     const data = new Uint8Array(await file.arrayBuffer());
     if (/\.midi?$/i.test(file.name) || String.fromCharCode(...data.slice(0, 4)) === "MThd") {
-      const channels = M.midiChannels(data);
-      if (!channels.length) throw Error("no notes to play");
-      midi = {data, name: file.name, channels};
-      const melodic = channels.some(c => c[0] !== 10);
-      $("midi-name").textContent = file.name;
-      $("m-channels").replaceChildren(...channels.map(([ch, count]) => {
-        const label = document.createElement("label"), box = document.createElement("input");
-        box.type = "checkbox"; box.value = ch; box.checked = ch !== 10 || !melodic;
-        box.onchange = () => { stop(); refresh(); };
-        label.append(box, ` ${ch}${ch === 10 ? " drums" : ""} (${count} note${count === 1 ? "" : "s"})`);
-        return label;
-      }));
-      setKnob("m-transpose", 0); setKnob("m-fade", 1); $("m-mode").value = "1";
+      useMidi(data, file.name, 1);
+      $("parts").hidden = true;
+    } else if (/\.bas$/i.test(file.name) || data[0] === 0xFF || /^\s*\d+\s+[^:\s]/.test(String.fromCharCode(...data.slice(0, 80)))) {
+      const {parts, missed} = M.fromBasic(data);
+      $("part").replaceChildren(...parts.map((p, i) => new Option(`${p.name} (${p.count} note${p.count === 1 ? "" : "s"})`, i)));
+      $("part").onchange = () => { stop(); useMidi(parts[$("part").value].midi, file.name, 0); refresh(); };
+      $("part-label").hidden = parts.length < 2;
+      $("part-note").textContent = "BASIC does not fade notes, so Fade is 0." +
+        (missed ? ` ${missed} more PLAY or SOUND line${missed === 1 ? " was" : "s were"} not reached.` : "");
+      $("parts").hidden = false;
+      useMidi(parts[0].midi, file.name, 0);
     } else {
       const text = new TextDecoder("utf-8", {fatal: true}).decode(data);
-      if (text.includes("\0")) throw Error("not a song or MIDI file");
+      if (text.includes("\0")) throw Error("not a MIDI, BASIC or song file");
       $("text").value = text;
       midi = null;
     }
     $("name").value = file.name.replace(/\.[^.]*$/, "").replace(/[^a-z0-9_-]/gi, "").slice(0, 8) || "song";
     show("song");
-  } catch (e) { say(`${file.name}: ${e instanceof TypeError ? "not a song or MIDI file" : e.message}`, true); }
+  } catch (e) { say(`${file.name}: ${e instanceof TypeError ? "not a MIDI, BASIC or song file" : e.message}`, true); }
 }
 function setKnob(id, value) { $(id).value = $(id).previousElementSibling.value = value; }
 for (const id of ["m-transpose", "m-fade"]) {
@@ -1130,7 +1543,7 @@ function show(which) {
   $("song-text").hidden = !!midi;
   $("keyboard").hidden = tab === "song" && !!midi;
   $("auto-label").hidden = tab !== "effect";
-  $("save-txt").hidden = $("save-bas").hidden = $("len-label").hidden = tab !== "song";
+  $("save-txt").hidden = $("save-mid").hidden = $("save-bas").hidden = $("len-label").hidden = tab !== "song";
   $("key-help").textContent = tab === "effect" ? "Plays your effect at each pitch. The A to ; keys work too."
     : "Adds notes to the song at the cursor.";
   refresh(true);

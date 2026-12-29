@@ -190,13 +190,14 @@ On a Mindset II, use `SCREEN 1` for games with objects. We measured this in the 
 40 PRINT "BASIC goes on while the music plays"
 ```
 
-- **`PLAY`** takes up to **four** texts, one for each voice, which play together. Notes, `O`, `L`, `T`, `P`, `<`, `>`, `MF`, `MB` work as in other GW-BASICs. New are `V0` to `V255` for the volume and `QS0` to `QS7` for the kind of sound.
-- **`SOUND` hz, length, volume, voice.** 18.2 is one second. The volume goes from 0 to 255 and the voice from 0 to 3. The last two can be left out.
+- **`PLAY`** takes up to **four** texts, one for each voice, which play together. The highest note is D#8 (`O6 D#`): higher ones come out at that pitch. `E+`, `B+`, `C-` and `F-` are errors, so write `F`, `C`, `B` and `E`. Notes, `O`, `L`, `T`, `P`, `<`, `>`, `MF`, `MB` work as in other GW-BASICs. New are `V0` to `V255` for the volume and `QS0` to `QS7` for the kind of sound.
+- **`SOUND` hz, length, volume, voice.** 18.2 is one second. The volume goes from 0 to 255 and the voice from 0 to 3. The last two can be left out. For a pause, use volume 0: `SOUND 32767` is silent on a PC, but the Mindset plays a very high note.
+- **A `PLAY` right after a `SOUND` cuts it off.** BASIC goes on while the last `SOUND` plays. Add a second one with volume 0, such as `SOUND 440,1,0`: it waits for the first.
 - **`ON PLAY(1) GOSUB 200`** and `PLAY ON` go to line 200 when the last note begins. Play the tune again there, and the music never stops. Use a tune for one voice: with two or more, notes were cut short, and our program ran at less than half the speed.
 - **Adding notes drops the one that is playing.** So end a tune that repeats with a short rest, `P64`: then only that gets lost. The queue holds 34 notes. If a text has more, BASIC waits.
 - **Do not use `SOUND` while `PLAY` runs in the background.** It waits for the music, or hangs. For a noise, use a free voice: `PLAY "","","","MB O4 L64 CE"`. The tune then skips a note.
 
-The [Sound Playground](../tools/guides/sound.md#tunes-for-basic) writes `PLAY` programs for you, from a MIDI file or a song.
+The [Sound Playground](../tools/guides/sound.md#tunes-for-basic) writes `PLAY` programs for you, from a MIDI file or a song. It also goes the other way, and [turns the music of a BASIC program into MIDI](../tools/guides/sound.md#music-from-a-basic-program).
 
 ---
 

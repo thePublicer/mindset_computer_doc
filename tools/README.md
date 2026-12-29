@@ -38,7 +38,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | Tool | What it does |
 | :--- | :--- |
 | [`makesound.py`](makesound.py) | Notes, sound effects, songs, MIDI files and digitized sound for the Custom Sound Processor |
-| [`playground.html`](playground.html) | Design sound effects and songs in a web browser, open MIDI files, hear them as you adjust, and save tunes for BASIC programs |
+| [`playground.html`](playground.html) | Design sound effects and songs in a web browser, open MIDI files and BASIC programs, hear them as you adjust, and save tunes as MIDI or for BASIC |
 
 ### Graphics
 
@@ -137,7 +137,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`testdisk.py`](testdisk.py) | One floppy that starts by itself, tests a real Mindset and writes the results to a file |
 | [`results.html`](results.html) | Reads that file in a web browser: which open questions it answers, and how it compares with the emulators ([how](../docs/real-mindset-testing.md#4-send-the-results)) |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
-| [`emulator.html`](emulator.html) | Run cartridges and disks on a Mindset in a web browser. It needs your own ROM files ([how](../docs/emulator-guide.md#in-the-browser)) |
+| [`emulator.html`](emulator.html) | Run cartridges and disks on a Mindset in a web browser, and record the music of a game as MIDI. It needs your own ROM files ([how](../docs/emulator-guide.md#in-the-browser)) |
 | [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |
 
 ## Trying programs in an emulator

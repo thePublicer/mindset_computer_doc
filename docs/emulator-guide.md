@@ -99,6 +99,7 @@ Or do it all from the command line:
 | A serial port on network port 2323 | `--rs232 tcp:2323` |
 | Settings and clock that last | `--nvram mindset.nvram` |
 | Changes to a disk image that last | `--save-disks` |
+| The sound as a recording, or its [notes](../tools/guides/sound.md#record-what-the-mindset-plays) (after version 0.1.4) | `--wav sound.wav`, `--midi tune.mid` |
 
 Without `--save-disks`, what a program writes to a disk is gone when you leave. Changes to an `.imd` are always lost, so change it to `.img` first.
 
@@ -114,7 +115,7 @@ Without `--save-disks`, what a program writes to a disk is gone when you leave. 
 | :--- | :--- |
 | BIOS 1.07 and 2.10, 256, 384 or 512 KB | Hard disk |
 | Two floppies (`.img`, `.dsk`, `.imd`) and two cartridges | Serial port |
-| Sound, also the stereo module | External picture (genlock), composite colors |
+| Sound, also the stereo module, and its notes as a MIDI file | External picture (genlock), composite colors |
 | Mouse, game controllers, the arrow keys as a joystick, buttons to touch on a phone | Go on while the page is in the background |
 
 **Try it** in the other [browser tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html) brings your picture, sprite, level, font, sound or cartridge here with one click. If the emulator is open already, the Mindset restarts with the new program.
@@ -124,6 +125,8 @@ A **disk** from the Disk Builder goes into drive A if it starts by itself. Other
 A `.COM` program is put on a cartridge in slot 1. It starts after the logo, without MS-DOS, like one from [`makecart.py`](../tools/guides/cartridges.md). If the program needs MS-DOS, for example to open files, the page says so. Then put it on a disk with the [Disk Builder](https://thepublicer.github.io/mindset_computer_doc/tools/diskbuilder.html).
 
 **Changes to a disk are lost when you close the page.** Click **Save** next to the drive to get the disk as an `.img` file. Some keys, such as `F5` or `F11`, may belong to your browser. **Type a line** helps where a keyboard is missing.
+
+**Record notes** writes down what the sound chip plays, in any program. Click it again to save the notes as a `.mid` file. [What you get](../tools/guides/sound.md#record-what-the-mindset-plays). *Restart* saves the notes so far, and the recording begins again.
 
 To build the page yourself, run `web/build.py` in the source code of Mindset_Rust.
 

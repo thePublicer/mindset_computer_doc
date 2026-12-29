@@ -238,7 +238,7 @@ The program waits while a sound plays. During a game that is too long, and `SOUN
 
 ## Music
 
-You do not have to write the notes yourself. The [Sound Playground](https://thepublicer.github.io/mindset_computer_doc/tools/playground.html) turns a **MIDI file** or a song into a BASIC program. On the *Song* tab, open the file and look under *For BASIC*. [How it works](../tools/guides/sound.md#tunes-for-basic).
+You do not have to write the notes yourself. The [Sound Playground](https://thepublicer.github.io/mindset_computer_doc/tools/playground.html) turns a **MIDI file** or a song into a BASIC program. On the *Song* tab, open the file and look under *For BASIC*. [How it works](../tools/guides/sound.md#tunes-for-basic). It can also save the music of a BASIC program [as a MIDI file](../tools/guides/sound.md#music-from-a-basic-program).
 
 To write one by hand, this repeats a tune while your program goes on:
 

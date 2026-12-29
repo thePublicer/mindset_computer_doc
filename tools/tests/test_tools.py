@@ -341,6 +341,97 @@ class Playground(unittest.TestCase):
                 self.assertRegex(text, "MIDI|no notes|too long|out of range")
         self.assertGreater(good, 100)
 
+    def listen(self, *programs):
+        """What fromBasic() finds: [{part: [(start, end, MIDI note, channel, 0-127)]}] or error messages."""
+        got = self.js("""return %s.map(d => { try {
+            return Mindset.fromBasic(new Uint8Array(d)).parts.map(p => [p.name, Array.from(p.midi)]); } catch (e) { return e.message; } });"""
+                      % json.dumps([list(p if isinstance(p, bytes) else p.encode("latin-1")) for p in programs]))
+        return [r if isinstance(r, str) else {name: sorted((round(a, 3), round(b, 3), key, ch, loud // 12700) for a, b, key, loud, ch, _ in
+                                                           midi.read_notes(bytes(m))[0]) for name, m in r} for r in got]
+
+    def test_basic_to_midi(self):
+        """The notes of a program that "For BASIC" wrote come back, from text and from a saved program."""
+        r, files = random.Random(4), []
+        for voices in (1, 3, 4):
+            files.append(smf(*(b"".join(bytes((0, 0x90 | ch, 40 + 12 * ch + r.randint(0, 11), 90 + 9 * ch, r.choice((24, 48, 96)), 0xB0 | ch, 123, 0))
+                                        for _ in range(70)) for ch in range(voices)), division=96))
+        texts = self.js("""const files = %s; return files.flatMap(f => ["", "1"].map(b => Mindset.toBasic({midi: new Uint8Array(f)}, "TUNE", b).text));"""
+                        % json.dumps([list(f) for f in files]))
+        got = self.listen(*texts, *(basic.to_program(t.encode())[0] for t in texts))
+        self.assertEqual(got[:len(texts)], got[len(texts):])
+        for text, parts in zip(texts, got):
+            want = sorted((round(a, 2), key, v + 1) for a, _, key, v in self.play(text)[0])
+            have = sorted((round(a, 2), key, ch) for a, _, key, ch, _ in parts["From the start"])
+            self.assertEqual(list(parts), ["From the start"])
+            first = want[0][0]                                            # a MIDI file may begin with a rest
+            self.assertEqual(len(want), len(have))
+            for (a, key, v), (b, key2, v2) in zip(sorted(want, key=lambda n: n[2:] + n[:2]), sorted(have, key=lambda n: n[2:] + n[:2])):
+                self.assertEqual((key, v), (key2, v2))
+                self.assertAlmostEqual(a, b, delta=.011, msg=first)
+
+    def test_basic_runs(self):
+        """Loops, DATA, variables, subroutines and the tune of ON PLAY. The lengths were compared with an emulated Mindset."""
+        keys = lambda program: {name: [n[2] for n in notes] for name, notes in self.listen(program)[0].items()}
+        self.assertEqual(keys("""10 FOR I%=1 TO 2:READ A$,N:PLAY A$:NEXT:RESTORE 100:READ B$:IF B$="C" AND N=5 THEN PLAY "L"+STR$(N+3)+"G" ELSE PLAY "A"
+            20 IF N=0 THEN 40 ELSE GOSUB 200
+            30 X=0:WHILE X<2:X=X+1:PLAY MID$("DEF",X,1):WEND:END
+            40 PLAY "B"
+            90 DATA "O3 C",4
+            100 DATA C,5
+            200 PLAY "O2E":ON X+1 GOTO 40,210:RETURN
+            210 RETURN"""), {"From the start": [72, 72, 79, 64, 71]})
+        # A tune that repeats is written down once, whatever the program does meanwhile
+        self.assertEqual(keys("""10 GOSUB 100:ON PLAY(1) GOSUB 100:PLAY ON
+            20 N=N+1:PRINT N:IF INKEY$="" THEN 20
+            100 T=T+1:IF T>3 THEN T=1
+            110 PLAY "MB "+CHR$(66+T):RETURN"""), {"From the start": [84, 86, 88]})
+        self.assertEqual(keys("10 PLAY \"CDE\":GOTO 10"), {"From the start": [84, 86, 88]})
+        # Waits for a key, then a menu: its effects are parts of their own. Lines need not be in order
+        self.assertEqual(keys("""30 GOTO 20
+            10 PLAY "C":IF INKEY$="" THEN 10
+            20 K$=INKEY$:ON VAL(K$) GOSUB 100,200:GOTO 20
+            200 SOUND 440,18.2,128,2:RETURN
+            100 FOR F=200 TO 400 STEP 100:SOUND F,1:NEXT:RETURN"""), {"From the start": [84], "Line 100": [55, 62, 67], "Line 200": [69]})
+        got = self.listen('10 PLAY "T60 L4 MLC MNC MSC C.. P2. N25 O6B","V128 O0C","","O5>L=N;C"',
+                          '10 SOUND 1000,18.2:SOUND 500,18.2,255,3:PLAY "T60MLC"',        # PLAY cuts the last SOUND off
+                          '10 SOUND 440,18.2,0:SOUND 440,18.2')
+        self.assertEqual(got[0]["From the start"], sorted([
+            (0, 1, 84, 1, 127), (1, 1.875, 84, 1, 127), (2, 2.75, 84, 1, 127), (3, 4.312, 84, 1, 127), (7.75, 8.5, 60, 1, 127),
+            (8.75, 9.5, 111, 1, 127), (0, .438, 36, 2, 64), (0, .438, 108, 4, 127)]))
+        self.assertEqual(got[1]["From the start"], [(0, 1, 83, 1, 127), (1, 2, 84, 1, 127)])
+        self.assertEqual(got[2]["From the start"], [(1, 2, 69, 1, 127)])
+
+    def test_basic_not_found(self):
+        got = self.listen('10 PRINT "PLAY"', "hello", b"\xFE123", basic.to_program(b'10 PLAY "C"\n')[0][:9], '10 END\n20 PLAY "C"',
+                          '10 PLAY "C":X=USR(3):Y=PEEK(4)+FNA(2):PLAY "D"')
+        self.assertEqual([g if isinstance(g, str) else len(g["From the start"]) for g in got], [
+            "this program has no PLAY or SOUND lines", "not a BASIC program", "this program was saved with ,P (protected). Save it without P",
+            "damaged program: it ends too early", "its PLAY and SOUND lines need something that only happens on a Mindset", 2])
+
+    def test_basic_words(self):
+        """The page and basic.py know the same words."""
+        got = self.js("return Object.entries(Mindset.TOKENS);")
+        self.assertEqual({w: int(n) for n, w in got}, {w: int.from_bytes(t, "big") for w, t in basic.TOKENS.items()})
+
+    def test_song_to_midi(self):
+        """Songs become MIDI files with their beats, and come back the same."""
+        got = self.js("""return ["tempo 90\\nvolume 255\\n1: C4/.5 R E4/1.5\\n4: G2/.3333 A2/.6667", "mode 3\\ntempo 400\\nvolume 128\\n6: C6 D6"].map(t =>
+            Array.from(Mindset.songMidi(Mindset.parseSong(t))));""")
+        notes = lambda m: [(round(a * m[1] / 60, 2), round(b * m[1] / 60, 2), key, loud // 12700, ch) for a, b, key, loud, ch, _ in sorted(midi.read_notes(bytes(m[0]))[0])]
+        self.assertEqual(notes((got[0], 90)), [(0, .33, 43, 127, 4), (0, .5, 60, 127, 1), (.33, 1, 45, 127, 4), (1.5, 3, 64, 127, 1)])
+        self.assertEqual(notes((got[1], 400)), [(0, 1, 84, 64, 6), (1, 2, 86, 64, 6)])
+        both = self.js("""return %s.flatMap(d => { let s; try { s = Mindset.midiSong(new Uint8Array(d)); } catch (e) { return []; }
+                return [[s.notes.map(([v, a, b, n]) => [a / 59.94, b / 59.94, Math.round(69 + 12 * Math.log2(n / Mindset.DIVISOR[1] / 440)), v]),
+                         Array.from(Mindset.songMidi(s))]]; });""" % json.dumps([list(d) for d, _ in self.midi_files()]))
+        self.assertGreater(len(both), 50)
+        for i, (want, data) in enumerate(both):
+            have = sorted((ch, a, b, key) for a, b, key, _, ch, _ in midi.read_notes(bytes(data))[0])
+            want = sorted((v, a, b, key) for a, b, key, v in want)
+            self.assertEqual([(n[0], n[3]) for n in want], [(n[0], n[3]) for n in have], i)
+            for old, new in zip(want, have):
+                self.assertAlmostEqual(old[1], new[1], delta=.002, msg=i)
+                self.assertAlmostEqual(old[2], new[2], delta=.002, msg=i)
+
     def test_midi_channels(self):
         note = b"\x00%c\x45\x40\x60%c\x45\x00"
         data = smf(note % (0x90, 0x80), note % (0x99, 0x89) * 2, note % (0x92, 0x82))
@@ -793,6 +884,15 @@ class Emulator(unittest.TestCase):
             page = f.read()
         self.assertIn('getItem("mindset-try")', page)
         self.assertIn('setItem("mindset-try"', parts.pop())
+
+    def test_record(self):
+        """The page only calls what the machine inside it has, and it can record notes."""
+        with open(os.path.join(TOOLS, "emulator.html"), encoding="utf-8") as f:
+            page = f.read()
+        calls = set(re.findall(r"\bX\.(\w+)\(", page))
+        self.assertLessEqual({"record", "record_len", "read_midi", "run_frame"}, calls)
+        wasm = base64.b64decode(max(re.findall(r"[A-Za-z0-9+/=]{1000,}", page), key=len))
+        self.assertEqual([c for c in calls if bytes((len(c),)) + c.encode() not in wasm], [])
 
     def test_try_disk(self):
         """The Disk Builder hands over a whole disk, and the emulator knows both kinds."""
