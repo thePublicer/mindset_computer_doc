@@ -295,7 +295,14 @@ All the failures were on pages 1 to 3 of the test, and one more in MAME on page 
 
 For "Directions" both repairs are our own guess at how the chip works.
 
-**A fault in the test itself:** copies from before 29 December 2026 sometimes say `FAIL 10  found 0002 not 0000` at "String instructions". It happened when an interrupt came right after the last byte of a copy, in 1 of 40 runs in Mindset_Rust. The new version was right in all 40. The test disk has it from version 4 on.
+**Two faults in the test itself.** Copies from before 29 December 2026 sometimes gave a `FAIL` that is none. Both came from an interrupt at just the wrong moment, and could happen on a real Mindset too:
+
+| False alarm | How often in Mindset_Rust | Why |
+| :--- | :--- | :--- |
+| String instructions, `FAIL 10  found 0002` | 3 of 60 runs | The interrupt came right after the last byte of a copy, so it returned to the next instruction |
+| Count above the maximum, `FAIL 1  found 0020` | 2 of 75 runs | In text mode, the BIOS's flyback interrupt can take 11 ms. Meanwhile the timer reached its maximum |
+
+From version 5 on, the test disk has neither. The [Result Reader](https://thepublicer.github.io/mindset_computer_doc/tools/results.html) knows both.
 
 | Failed test | Mindset_Rust before the repair | MiSTer core `de1e647` | What happened |
 | :--- | :--- | :--- | :--- |
@@ -429,6 +436,7 @@ Run it from a cartridge or from plain MS-DOS, without programs that stay in memo
 | How | What |
 | :--- | :--- |
 | **In Mindset_Rust** | All five pages, on BIOS 1.07 and 2.10, from both cartridge slots. Pages 1 to 4 from MS-DOS in an earlier version, page 5 from MS-DOS on both. Someone holding the space bar was simulated |
+| **At random moments** | 190 runs of pages 1 to 4 and 40 of page 5 in Mindset_Rust 0.1.4, each page started at another moment, on BIOS 1.07 and 2.10. Every one passed. This was done with the version of test disk 5, and it found the [second false alarm](#results-so-far). The space bar and the two values that need it were left out |
 | **Repeated** | 38 single pages of the first four, started at different moments, on both BIOS versions in a corrected copy of Mindset_Rust (see below). Every one passed |
 | **In the simulator of the MiSTer core** | All five pages, on BIOS 1.07 and 2.10, with the three repairs. Page 5 ran just before two of its measured values were corrected. We measured those two again alone. Not on a real MiSTer |
 | **With 32 KB of memory** | All five pages, in the same corrected copy |

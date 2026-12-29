@@ -106,6 +106,7 @@ now:    push    dx
         push    word [es:6Ch]
         in      ax,dx
         pop     dx
+        times 4 nop                     ; if it has just started again, its interrupt comes now
         cmp     dx,[es:6Ch]             ; an interrupt in between
         jne     .again
         push    ax

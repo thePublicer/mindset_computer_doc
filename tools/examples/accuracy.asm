@@ -1259,17 +1259,19 @@ t_beyond:
 .wait:  inw     T1_COUNT
         cmp     ax,0FF00h
         jae     .wait
-        sti
         mov     bx,ax
         inw     T1_CONTROL
+        sti                             ; the BIOS's flyback interrupt can take 11 ms: until 4000h
         and     ax,20h
         is      ax,0                    ; 1: it went through 0 without a sign
         near_to bx,64,64
         mov     ax,0C001h               ; maximum 0 is 65536
         xor     bx,bx
         mov     cx,0FF00h
+        cli                             ; an interrupt could last until it is through
         call    start_timer
         inw     T1_CONTROL
+        sti
         and     ax,20h
         is      ax,0
 .again: inw     T1_COUNT
@@ -3113,6 +3115,7 @@ now:    push    bx
 .again: mov     bx,[es:6Ch]
         mov     cx,[es:6Eh]
         inw     T0_COUNT
+        times 4 nop                     ; if it has just started again, its interrupt comes now
         cmp     bx,[es:6Ch]
         jne     .again
         push    ax

@@ -88,7 +88,7 @@ The program is [`examples/setnvram.asm`](../examples/setnvram.asm). Assembled as
 ./testdisk.py test.img
 ```
 
-One 360 KB floppy image for owners of a real Mindset. It starts by itself from drive A, without MS-DOS. `TEST` on it shows a menu, runs the hardware tester, the accuracy test, the graphics speed test, a mouse test and four small programs, and writes what they show to `RESULT.TXT` on the disk. [Testing on a Real Mindset](../../docs/real-mindset-testing.md) shows every step.
+One 360 KB floppy image for owners of a real Mindset, also [ready to download](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-5/test.img). It starts by itself from drive A, without MS-DOS. `TEST` on it shows a menu, runs the hardware tester, the accuracy test, the graphics speed test, a mouse test and four small programs, and writes what they show to `RESULT.TXT` on the disk. [Testing on a Real Mindset](../../docs/real-mindset-testing.md) shows every step.
 
 [`results.html`](https://thepublicer.github.io/mindset_computer_doc/tools/results.html), the Result Reader, explains such a file: which open questions it answers, what failed, and how each value compares with three emulators. It also takes the image of the whole disk, and saves a report. It works offline, from your copy of this folder.
 

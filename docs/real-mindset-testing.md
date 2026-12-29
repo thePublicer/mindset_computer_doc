@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Nothing the [tools](../tools/README.md) here make has been tried on a real Mindset. It all ran in an emulator, [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust). If you have the machine, this page takes you through a test, from harmless to risky. **You can stop after any step.** Even the first three answer a lot. [What We Still Don't Know](open-questions.md) lists what we hope to learn.
+Nothing the [tools](../tools/README.md) here make has been tried on a real Mindset. It all ran in an emulator, [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust). If you have the machine, this page takes you through a test, from harmless to risky. For only the test disk, the short page [Help Us Test](help-us-test.md) is enough. **You can stop after any step.** Even the first three answer a lot. [What We Still Don't Know](open-questions.md) lists what we hope to learn.
 
 | Step | You need | Risk |
 | :--- | :--- | :--- |
@@ -34,7 +34,7 @@ After a while the turning MINDSET logo should appear. If you get the System Conf
 
 ## 2. Make the Test Disk
 
-One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), the [graphics speed test](graphics-speed.md), a mouse test and four small programs. It writes the results to a file by itself. You need Python 3. From the repository root:
+One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), the [graphics speed test](graphics-speed.md), a mouse test and four small programs. It writes the results to a file by itself. **[Download `test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-5/test.img)**, or make the same file yourself with Python 3. From the repository root:
 
 ```bash
 tools/testdisk.py test.img
@@ -118,7 +118,7 @@ If a test fails, run it again. A real machine can have a real fault, but the tes
 It begins like this. The answers are those of the emulator with BIOS 1.07:
 
 ```
-==== Mindset test disk, version 4 ====
+==== Mindset test disk, version 5 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1065

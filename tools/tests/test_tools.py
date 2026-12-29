@@ -410,6 +410,16 @@ class TestDisk(unittest.TestCase):
             self.assertTrue(name in ("MINIDOS.SYS", "TEST.COM", "README.TXT") or name.encode() + b"\0" in testdisk.MENU, name)
         self.assertTrue(all(len(line) < 80 for line in testdisk.README.splitlines()))
 
+    def test_download(self):
+        """The documents link to the release of this version, and the disk is always the same."""
+        version = re.search(rb"test disk, version (\d+) ====", testdisk.MENU).group(1).decode()
+        for name in ("help-us-test.md", "real-mindset-testing.md"):
+            with open(os.path.join(TOOLS, "..", "docs", name), encoding="utf-8") as f:
+                self.assertEqual(set(re.findall(r"download/test-disk-(\d+)/test\.img", f.read())), {version}, name)
+        with mock.patch("time.time", return_value=1.8e9):
+            later = testdisk.image()
+        self.assertEqual(testdisk.image(), later)
+
     def test_starts_by_itself(self):
         disk = testdisk.image()
         self.assertEqual(len(disk), 368640)
@@ -447,19 +457,20 @@ class ResultReader(unittest.TestCase):
 
     def test_faults(self):
         text = self.sample
-        for a, b in (("sum 8E78", "sum 1234"), ("version 4", "version 3"), ("0340 = 832", "0045 = 69"),
+        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 5", "disk, version 3"), ("0340 = 832", "0045 = 69"),
                      ("String instructions                           pass", "String instructions                           FAIL 10  found 0002 not 0000"),
+                     ("Count above the maximum, maximum 0            pass", "Count above the maximum, maximum 0            FAIL 1  found 0020 not 0000"),
                      ("Directions                                    pass", "Directions                                    FAIL 3  found 1111 not 1122")):
             self.assertIn(a, text)
             text = text.replace(a, b)
         text += "\n**** Picture\n(a picture)\nSeen: WRONG. No red\n\n**** Undocumented behavior\n"
         got = self.js(text.encode(), "return [R.problems(r), R.questions(r, S), R.report(r, S)];")
-        for part, words in zip(got[0], ("sum 1234", "stopped in the part", "false alarm", "Directions", "No red")):
+        for part, words in zip(got[0], ("sum 1234", "stopped in the part", "false alarm", "false alarm", "Directions", "No red")):
             self.assertIn(words, part)
-        self.assertEqual(len(got[0]), 5)
+        self.assertEqual(len(got[0]), 6)
         by = {q["question"]: q for q in got[1]}
         self.assertEqual(by["How does the graphics chip copy from right to left?"]["same"], ["MAME 0.289"])
-        self.assertIn("77 passed, 1 failed: Directions", by["Are the expected answers of the accuracy test right?"]["answer"])
+        self.assertIn("76 passed, 1 failed: Directions", by["Are the expected answers of the accuracy test right?"]["answer"])
         self.assertIn("| 6 | Right to left: words written | 0045 | 0340 | 0340 | 0045 |", got[2])
 
     def test_disk(self):

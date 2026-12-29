@@ -728,7 +728,7 @@ missing_text    db 'The program did not start. Is the test disk still in its dri
                 db 'Any key: go on$'
 bye_text        db 'Your results are in RESULT.TXT on this disk. Thank you!',13,10,'$'
 
-head_text       db '==== Mindset test disk, version 4 ====',13,10,'$'
+head_text       db '==== Mindset test disk, version 5 ====',13,10,'$'
 star_text       db 13,10,'**** $'
 note_title      db 13,10,'**** Note',13,10,'$'
 yes_text        db 'Seen: right',13,10,'$'

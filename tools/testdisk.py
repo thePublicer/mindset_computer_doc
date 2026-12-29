@@ -59,9 +59,9 @@ MENU = zlib.decompress(base64.b64decode(
     "W1dkoyKNO48Ae0ZSLSmNUzKwpQwT/TvML20gWhhqra/CG9BAqCOgNVXEO0nLyJKeVoCJlRlIaV2WUrlKJgTLziVuSCJL3LnpCBcl"
     "WLGLw9O4kl1B5kVZ74CWlSdkPedWk07GyKZKpBzJqCcImX4hHC0CcvYQ0x2EjkmJFKKmjm7CCdJApBbSdHbQpqINFiQ6ftVHEW9d"
     "7ssg7g60tAT8cO5ksppBBk1iwI/XrG/FnVvAS0RSCYRJOoKWJzEIYPxf00N9KkAn7Ru/e35YlWMGFrU+6uJGmJWmnIRxuOkiDk09"
-    "h6VRSVEr9I2S5rOytBgr4xWipFw6XL6/AABGNcRbCWPTigijpPEFWgErlQfzrzpfLipoYQP8cLcCvQvzcimoH4OkhgL71mFiAYa1"
+    "h6VRSVEr9I2S5rOytBgr4xWipFw6XL6/AABGNcRbCWPTigijpPEFWgErlQfzrzpfLipoYQP8cLcCvQvzcimoH4OkhgL71mNiAYa1"
     "vhvghy/cYXzI8DZO+5aqvrTa0dfb0y7iyuqC0vC5bWWmftzWG8cyHKY6Fq6TcNY9rq4ndvBBUGlfUlM4ZOAvRWY5BwDRLWc0IPe6"
-    "zi3XBwmo6HcsJUsGP11t6QAXUFQCOVcy5E0XnDvwpwEypAYxDU7MNS0BWGD6vLYtTD8ICB1A6HfwX/R2+NeXJn/9av8HGESKYg=="))
+    "zi3XBwmo6HcsJUsGP11t6QAXUFQCOVcy5E0XnDvwpwEypAYxDU7MNS0BWGD6vLYtTD8ICB1A6HfwX/R2+NeXJn/9av8HGUiKYw=="))
 MINIDOS = zlib.decompress(base64.b64decode(
     "eNrtVn9sE9cd/7539p394hgrpF6gUXJVl9NCUYYnLVq8QGFdMtISahTSJkqhRCRZMrSEnc8EEH/YM9t8OPOqqmo7df3DcjVp"
     "wB8hYpJdusTpgY3KrDhCQ5lYuxRCeelVVUg0cALk9i4JHX/sr2l/8v3j3vu++/7+ft59Ty9/o7lp949bGvaKgDECfBjy+CEG"
@@ -173,7 +173,7 @@ def files():
 
 def image():
     """The whole disk. Its boot sector starts MINIDOS.SYS, so it needs no MS-DOS."""
-    now = time.time()
+    now = time.mktime((2026, 12, 28, 12, 0, 0, 0, 0, -1))      # always the same disk, byte for byte
     disk = makedisk.create([(name, data, now) for name, data in files()])
     return MINIDOS[:makedisk.SECTOR] + disk[makedisk.SECTOR:]
 

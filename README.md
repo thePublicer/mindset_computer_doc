@@ -24,7 +24,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | Draw, make sounds, or build a cartridge or disk without typing commands | [Browser tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html) |
 | Show a picture on a Mindset | [Picture converter](tools/guides/graphics.md#picture-converter) |
 | Copy files to or from a Mindset or a floppy image | [Mindset Commander](tools/guides/disks-and-cable.md#mindset-commander) |
-| Test a real Mindset | [Testing on a Real Mindset](docs/real-mindset-testing.md) |
+| Help us with a real Mindset, in half an hour | [Help Us Test](docs/help-us-test.md) |
 | Save old disks | [Floppy Preservation Guide](docs/floppy-preservation.md) |
 | Repair a Mindset | [Repair Guide](docs/repair-guide.md) |
 | Find out why something does not work | [Troubleshooting](docs/troubleshooting.md) |
@@ -92,6 +92,7 @@ For owners of a real Mindset, its disks and its cartridges.
 | Document | Contents |
 | :--- | :--- |
 | [**Repair Guide**](docs/repair-guide.md) | What to check when a Mindset does not start: voltages, what each error message means, which chip to suspect, and how to find a bad memory chip |
+| [**Help Us Test**](docs/help-us-test.md) | One short page for owners of a Mindset: download a disk, press six keys, send us the results |
 | [**What We Still Don't Know**](docs/open-questions.md) | Every open question about the Mindset, what we have so far, and which test or measurement would answer it |
 | [**Testing on a Real Mindset**](docs/real-mindset-testing.md) | For owners of a Mindset: how to try the tools on the real machine, step by step from harmless to risky, and what to report |
 | [**Cartridge Maker's Guide**](docs/cartridge-guide.md) | How to build a real cartridge: the 44-contact connector, which chips to use and how to wire them, battery-backed memory, board size, and what to check when it does not start |
