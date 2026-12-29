@@ -216,7 +216,8 @@ def number_token(text):
     before, _, after = digits.partition(b".")
     value = Fraction(int(before + after or b"0"), 10 ** len(after))
     if letter:
-        value *= Fraction(10) ** int(power if power.strip(b"+-") else b"0")
+        power = int(power if power.strip(b"+-") else b"0")
+        value *= Fraction(10) ** max(-1000, min(1000, power))   # far beyond every number of BASIC
     double = mark == b"#" or letter == b"D" or (
         mark != b"!" and len((before + after).lstrip(b"0")) > 7)
     return (b"\x1F" + to_float(value, 8) if double else b"\x1D" + to_float(value, 4)), used

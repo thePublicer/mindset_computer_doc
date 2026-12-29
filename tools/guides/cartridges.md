@@ -48,6 +48,8 @@ The floppy starts like the [test disk](bios-and-testing.md), without MS-DOS. Its
 
 ## The cookbook disk
 
+**[Download `cookbook.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/cookbook-1.0/cookbook.img)**, or build it yourself:
+
 ```bash
 ./cookdisk.py cookbook.img
 mindset --bios boot.rom --floppy-a cookbook.img

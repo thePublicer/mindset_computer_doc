@@ -26,7 +26,7 @@ BASIC came on its own disk, "GW-BASIC 2.01, Version V1.01". Start MS-DOS, put th
 
 `Ctrl`+`Break` stops a running program. If the screen is left in a strange mode, type `SCREEN 0`.
 
-You can also write programs [on a modern computer](#writing-on-a-modern-computer).
+You can also write programs [on a modern computer](#writing-on-a-modern-computer), in your web browser.
 
 ---
 
@@ -229,7 +229,9 @@ BASIC's own disk has two more examples from Mindset: `AT.BAS` and `SATURN.BAS`.
 
 ## Writing on a Modern Computer
 
-BASIC saves programs in a packed form that a text editor cannot read. [`basic.py`](../tools/guides/programming.md#basic-programs) turns them into text and back:
+The [BASIC Editor](https://thepublicer.github.io/mindset_computer_doc/tools/basiceditor.html) runs in your web browser. It has the programs of this page as examples, and saves yours on a floppy image. [How it works](../tools/guides/programming.md#basic-editor-in-the-browser).
+
+**On the command line:** BASIC saves programs in a packed form that a text editor cannot read. [`basic.py`](../tools/guides/programming.md#basic-programs) turns them into text and back:
 
 ```bash
 tools/basic.py saturn.bas -o saturn.txt

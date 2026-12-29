@@ -3122,6 +3122,114 @@ class Basic(unittest.TestCase):
                 basic.main()
 
 
+class BasicEditor(unittest.TestCase):
+    """basiceditor.html has its own copy of basic.py; the programs must be the same."""
+    @classmethod
+    def setUpClass(cls):
+        cls.core = page_core("basiceditor.html") + "\nconst fail = f => { try { return f(); } catch (e) { return {error: e.message}; } };"
+
+    def js(self, body, **data):
+        return run_js(self, self.core + "\nconst D = %s;" % json.dumps(data), body)
+
+    def python(self, text):
+        try:
+            data, warnings = basic.to_program(text)
+            return {"data": list(data), "text": [line.decode("cp437") for line in basic.to_text(data)], "warnings": warnings}
+        except ToolError as e:
+            return {"error": str(e)}
+
+    def compare(self, texts):
+        """All programs, one after the other, must give the same bytes, listing, warnings or error."""
+        got = self.js("""return D.texts.map(t => fail(() => { const data = Basic.toProgram(t);
+            return {data: Array.from(data), text: Basic.toText(data).map(Basic.toUnicode), warnings: Basic.build(t).problems.map(p => p.text)}; }));""", texts=texts)
+        for text, page in zip(texts, got):
+            want = self.python(text.encode("cp437"))
+            if "warnings" in want:                          # the page sorts by row, basic.py by number
+                want["warnings"].sort()
+                page.get("warnings", []).sort()
+            self.assertEqual(page, want, text)
+
+    def test_same_programs(self):
+        with open(os.path.join(TOOLS, "examples", "catch.txt"), encoding="utf-8") as f:
+            texts = [f.read()]
+        with open(os.path.join(TOOLS, "..", "docs", "basic-guide.md"), encoding="utf-8") as f:
+            texts += re.findall(r"```basic\n(.*?)```", f.read(), re.S)
+        texts += ["".join("%d %s\n" % (i * 10, t) for i, t in enumerate(Basic.REAL)), "30 GOTO 10\r\n20 GOSUB 99\r\n", '10 PRINT "\u00e9\u2591"']
+        self.compare(texts)
+
+    def test_same_mistakes(self):
+        for text, page in (("10 CLS\nPRINT", None), ("10 CLS\n10 CLS", None), ("65530 CLS", None), ("10 GOTO 70000", None), ("10 A=&8", None),
+                           ("10 A=&H12345", None), ("10 A=1E99", None), ("10 " + "A" * 300, None), ("10 A=1E99999999", None), ("10 A=1E99:B=1D-99999999", None)):
+            got = self.js("return fail(() => Basic.toProgram(D.text));", text=text)
+            self.assertEqual(got["error"], page or self.python(text.encode())["error"])
+
+    def test_random_lines(self):
+        """Lines put together from pieces, most of them nonsense that BASIC would still store."""
+        dice = random.Random(7)
+        pieces = list(basic.TOKENS) + [" ", " ", " ", ":", ",", ";", "(", ")", "$", "%", "!", "#", '"', '"a: b"', "'", "?", "&H1F", "&17", "&", "GO TO ", "go sub",
+                                       "x", "Score.1", "AB 12", "fnA", "10", "100", " 20", "1 000", "32768", "255", "256", "1.5", ".", "1.2.3", "1E5", "2d-3", "1E", "3 E",
+                                       "12345678", "0.000012", "7#", "8!", "9%", "\u00e9", "\u2592", "print", "Rem"]
+        texts = []
+        for _ in range(40):
+            texts.append("".join("%d %s\n" % (10 * i, "".join(dice.choices(pieces, k=dice.randrange(1, 9)))) for i in range(1, 60)))
+        self.compare(texts)
+        numbers = ["%d%s%d" % (dice.randrange(1, 10 ** dice.randrange(1, 18)), dice.choice("ED"), dice.randrange(-36, 20)) for _ in range(600)]
+        self.compare(["".join("%d A=%s\n" % (i + 1, n) for i, n in enumerate(numbers))])
+
+    def test_saved_programs(self):
+        whole = basic.to_program(b"10 A=1.5")[0]
+        bad = [b"\xFE12", b"MZ", whole[:-5], whole[:8], whole.replace(b"A", b"\x80")]
+        got = self.js("return D.bad.map(d => fail(() => Basic.toText(Uint8Array.from(d))));", bad=[list(d) for d in bad])
+        for data, page in zip(bad, got):
+            with self.assertRaises(ToolError) as e:
+                basic.to_text(data)
+            self.assertEqual(page, {"error": str(e.exception)})
+
+    def test_renumber(self):
+        text = """5 ON A GOTO 7, 30,99:rem goto 7
+7 IF A=7 THEN 30 ELSE PRINT 7:GO SUB  30
+30 'Hi 7
+31 DATA 7, 30: RESTORE 30:ON ERROR GOTO 0:PRINT "GOTO 7":IF ERL=7 THEN  5
+"""
+        got = self.js("""return [Basic.renumber(D.text), Basic.renumber(D.text, 1000, 5), [5, 7, 30, 31, 65529].map(n => Basic.between(D.text, n)),
+            fail(() => Basic.renumber("1 A=&8")), fail(() => Basic.renumber(D.text, 65520)), fail(() => Basic.renumber(""))];""", text=text)
+        self.assertEqual(got[0], """10 ON A GOTO 20, 30,99:rem goto 7
+20 IF A=7 THEN 30 ELSE PRINT 7:GO SUB  30
+30 'Hi 7
+40 DATA 7, 30: RESTORE 30:ON ERROR GOTO 0:PRINT "GOTO 7":IF ERL=20 THEN  10
+""")
+        self.assertTrue(got[1].startswith("1000 ON A GOTO 1005, 1010,99:"))
+        self.assertEqual(got[2], [6, 17, None, 41, None])
+        self.assertTrue(all("error" in x for x in got[3:]), got[3:])
+
+    def test_editor(self):
+        got = self.js("""const rows = ["10 PRINT \\"A\\":GOTO 20 'x", "  20 OBJECT 1,3=X", "PRINT", "", "30 A=&9", "40 A=\u201Chi\u201D"];
+            return [rows.map(r => Basic.parts(r).map(([k, a, b]) => k + "=" + r.slice(a, b))), Basic.build(rows.join("\\n")).problems, Basic.fromUnicode("\u201Chi\u201D"),
+                    Basic.read(Uint8Array.from([49, 32, 63, 0xC3, 0xA9, 13, 10, 0x1A, 0])), Basic.read(Uint8Array.from([49, 32, 63, 0x82, 13, 10])),
+                    fail(() => Basic.read(Uint8Array.from([77, 90, 0, 1]))), Basic.build("").lines];""")
+        self.assertEqual(got[0], [["line=10", "sign= ", "word=PRINT", "sign= ", 'string="A"', "sign=:", "word=GOTO", "sign= ", "jump=20", "sign= ", "remark='x"],
+                                  ["line=  20", "sign= ", "own=OBJECT", "sign= ", "number=1", "sign=,", "number=3", "sign==", "name=X"], ["wrong=PRINT"], [],
+                                  ["line=30", "sign= ", "name=A", "sign==", "wrong=&9"], ["line=40", "sign= ", "name=A", "sign==", "string=\u201chi\u201d"]])
+        self.assertEqual([(p["row"], p["bad"]) for p in got[1]], [(3, True), (5, True)])
+        self.assertEqual(got[2:5], ['"hi"', "1 ?\u00e9\n", "1 ?\u00e9\n"])
+        self.assertIn("error", got[5])
+        self.assertEqual(got[6], 0)
+
+    def test_parts_from_elsewhere(self):
+        """The disk engine is the Disk Builder's, and the examples are those of the guide."""
+        with open(os.path.join(TOOLS, "basiceditor.html"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertEqual(re.search(r'<script id="disk-core">(.*?)</script>', page, re.S).group(1), page_core("diskbuilder.html"))
+        with open(os.path.join(TOOLS, "examples", "catch.txt"), encoding="utf-8") as f:
+            known = [f.read()]
+        with open(os.path.join(TOOLS, "..", "docs", "basic-guide.md"), encoding="utf-8") as f:
+            known += re.findall(r"```basic\n(.*?)```", f.read(), re.S)
+        examples = dict(re.findall(r'<script type="text/plain" id="ex-(\w+)">\n(.*?)</script>', page, re.S))
+        self.assertEqual(set(examples), set(re.findall(r'<option value="(\w+)">', page)))
+        for name, text in examples.items():
+            self.assertIn(text, known, name)
+
+
 class GameLoader(unittest.TestCase):
     def disk(self):
         """A made-up game disk: a boot sector, other sectors and a second track."""

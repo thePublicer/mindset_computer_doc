@@ -8,7 +8,7 @@ Run any command-line tool with `--help` for its options.
 
 ## In the browser
 
-**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, cartridge builder, disk builder and an emulator to try the results. **Try it** in a tool shows your work on an emulated Mindset at once. There is nothing to install, and your files stay on your computer.
+**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, BASIC editor, cartridge builder, disk builder and an emulator to try the results. **Try it** in a tool shows your work on an emulated Mindset at once. There is nothing to install, and your files stay on your computer.
 
 They also work offline: open `start.html` from your copy of this folder.
 
@@ -98,6 +98,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | Tool | What it does |
 | :--- | :--- |
 | [`debugger.py`](debugger.py) | Stop a program on the Mindset, step through it, look at its memory, find out what makes it slow, and save its screen as a PNG, all from this computer |
+| [`basiceditor.html`](basiceditor.html) | Write BASIC programs in a web browser, and save them on a floppy image ([how](guides/programming.md#basic-editor-in-the-browser)) |
 | [`basic.py`](basic.py) | Turn saved GW-BASIC programs into text and back |
 | [`disasm.py`](disasm.py) | Disassemble programs and ROMs, with BIOS calls and ports named |
 
@@ -129,7 +130,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`makegames.py`](makegames.py) | The three games of the tutorials as cartridges, programs and a floppy that starts by itself |
-| [`cookdisk.py`](cookdisk.py) | A floppy that starts by itself and shows the 16 examples of the [BIOS Cookbook](../docs/bios-cookbook.md) with their sources ([how](guides/cartridges.md#the-cookbook-disk)) |
+| [`cookdisk.py`](cookdisk.py) | A floppy that starts by itself and shows the 16 examples of the [BIOS Cookbook](../docs/bios-cookbook.md) with their sources ([how](guides/cartridges.md#the-cookbook-disk), [download](https://github.com/thePublicer/mindset_computer_doc/releases/download/cookbook-1.0/cookbook.img)) |
 | [`testdisk.py`](testdisk.py) | One floppy that starts by itself, tests a real Mindset and writes the results to a file |
 | [`results.html`](results.html) | Reads that file in a web browser: which open questions it answers, and how it compares with the emulators ([how](../docs/real-mindset-testing.md#4-send-the-results)) |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |

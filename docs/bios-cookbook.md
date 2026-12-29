@@ -2,7 +2,7 @@
 
 Short pieces of assembly to copy into your own program: draw, write, move, make a sound, read the mouse. Each one uses the Mindset's own calls, `INT EFh` for graphics and `INT EEh` for the rest. What every call does is in the [BIOS Reference](bios-reference.md).
 
-**See them run:** the [cookbook disk](../tools/guides/cartridges.md#the-cookbook-disk) shows all 16 from a menu, with their sources.
+**See them run:** the [cookbook disk](../tools/guides/cartridges.md#the-cookbook-disk) shows all 16 from a menu, with their sources. You can [download it](https://github.com/thePublicer/mindset_computer_doc/releases/download/cookbook-1.0/cookbook.img).
 
 New to all this? Start with [Your First Game](first-game.md).
 

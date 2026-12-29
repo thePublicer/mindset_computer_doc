@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset BASIC Editor</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 72px; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 0; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+#work { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
+@media (max-width: 860px) { #work { grid-template-columns: minmax(0, 1fr); } }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 12px 14px 14px; margin-bottom: 14px; }
+/* The colored text lies under a see-through text field with exactly the same letters. */
+#paper { position: relative; height: 62vh; min-height: 320px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--screen); margin-bottom: 14px; }
+main.over #paper { border-color: var(--accent); }
+#text, #colors { position: absolute; inset: 0; margin: 0; padding: 12px 14px; border: 0; width: 100%; height: 100%; tab-size: 8;
+  font: 15px/1.55 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0; white-space: pre; }
+#colors { overflow: hidden; color: #eceae4; pointer-events: none; }
+#text { overflow: auto; resize: none; background: transparent; color: transparent; caret-color: #fff; outline-offset: -2px; }
+#text::selection { background: #5b7fd099; color: transparent; }
+#colors b { font-weight: 400; }
+.line { color: #8d93a1; } .word { color: #7fc4ff; } .own { color: #ff9ddb; } .string { color: #a5e075; } .number { color: #ffc66d; }
+.jump { color: #ffc66d; text-decoration: underline; } .remark { color: #8d93a1; font-style: italic; } .wrong { background: #a3126f88; }
+ul { margin: 0; padding: 0; list-style: none; }
+#problems li + li { margin-top: 4px; }
+#problems button, #words button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 3px 0; overflow-wrap: anywhere; }
+#problems button:hover, #words button:hover { color: var(--accent); }
+#words code { font: 13px ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; } #words span { display: block; font-size: 13px; color: var(--soft); }
+#programs { margin-top: 8px; } #programs li { margin-top: 6px; }
+kbd { font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--case); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; overflow-wrap: anywhere; }
+ol { margin: 0; padding-left: 20px; } ol li + li { margin-top: 6px; }
+details + details { margin-top: 8px; } summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a></p>
+  <h1>Mindset BASIC Editor</h1>
+  <p class="soft">Write programs for the 1984 Mindset's own GW-BASIC, and save them on a floppy image.</p>
+  <div class="row bar">
+    <button id="open" title=".BAS, text, or a disk image">Open</button>
+    <label>Example <select id="example"><option value="">Choose<option value="colors">16 colors<option value="ball">Moving ball<option value="hit">Collision<option value="tune">Music<option value="stick">Joystick<option value="catch">Game: Catch</select></label>
+    <button id="renumber" title="New line numbers: 10, 20, 30 … GOTO and GOSUB follow">Renumber</button>
+    <span class="gap"></span>
+    <label>Name <input type="text" id="name" size="9" maxlength="8" value="GAME" autocapitalize="characters" spellcheck="false"></label>
+    <button id="try" title="Puts the disk into the emulated Mindset in your browser">Try it</button>
+    <button class="main" id="disk" title="A floppy image with this program on it">Save disk</button>
+    <button id="bas" title="For LOAD and RUN">Save .BAS</button>
+    <button id="txt" title="Plain text, for other editors">Save text</button>
+  </div>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="file" accept=".bas,.txt,.img,.ima,.dsk,.imd" hidden>
+
+  <div id="work">
+    <div id="paper"><pre id="colors" aria-hidden="true"></pre><textarea id="text" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Program"></textarea></div>
+    <div>
+      <section class="panel"><h2 id="count"></h2><ul id="problems"></ul></section>
+      <section class="panel"><h2>Disk</h2><p id="disk-info"></p><ul id="programs"></ul>
+        <p style="margin-top:8px"><button id="blank">Use a new disk</button></p></section>
+      <section class="panel"><h2>Run it on a Mindset</h2>
+        <ol>
+          <li>Start MS-DOS from drive A, with your BASIC disk in drive B.</li>
+          <li>Type <kbd>B:</kbd> and <kbd>BASIC</kbd>.</li>
+          <li>Put the disk with this program in drive B instead. <b>Try it</b> does that in the emulator.</li>
+          <li>Type <kbd id="command"></kbd></li>
+        </ol>
+        <p class="soft" style="margin-top:8px">In the browser emulator, <b>Type a line</b> below the screen is the easiest way to type.</p>
+        <p class="soft" style="margin-top:8px">BASIC stays in memory. After a change, click <b>Try it</b> again and repeat only the last step.</p>
+      </section>
+      <section class="panel"><h2>Words that only the Mindset has</h2>
+        <p class="soft" style="margin-bottom:6px">Click one to put it into the program. The <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/basic-guide.md" target="_blank">BASIC Guide</a> explains them.</p>
+        <div id="words"></div></section>
+    </div>
+  </div>
+  <p class="soft"><kbd>Return</kbd> at the end of a line writes the next line number. This page finds wrong numbers and jumps to missing lines. Other mistakes show when BASIC runs the program. Nothing is sent anywhere.</p>
+</main>
+
+<!-- The same disk engine as in diskbuilder.html. tools/tests checks that. -->
+<script id="disk-core">
+"use strict";
+var Mindset = (function () {
+  const SECTOR = 512, SIZE = 720 * SECTOR, FILL = 0xF6;
+  // bytes of a disk: cylinders, sides, sectors on a track, recording mode in .IMD files
+  const FORMATS = {163840: [40, 1, 8, 5], 184320: [40, 1, 9, 5], 327680: [40, 2, 8, 5], 368640: [40, 2, 9, 5],
+                   737280: [80, 2, 9, 5], 1228800: [80, 2, 15, 3], 1474560: [80, 2, 18, 3]};
+  // Disks without a parameter block, by the first byte of the FAT: sectors per cluster, root entries,
+  // sectors, sectors per FAT
+  const OLD = {0xFE: [1, 64, 320, 1], 0xFC: [1, 64, 360, 2], 0xFF: [2, 112, 640, 1], 0xFD: [2, 112, 720, 2]};
+  const OK = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'()-@^_`{}~";
+  const HIGH = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0";
+  const range = (n, f) => Array.from({length: n}, (_, i) => f(i));
+  const bytes = text => Array.from(text, c => c.charCodeAt(0));
+  const word = (d, at) => d[at] | d[at + 1] << 8;
+  const join = parts => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+
+  // ---- .IMD files of ImageDisk, as in imd.py
+  const isImd = d => d[0] === 73 && d[1] === 77 && d[2] === 68 && d[3] === 32;
+  function tracks(d) {
+    const end = d.indexOf(0x1A), out = [];
+    if (!isImd(d) || end < 0) throw Error("not an ImageDisk file");
+    let pos = end + 1;
+    const take = n => {
+      if (pos + n > d.length) throw Error("damaged ImageDisk file: it ends too early");
+      pos += n;
+      return d.subarray(pos - n, pos);
+    };
+    while (pos < d.length) {
+      const [, cylinder, head, count, code] = take(5);
+      if (code > 6) throw Error("damaged ImageDisk file: impossible sector size");
+      const size = 128 << code, ids = take(count), sectors = new Map(), damaged = [];
+      let copies = 0;
+      if (head & 0x80) take(count);
+      if (head & 0x40) take(count);
+      for (const id of ids) {
+        const kind = take(1)[0];
+        if (kind > 8) throw Error("damaged ImageDisk file: unknown sector type");
+        const body = kind === 0 ? null : kind % 2 ? take(size) : new Uint8Array(size).fill(take(1)[0]);
+        if (kind === 0 || kind > 4) damaged.push(id);
+        if (sectors.has(id)) copies++;
+        if (!sectors.get(id)) sectors.set(id, body);
+      }
+      out.push({cylinder, head: head & 1, size, sectors, damaged, copies});
+    }
+    return out;
+  }
+  function decode(d) {                       // {img, notes}: the sectors, and what they cannot hold
+    const found = tracks(d), shapes = new Map(), good = new Map(), notes = [];
+    for (const t of found) if (t.sectors.size > 1) {
+      const key = [Math.min(...t.sectors.keys()), t.sectors.size, t.size].join();
+      shapes.set(key, (shapes.get(key) || 0) + 1);
+    }
+    if (!shapes.size) throw Error("this ImageDisk file holds no ordinary tracks");
+    let most = "";
+    for (const [key, n] of shapes) if (!most || n > shapes.get(most)) most = key;
+    const [first, count, size] = most.split(",").map(Number), wanted = range(count, i => first + i);
+    for (const t of found) {
+      const name = `cylinder ${t.cylinder} side ${t.head}`, key = t.cylinder * 2 + t.head;
+      if (good.has(key)) throw Error(`${name} is recorded twice`);
+      const usual = t.size === size ? wanted.filter(n => t.sectors.has(n)) : [];
+      if (usual.length < 2 && count > 1) {
+        if (t.sectors.size > 1)
+          throw Error(`${name} has ${t.sectors.size} sectors of ${t.size} bytes where the rest of the disk has ${count} of ${size}; a plain image cannot hold that`);
+        if (t.sectors.size) notes.push(`${name}: an odd single sector was left out`);
+        continue;
+      }
+      const extra = t.sectors.size - usual.length + t.copies, bad = t.damaged.filter(n => usual.includes(n));
+      if (extra) notes.push(`${name}: ${extra} extra sector(s) left out, probably copy protection`);
+      if (usual.length < count) notes.push(`${name}: ${count - usual.length} sector(s) missing, probably copy protection`);
+      if (bad.length) notes.push(`${name}: sector(s) ${bad.join(", ")} could not be read properly`);
+      good.set(key, t.sectors);
+    }
+    const last = Math.max(...good.keys()) >> 1, heads = 1 + Math.max(...Array.from(good.keys(), k => k & 1));
+    const cylinders = [40, 80].find(n => last < n) || last + 1;
+    const places = range(cylinders * heads, i => [Math.floor(i / heads), i % heads]), empty = places.filter(([c, h]) => !good.has(c * 2 + h));
+    if (empty.length) notes.push(`${empty.length} track(s) were not recorded, from cylinder ${empty[0][0]}`);
+    const none = new Uint8Array(size).fill(FILL);
+    return {img: join(places.flatMap(([c, h]) => wanted.map(n => (good.get(c * 2 + h) || new Map()).get(n) || none))), notes};
+  }
+  const two = n => String(n).padStart(2, "0");
+  const imdHeader = (comment, t) => Uint8Array.from(bytes(`IMD 1.18: ${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()} `
+    + `${two(t.getHours())}:${two(t.getMinutes())}:${two(t.getSeconds())}\r\n${comment}\r\n`));
+  function encode(img, header) {
+    if (!FORMATS[img.length]) throw Error(`${img.length} bytes is not the size of a DOS floppy`);
+    const [cylinders, heads, count, mode] = FORMATS[img.length], out = [header, [0x1A]];
+    let pos = 0;
+    for (let c = 0; c < cylinders; c++) for (let h = 0; h < heads; h++) {
+      out.push([mode, c, h, count, 2], range(count, i => i + 1));
+      for (let i = 0; i < count; i++, pos += SECTOR) {
+        const sector = img.subarray(pos, pos + SECTOR);
+        if (sector.every(b => b === sector[0])) out.push([2, sector[0]]); else out.push([1], sector);
+      }
+    }
+    return join(out);
+  }
+
+  // ---- names
+  function dosName(name) {                   // the 11 letters on the disk
+    const up = name.toUpperCase(), dot = up.lastIndexOf(".");
+    const [base, ext] = dot > 0 ? [up.slice(0, dot), up.slice(dot + 1)] : dot < 0 ? [up, ""] : [up.slice(1), ""];
+    if (!base || base.length > 8 || ext.length > 3 || Array.from(base + ext).some(c => !OK.includes(c)))
+      throw Error(`"${name}" is not a DOS name. Use up to 8 letters or digits, a dot and up to 3 more`);
+    return base.padEnd(8) + ext.padEnd(3);
+  }
+  const plain = raw => (raw.slice(0, 8).trimEnd() + "." + raw.slice(8).trimEnd()).replace(/\.$/, "");
+  function shorten(name, taken) {            // a DOS name for a file that has another one
+    try { return plain(dosName(name)); } catch (e) { /* needs a new name */ }
+    const dot = name.lastIndexOf("."), clean = t => Array.from(t.toUpperCase().replace(/[ .]/g, ""), c => OK.includes(c) ? c : "_").join("");
+    const base = clean(dot > 0 ? name.slice(0, dot) : name) || "FILE", ext = dot > 0 ? clean(name.slice(dot + 1)).slice(0, 3) : "";
+    for (let n = 0; ; n++) {
+      const tail = n ? "~" + n : "", got = base.slice(0, 8 - tail.length) + tail + (ext && "." + ext);
+      if (!taken.includes(got)) return got;
+    }
+  }
+
+  // ---- MS-DOS disks, as the class Disk in makedisk.py
+  function dosTime(t) {
+    const year = Math.min(127, Math.max(0, t.getFullYear() - 1980));
+    return [t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, year << 9 | t.getMonth() + 1 << 5 | t.getDate()];
+  }
+  class Disk {
+    constructor(img) {
+      this.ninth = null;
+      const media = img.length > SECTOR ? img[SECTOR] : 0;
+      if (img.length === SIZE && media === 0xFF || img.length === SIZE / 2 && media === 0xFE) {
+        // An early DOS format on tracks of 9 sectors: DOS uses only the first 8.
+        const track = 9 * SECTOR, starts = range(img.length / track, i => i * track);
+        this.ninth = starts.map(at => img.slice(at + 8 * SECTOR, at + track));
+        img = join(starts.map(at => img.subarray(at, at + 8 * SECTOR)));
+      }
+      this.img = img = img.slice();
+      if (img.length < 4 * SECTOR || img.length > 0x168000) throw Error("not a floppy disk image");
+      const size = word(img, 11);
+      let per = img[13], reserved = word(img, 14), fats = img[16], root = word(img, 17), total = word(img, 19), fat = word(img, 22);
+      if (!(size === SECTOR && [1, 2, 4, 8].includes(per) && reserved && (fats === 1 || fats === 2) && root && root % 16 === 0
+            && total * SECTOR === img.length && fat)) {
+        [per, root, total, fat] = OLD[media] || [0, 0, 0, 0];
+        reserved = 1; fats = 2;
+        if (total * SECTOR !== img.length || img[SECTOR + 1] !== 0xFF || img[SECTOR + 2] !== 0xFF) throw Error("no MS-DOS file system found on this disk");
+      }
+      Object.assign(this, {per: per * SECTOR, fats, fatLen: fat * SECTOR, fatAt: reserved * SECTOR, root});
+      this.rootAt = this.fatAt + fats * this.fatLen;
+      this.dataAt = this.rootAt + root * 32;
+      this.clusters = Math.floor((total * SECTOR - this.dataAt) / this.per);
+      if (this.dataAt >= img.length || (this.clusters + 2) * 3 > this.fatLen * 2 + 2) throw Error("damaged file system: the sizes on the disk do not add up");
+      this.fat = img.slice(this.fatAt, this.fatAt + this.fatLen);
+    }
+    image() {
+      if (!this.ninth) return this.img.slice();
+      return join(this.ninth.flatMap((last, i) => [this.img.subarray(i * 8 * SECTOR, (i + 1) * 8 * SECTOR), last]));
+    }
+    get(n) { const pair = word(this.fat, n * 3 >> 1); return n & 1 ? pair >> 4 : pair & 0xFFF; }
+    set(n, value) {
+      const i = n * 3 >> 1, f = this.fat;
+      if (n & 1) { f[i] = f[i] & 0x0F | value << 4 & 0xF0; f[i + 1] = value >> 4; }
+      else { f[i] = value; f[i + 1] = f[i + 1] & 0xF0 | value >> 8; }
+    }
+    where(cluster) { return this.dataAt + (cluster - 2) * this.per; }
+    chain(cluster, name) {                   // the clusters of a file or folder
+      const out = [];
+      while (cluster < 0xFF8) {
+        if (cluster < 2 || cluster >= this.clusters + 2 || out.length > this.clusters) throw Error(`${name} is damaged on the disk`);
+        out.push(cluster);
+        cluster = this.get(cluster);
+      }
+      return out;
+    }
+    slots(folder, name = "the folder") {     // positions of the entries of a folder; 0 is the main one
+      if (!folder) return range(this.root, i => this.rootAt + i * 32);
+      return this.chain(folder, name).flatMap(c => range(this.per / 32, i => this.where(c) + i * 32));
+    }
+    entries(folder = 0, name) {
+      const out = [], text = (at, n) => Array.from(this.img.subarray(at, at + n), b => b < 128 ? String.fromCharCode(b) : HIGH[b - 128]).join("").trimEnd();
+      for (const at of this.slots(folder, name)) {
+        const e = this.img.subarray(at, at + 32);
+        if (!e[0]) break;
+        if (e[0] === 0xE5 || e[0] === 0x2E || e[11] & 8) continue;     // deleted, . and .., disk name
+        const ext = text(at + 8, 3);
+        out.push({at, name: text(at, 8) + (ext && "." + ext), dir: !!(e[11] & 16), clock: word(e, 22), date: word(e, 24),
+                  cluster: word(e, 26), size: word(e, 28) + word(e, 30) * 65536});
+      }
+      return out;
+    }
+    read(e) {
+      const data = join((e.size ? this.chain(e.cluster, e.name) : []).map(c => this.img.subarray(this.where(c), this.where(c) + this.per)));
+      if (data.length < e.size) throw Error(`${e.name} is damaged on the disk`);
+      return data.slice(0, e.size);
+    }
+    walk(folder = 0, path = "", depth = 0, safe = "") {
+      // everything on the disk, with its folder in front of the name; `safe` has only harmless letters
+      return this.entries(folder, path || undefined).flatMap(e => {
+        const full = {...e, name: path + e.name, safe: safe + Array.from(e.name, c => OK.includes(c.toUpperCase()) || c === "." ? c : "_").join("")};
+        if (e.dir && depth > 16) throw Error(`${full.name} is damaged on the disk`);
+        return e.dir ? [full, ...this.walk(e.cluster, full.name + "/", depth + 1, full.safe + "/")] : [full];
+      });
+    }
+    label() {
+      const e = this.slots(0).map(at => this.img.subarray(at, at + 32));
+      const end = e.findIndex(x => !x[0]), found = (end < 0 ? e : e.slice(0, end)).find(x => x[0] !== 0xE5 && (x[11] & 0x1F) === 8);
+      return found ? Array.from(found.subarray(0, 11), b => b < 128 ? String.fromCharCode(b) : HIGH[b - 128]).join("").trimEnd() : "";
+    }
+    free() { return range(this.clusters, i => i + 2).filter(c => !this.get(c)); }
+    find(folder, name) { return this.entries(folder).find(e => e.name === name); }
+    link(clusters, previous) {
+      clusters.forEach((c, i) => this.set(c, i + 1 < clusters.length ? clusters[i + 1] : 0xFFF));
+      if (previous) this.set(previous, clusters[0]);
+    }
+    saveFat() { for (let i = 0; i < this.fats; i++) this.img.set(this.fat, this.fatAt + i * this.fatLen); }
+    add(name, data, time, folder = 0) {      // replaces a file of the same name
+      const raw = dosName(name), shown = plain(raw), old = this.find(folder, shown);
+      if (old && old.dir) throw Error(`${shown} is a folder on this disk`);
+      const room = this.free().length + (old && old.size ? this.chain(old.cluster, shown).length : 0);
+      let slot = old ? old.at : this.slots(folder).find(s => !this.img[s] || this.img[s] === 0xE5);
+      const need = Math.ceil(data.length / this.per);
+      if (slot === undefined && !folder) throw Error(`the main folder of this disk holds ${this.root} files`);
+      if (need + (slot === undefined ? 1 : 0) > room) throw Error(`${shown} does not fit; ${(room * this.per).toLocaleString("en")} bytes are free`);
+      if (old) this.remove(old);
+      if (slot === undefined) {              // give the folder another cluster
+        const more = this.free()[0], chain = this.chain(folder, "the folder");
+        this.link([more], chain[chain.length - 1]);
+        slot = this.where(more);
+        this.img.fill(0, slot, slot + this.per);
+      }
+      if (!this.img[slot]) {                 // keep the end of the list marked
+        const slots = this.slots(folder), after = slots[slots.indexOf(slot) + 1];
+        if (after) this.img[after] = 0;
+      }
+      const clusters = this.free().slice(0, need), [clock, date] = dosTime(time);
+      if (need) this.link(clusters);
+      clusters.forEach((c, i) => this.img.set(data.subarray(i * this.per, (i + 1) * this.per), this.where(c)));
+      const first = need ? clusters[0] : 0, two = n => [n & 255, n >> 8 & 255];
+      this.img.set([...bytes(raw), 0x20, ...new Array(10).fill(0), ...two(clock), ...two(date), ...two(first), ...two(data.length & 0xFFFF), ...two(data.length >>> 16)], slot);
+      this.saveFat();
+    }
+    remove(e) {
+      for (const c of e.size ? this.chain(e.cluster, e.name) : []) this.set(c, 0);
+      this.img[e.at] = 0xE5;
+      this.saveFat();
+    }
+    rename(e, name, folder = 0) {
+      const raw = dosName(name), other = this.find(folder, plain(raw));
+      if (other && other.at !== e.at) throw Error(`${plain(raw)} is on the disk already`);
+      this.img.set(bytes(raw), e.at);
+    }
+  }
+  function blank() {                         // an empty 360 KB disk; boot_sector in makedisk.py explains it
+    const img = new Uint8Array(SIZE).fill(FILL, 12 * SECTOR);
+    img.set([0xEB, 0x1C, 0x90, ...bytes("MINDSET "), 0, 2, 2, 1, 0, 2, 112, 0, 0xD0, 2, 0xFD, 2, 0, 9, 0, 2, 0, 0, 0]);
+    img.set([0x0E, 0x1F, 0xE8, 0, 0, 0x5E, 0x83, 0xC6, 0x17, 0xFC, 0xAC, 0x84, 0xC0, 0x74, 6, 0xB4, 0x0E, 0xCD, 0x10, 0xEB, 0xF5,
+             0x31, 0xC0, 0xCD, 0x16, 0xCD, 0x19, 0x90, ...bytes("Not a system disk. Insert MS-DOS and press a key.\r\n")], 0x1E);
+    img.set([0x55, 0xAA], 510);
+    img.set([0xFD, 0xFF, 0xFF], SECTOR);
+    img.set([0xFD, 0xFF, 0xFF], 3 * SECTOR);
+    return img;
+  }
+  function open(data) {                      // {img, notes, header} from an .IMG or .IMD file
+    if (!isImd(data)) return {img: data, notes: [], header: null};
+    return {...decode(data), header: data.slice(0, data.indexOf(0x1A))};
+  }
+
+  // ---- a .ZIP file without compression: [{name, data, clock, date}]
+  const CRC = range(256, n => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n >>> 0; });
+  function zip(files) {
+    const two = n => [n & 255, n >> 8 & 255], four = n => [...two(n & 0xFFFF), ...two(n >>> 16)], out = [], list = [];
+    let at = 0;
+    for (const f of files) {
+      const name = bytes(f.name), crc = (f.data.reduce((c, b) => CRC[(c ^ b) & 255] ^ c >>> 8, 0xFFFFFFFF) ^ 0xFFFFFFFF) >>> 0;
+      const info = [...two(20), ...two(0x800), 0, 0, ...two(f.clock), ...two(f.date || 33), ...four(crc), ...four(f.data.length), ...four(f.data.length), ...two(name.length), 0, 0];
+      out.push([0x50, 0x4B, 3, 4, ...info], name, f.data);
+      list.push([0x50, 0x4B, 1, 2, ...two(20), ...info, ...new Array(10).fill(0), ...four(at)], name);
+      at += 30 + name.length + f.data.length;
+    }
+    const size = list.reduce((n, p) => n + p.length, 0);
+    return join([...out, ...list, [0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...two(files.length), ...two(files.length), ...four(size), ...four(at), 0, 0]]);
+  }
+  return {FORMATS, Disk, blank, open, encode, imdHeader, dosName, shorten, zip};
+})();
+</script>
+<!-- Matches basic.py. tools/tests checks that they agree. -->
+<script id="core">
+"use strict";
+// Programs are strings with one character for each byte (code page 437) in here.
+var Basic = (function () {
+  const WORDS = String.raw`
+81 END FOR NEXT DATA INPUT DIM READ LET GOTO RUN IF RESTORE GOSUB RETURN REM STOP PRINT CLEAR LIST
+NEW ON WAIT DEF POKE CONT
+9C OUT LPRINT LLIST
+A0 WIDTH ELSE TRON TROFF SWAP ERASE EDIT ERROR RESUME DELETE AUTO RENUM DEFSTR DEFINT DEFSNG DEFDBL
+LINE WHILE WEND CALL
+B7 WRITE OPTION RANDOMIZE OPEN CLOSE LOAD MERGE SAVE COLOR CLS MOTOR BSAVE BLOAD SOUND BEEP PSET
+PRESET SCREEN KEY LOCATE
+CC TO THEN TAB( STEP USR FN SPC( NOT ERL ERR STRING$ USING INSTR ' VARPTR CSRLIN POINT OFF INKEY$
+E6 > = < + - * / ^ AND OR XOR EQV IMP MOD \
+FA81 OBJECT ACTIVATE DEACTIVATE START COLLISION CLIP ARRIVAL
+FD81 CVI CVS CVD MKI$ MKS$ MKD$
+FE81 FILES FIELD SYSTEM NAME LSET RSET KILL PUT GET RESET COMMON CHAIN DATE$ TIME$ PAINT COM CIRCLE
+DRAW PLAY TIMER ERDEV IOCTL CHDIR MKDIR RMDIR SHELL ENVIRON VIEW WINDOW PMAP PALETTE LCOPY CALLS
+FF81 LEFT$ RIGHT$ MID$ SGN INT ABS SQR RND SIN LOG EXP COS TAN ATN FRE INP POS LEN STR$ VAL ASC CHR$
+PEEK SPACE$ OCT$ HEX$ LPOS CINT CSNG CDBL FIX PEN STICK STRIG EOF LOC LOF
+`;
+  const HIGH = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0";
+  const TOKENS = new Map(), NAMES = new Map();
+  for (const line of WORDS.trim().split(/\n(?=[0-9A-F]{2,4} )/)) {
+    const [code, ...words] = line.split(/\s+/);
+    words.forEach((word, i) => {
+      const n = parseInt(code, 16) + i, token = code.length === 2 ? String.fromCharCode(n) : String.fromCharCode(n >> 8, n & 255);
+      TOKENS.set(word, token); NAMES.set(token, word);
+    });
+  }
+  const T = word => TOKENS.get(word);
+  const JUMPS = new Set("GOTO GOSUB THEN ELSE RESTORE RETURN RESUME RUN LIST LLIST DELETE AUTO RENUM EDIT ERL".split(" "));
+  const LIST = Array.from(TOKENS.keys()).filter(w => /^[A-Z]/.test(w)).sort((a, b) => b.length - a.length);
+  const BASE = 0x1919, LONGEST = 255, HIGHEST = 65529;
+  const SIZES = {0x0B: 2, 0x0C: 2, 0x0D: 2, 0x0E: 2, 0x0F: 1, 0x1C: 2, 0x1D: 4, 0x1F: 8};
+  const upper = s => s.replace(/[a-z]/g, c => c.toUpperCase());
+  const low = n => String.fromCharCode(n & 255, n >> 8 & 255);
+  const word = (s, at) => s.charCodeAt(at) | s.charCodeAt(at + 1) << 8;
+  const hex = s => Array.from(s, c => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).join("");
+
+  // ---- letters
+  const CURLY = {"“": '"', "”": '"', "„": '"', "‘": "'", "’": "'"};     // word processors like these
+  function fromUnicode(text) {
+    return Array.from(text, c => {
+      c = CURLY[c] || c;
+      if (c.charCodeAt(0) < 128) return c;
+      const at = HIGH.indexOf(c);
+      if (at < 0) throw Error(`the Mindset has no character for '${c}'`);
+      return String.fromCharCode(128 + at);
+    }).join("");
+  }
+  const toUnicode = s => Array.from(s, c => c.charCodeAt(0) < 128 ? c : HIGH[c.charCodeAt(0) - 128]).join("");
+  const toBytes = s => Uint8Array.from(s, c => c.charCodeAt(0));
+  const fromBytes = d => Array.from(d, b => String.fromCharCode(b)).join("");
+
+  // ---- numbers in Microsoft's old floating-point format, as exact fractions n / d
+  const ONE = BigInt(1), TWO = BigInt(2), TEN = BigInt(10);
+  const pow = (b, e) => b ** BigInt(e);
+  function toFloat(n, d, size) {
+    if (!n) return "\0".repeat(size);
+    const bits = size * 8 - 8;
+    let exponent = 128;
+    while (n >= d) { d *= TWO; exponent++; }
+    while (TWO * n < d) { n *= TWO; exponent--; }
+    let m = (TWO * n * pow(TWO, bits) + d) / (TWO * d);
+    if (m >> BigInt(bits)) { m >>= ONE; exponent++; }
+    if (exponent > 255) throw Error("number too large");
+    if (exponent < 1) return "\0".repeat(size);
+    m -= pow(TWO, bits - 1);
+    let out = "";
+    for (let i = 1; i < size; i++, m >>= BigInt(8)) out += String.fromCharCode(Number(m & BigInt(255)));
+    return out + String.fromCharCode(exponent);
+  }
+  function fromFloat(s) {
+    const single = s.length === 4, digits = single ? 7 : 16, letter = single ? "E" : "D", mark = single ? "!" : "#";
+    const last = s.charCodeAt(s.length - 1), bits = s.length * 8 - 8;
+    if (!last) return "0" + mark;
+    let n = BigInt(0), d = ONE, power = 0;
+    for (let i = s.length - 2; i >= 0; i--) n = n << BigInt(8) | BigInt(s.charCodeAt(i));
+    n |= ONE << BigInt(bits - 1);
+    if (last - 128 - bits < 0) d = pow(TWO, bits + 128 - last); else n *= pow(TWO, last - 128 - bits);
+    const reaches = p => p >= 0 ? n >= d * pow(TEN, p) : n * pow(TEN, -p) >= d;     // value >= 10^p
+    while (reaches(power)) power++;
+    while (!reaches(power - 1)) power--;
+    const up = digits - power, a = up >= 0 ? n * pow(TEN, up) : n, b = up >= 0 ? d : d * pow(TEN, -up);
+    let number = (TWO * a + b) / (TWO * b);
+    if (number === pow(TEN, digits)) { number /= TEN; power++; }
+    let text = String(number).replace(/0+$/, "");
+    if (power > 0 && power <= digits) {
+      const part = text.slice(power);
+      text = text.slice(0, power).padEnd(power, "0") + (part && "." + part);
+      return part && single ? text : text + mark;
+    }
+    if (power <= 0 && text.length - power <= digits) {
+      text = "." + "0".repeat(-power) + text;
+      return single ? text : text + mark;
+    }
+    const e = power - 1;
+    return text[0] + (text.length > 1 ? "." + text.slice(1) : "") + letter + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
+  }
+
+  // ---- program to text
+  function listLine(body) {
+    let out = "", pos = 0;
+    const take = n => {
+      if (pos + n > body.length) throw Error("damaged program: a line ends in the middle of a number");
+      pos += n;
+      return body.slice(pos - n, pos);
+    };
+    while (pos < body.length) {
+      const c = take(1).charCodeAt(0);
+      if (c === 0x22) {
+        const end = body.indexOf('"', pos);
+        out += '"' + take((end < 0 ? body.length : end + 1) - pos);
+      } else if (c === 0x3A && body.startsWith("\x8F\xD9", pos)) {
+        out += "'" + body.slice(pos + 2);
+        break;
+      } else if (c === 0x3A && body[pos] === "\xA1") {
+        continue;
+      } else if (c === 0x8F) {
+        out += "REM" + body.slice(pos);
+        break;
+      } else if (c === 0x84) out += "DATA" + take(dataEnd(body, pos) - pos);
+      else if (c === 0x0B) out += "&O" + word(take(2), 0).toString(8);
+      else if (c === 0x0C) out += "&H" + word(take(2), 0).toString(16).toUpperCase();
+      else if (c === 0x0D || c === 0x0E) out += word(take(2), 0);
+      else if (c === 0x0F) out += take(1).charCodeAt(0);
+      else if (c >= 0x11 && c <= 0x1B) out += c - 0x11;
+      else if (c === 0x1C) out += word(take(2), 0) << 16 >> 16;
+      else if (c === 0x1D || c === 0x1F) out += fromFloat(take(c === 0x1D ? 4 : 8));
+      else if (c < 0x80) out += String.fromCharCode(c);
+      else {
+        const token = String.fromCharCode(c) + (c >= 0xFA ? take(1) : ""), name = NAMES.get(token);
+        if (!name) throw Error(`unknown word: token ${hex(token)}`);
+        out += name;
+        if (name !== "FN" && name !== "USR" && /[A-Z]$/.test(name)) {
+          const two = body.slice(pos, pos + 2), follows = NAMES.get(two) || NAMES.get(two.slice(0, 1)) || two;
+          if (/^[0-9A-Za-z\x0B-\x1F]/.test(follows)) out += " ";
+        }
+        if (name === "WHILE" && body[pos] === T("+")) pos++;
+      }
+    }
+    return out;
+  }
+  function dataEnd(s, pos) {                // DATA goes on until a colon outside quotes
+    for (let quoted = false; pos < s.length && (quoted || s[pos] !== ":"); pos++) if (s[pos] === '"') quoted = !quoted;
+    return pos;
+  }
+  function toText(data) {                   // Uint8Array to lines of text
+    const s = fromBytes(data), lines = [];
+    if (s[0] === "\xFE") throw Error("this program was saved with ,P (protected). Save it without P");
+    if (s[0] !== "\xFF") throw Error("not a saved GW-BASIC program");
+    let pos = 1;
+    while (s.slice(pos, pos + 2) !== "\0\0") {
+      const number = word(s, pos + 2);
+      let end = pos + 4;
+      while (end < s.length && s[end] !== "\0") end += 1 + (SIZES[s.charCodeAt(end)] || 0);
+      if (end >= s.length) throw Error("damaged program: it ends too early");
+      try { lines.push(number + " " + listLine(s.slice(pos + 4, end))); } catch (e) { throw Error(`line ${number}: ${e.message}`); }
+      pos = end + 1;
+    }
+    return lines;
+  }
+
+  // ---- text to program
+  const NAME = /^[A-Z][A-Z0-9.]*(?:[$%!#]|(?: +[0-9.]+)*)/;
+  const NUMBER = /^((?:\d|\.| +(?=[\d.]))*)(?: *(?!ELSE)([ED]) *([+-]? *(?:\d| +(?=\d))*)|([%!#]))?/;
+  const tight = s => s === undefined ? "" : s.replace(/ /g, "");
+  function numberToken(text) {              // [bytes, characters used]
+    const m = NUMBER.exec(text);
+    let digits = tight(m[1]), letter = tight(m[2]), mark = m[4] || "", used = m[0].length;
+    const power = tight(m[3]);
+    if (digits.split(".").length > 2) {     // 1.2.3 is 1.2 followed by .3
+      const first = /^[^.]*\.[^.]*/.exec(m[1])[0];
+      if (first.length < m[1].length) { digits = tight(first); letter = mark = ""; used = first.length; }
+    }
+    if (!digits.includes(".") && !letter && (!mark || mark === "%") && Number(digits) <= 32767) {
+      const value = Number(digits);
+      return [value < 10 ? String.fromCharCode(0x11 + value) : value <= 255 ? "\x0F" + String.fromCharCode(value) : "\x1C" + low(value), used];
+    }
+    const dot = digits.indexOf("."), before = dot < 0 ? digits : digits.slice(0, dot), after = dot < 0 ? "" : digits.slice(dot + 1);
+    let n = BigInt(before + after || "0"), d = pow(TEN, after.length);
+    if (letter) {
+      const p = Math.max(-1000, Math.min(1000, Number(/\d/.test(power) ? power : "0")));
+      if (p < 0) d *= pow(TEN, -p); else n *= pow(TEN, p);
+    }
+    const double = mark === "#" || letter === "D" || mark !== "!" && (before + after).replace(/^0+/, "").length > 7;
+    return [double ? "\x1F" + toFloat(n, d, 8) : "\x1D" + toFloat(n, d, 4), used];
+  }
+  function findWord(text) {
+    return LIST.find(w => {
+      if (!text.startsWith(w)) return false;
+      return w === "FN" || w === "USR" || /[$(]$/.test(w) || !/^[A-Z0-9.]/.test(text.slice(w.length, w.length + 1));
+    });
+  }
+  // One line without its number, as BASIC stores it. seen(kind, start, end) hears what each part is.
+  function packLine(text, seen = () => {}) {
+    const up = upper(text);
+    let out = "", pos = 0, jump = false;
+    while (pos < text.length) {
+      const c = up[pos], start = pos;
+      if (c === '"') {
+        const end = text.indexOf('"', pos + 1);
+        pos = end < 0 ? text.length : end + 1;
+        out += text.slice(start, pos);
+        seen("string", start, pos);
+      } else if (c === "'") {
+        seen("remark", start, text.length);
+        return out + ":" + T("REM") + T("'") + text.slice(pos + 1);
+      } else if (c === "?") {
+        out += T("PRINT"); pos++; jump = false;
+        seen("word", start, pos);
+      } else if (jump && /\d/.test(c)) {
+        const m = /^\d(?:\d| +(?=\d))*/.exec(text.slice(pos))[0], target = Number(tight(m));
+        if (target > HIGHEST) throw Error(`line number ${tight(m).replace(/^0+/, "")} is too large`);
+        out += "\x0E" + low(target); pos += m.length;
+        seen("jump", start, pos, target);
+      } else if (/\d/.test(c) || c === "." && !jump) {
+        const [data, used] = numberToken(up.slice(pos));
+        out += data; pos += used;
+        seen("number", start, pos);
+      } else if (c === "&") {
+        const m = /^&(?:H([0-9A-F]*)|O?([0-7]*))/.exec(up.slice(pos)), isHex = m[1] !== undefined;
+        if (!isHex && /^[89]/.test(up.slice(pos + m[0].length))) throw Error("a number after & is octal: digits 0 to 7 only");
+        const value = isHex ? parseInt(m[1] || "0", 16) : parseInt(m[2] || "0", 8);
+        if (value > 0xFFFF) throw Error(`${m[0]} is too large`);
+        out += (isHex ? "\x0C" : "\x0B") + low(value); pos += m[0].length;
+        seen("number", start, pos);
+      } else if (/[A-Z]/.test(c)) {
+        const go = /^GO +(TO|SUB)(?![A-Z0-9.])/.exec(up.slice(pos)), name = go ? "GO" + go[1] : findWord(up.slice(pos));
+        if (!name) {
+          pos += NAME.exec(up.slice(pos))[0].length;
+          out += up.slice(start, pos); jump = false;
+          seen("name", start, pos);
+          continue;
+        }
+        pos += go ? go[0].length : name.length;
+        if (name === "REM") {
+          seen("remark", start, text.length);
+          return out + T(name) + text.slice(pos);
+        }
+        seen(T(name)[0] === "\xFA" ? "own" : "word", start, pos);
+        out += (name === "ELSE" ? ":" : "") + T(name) + (name === "WHILE" ? T("+") : "");
+        if (name === "DATA") {
+          const end = dataEnd(text, pos);
+          out += text.slice(pos, end);
+          seen("string", pos, end);
+          pos = end;
+        }
+        jump = JUMPS.has(name);
+      } else {
+        const token = T(c);
+        out += token || c; pos++;
+        jump = jump && (token !== undefined || " ,.".includes(c));
+        seen("sign", start, pos);
+      }
+    }
+    return out;
+  }
+
+  // ---- whole programs
+  // Every row of the text: {row, number, at, line, error}. `at` is where the line starts behind its number.
+  function rows(text) {                     // text in Unicode, as in the editor
+    const seen = new Set(), out = [];
+    text.split("\x1A")[0].split(/\r\n|\n|\r/).forEach((source, i) => {
+      if (!/[^ \t\x0B\f]/.test(source)) return;
+      const r = {row: i + 1, source, number: null, at: 0, line: "", error: ""};
+      out.push(r);
+      const m = /^[ \t]*(\d+) ?/.exec(source);
+      if (!m) { r.error = `row ${i + 1} does not start with a line number: ${Array.from(source).slice(0, 30).join("")}`; return; }
+      const digits = m[1].replace(/^0+(?=\d)/, "");
+      r.at = m[0].length;
+      if (Number(digits) > HIGHEST) { r.error = `line number ${digits} is too large. The highest is ${HIGHEST}`; return; }
+      r.number = Number(digits);
+      if (seen.has(r.number)) r.error = `line ${r.number} is there twice`;
+      seen.add(r.number);
+      try { r.line = fromUnicode(source.slice(r.at)); } catch (e) { r.error = r.error || e.message; return; }
+      if (m[1].length + 1 + r.line.length > LONGEST) r.error = r.error || `line ${r.number} is too long: at most ${LONGEST} characters`;
+    });
+    return out;
+  }
+  // {data, lines, problems: [{row, text, bad}], targets}. data is null if something is wrong.
+  function build(text) {
+    const all = rows(text), numbers = new Set(all.map(r => r.number)), problems = [];
+    let out = "\xFF", bad = !all.length;
+    for (const r of all.slice().sort((a, b) => a.number - b.number)) {
+      if (r.error) { bad = true; problems.push({row: r.row, text: r.error, bad: true}); continue; }
+      let body = "";
+      const missing = [];
+      try { body = packLine(r.line, (kind, a, b, target) => { if (kind === "jump" && target && !numbers.has(target)) missing.push(target); }); }
+      catch (e) { bad = true; problems.push({row: r.row, text: `line ${r.number}: ${e.message}`, bad: true}); continue; }
+      for (const t of missing) problems.push({row: r.row, text: `line ${r.number} uses line ${t}, which does not exist`, bad: false});
+      out += low(BASE + out.length - 1 + 4 + body.length + 1) + low(r.number) + body + "\0";
+    }
+    problems.sort((a, b) => a.row - b.row);
+    return {data: bad ? null : toBytes(out + "\0\0\x1A"), lines: all.length, problems};
+  }
+  function toProgram(text) {
+    const b = build(text);
+    if (!b.lines) throw Error("there is no program yet");
+    if (!b.data) throw Error(b.problems.find(p => p.bad).text);
+    return b.data;
+  }
+  // What to color in a row: [[kind, start, end]]
+  function parts(source) {
+    const m = /^[ \t]*\d+/.exec(source);
+    if (!m) return source.trim() ? [["wrong", 0, source.length]] : [];
+    const out = [["line", 0, m[0].length]], at = m[0].length;
+    try { packLine(Array.from({length: source.length - at}, (_, i) => { const c = source[at + i]; return CURLY[c] || (c.charCodeAt(0) < 128 ? c : "\xFF"); }).join(""),
+      (kind, a, b) => out.push([kind, at + a, at + b])); } catch (e) {
+      const last = out[out.length - 1][2];
+      out.push(["wrong", last, source.length]);
+    }
+    return out;
+  }
+  // New numbers for all lines. Jumps to lines that do not exist stay as they are.
+  function renumber(text, first = 10, step = 10) {
+    const b = build(text);
+    if (!b.data) throw Error(b.lines ? b.problems.find(p => p.bad).text : "there is no program yet");
+    const all = rows(text).sort((x, y) => x.number - y.number), map = new Map(all.map((r, i) => [r.number, first + i * step]));
+    if (first + (all.length - 1) * step > HIGHEST) throw Error("there are too many lines for these numbers");
+    return all.map(r => {
+      const source = r.source.slice(r.at);
+      let line = "", from = 0;
+      packLine(r.line, (kind, a, z, target) => {
+        if (kind !== "jump" || !target || !map.has(target)) return;
+        line += source.slice(from, a) + map.get(target);
+        from = z;
+      });
+      line = map.get(r.number) + " " + line + source.slice(from);
+      if (line.length > LONGEST) throw Error(`line ${r.number} would get longer than ${LONGEST} characters`);
+      return line;
+    }).join("\n") + "\n";
+  }
+  // The number for a new line after line n: 10 more, or halfway to the next one. null: no room
+  function between(text, n) {
+    const next = Math.min(...rows(text).map(r => r.number).filter(x => x > n), HIGHEST + 1);
+    if (n + 10 < next) return n + 10;
+    return next - n > 1 ? n + (next - n >> 1) : null;
+  }
+  // A file as text for the editor: a saved program, or text in UTF-8 or the Mindset's own letters
+  function read(data) {
+    if (data[0] === 0xFF || data[0] === 0xFE) return toText(data).map(toUnicode).join("\n") + "\n";
+    let text;
+    try { text = decodeURIComponent(Array.from(data, b => "%" + b.toString(16).padStart(2, "0")).join("")).replace(/^\uFEFF/, ""); }
+    catch (e) { text = toUnicode(fromBytes(data)); }
+    text = text.split("\x1A")[0].replace(/\r\n?/g, "\n");
+    if (/[\0-\x06\x0E-\x19]/.test(text)) throw Error("this is no BASIC program and no text");
+    return text;
+  }
+  return {packLine, listLine, toText, toUnicode, fromUnicode, fromBytes, build, toProgram, parts, renumber, between, read};
+})();
+</script>
+<script type="text/plain" id="ex-colors">
+10 KEY OFF:SCREEN 4:CLS
+20 FOR C=0 TO 15
+30 LINE (C*20,20)-(C*20+15,120),C,BF
+40 NEXT
+50 CIRCLE (160,160),30,14:PAINT (160,160),12,14
+60 LOCATE 1,1:PRINT "PRESS A KEY"
+70 A$=INPUT$(1):SCREEN 0
+</script>
+<script type="text/plain" id="ex-ball">
+10 KEY OFF:SCREEN 4:CLS
+20 CIRCLE (10,10),9,13:PAINT (10,10),13
+30 DIM OBJECT BALL%(21,21)
+40 GET (0,0)-(20,20),BALL%:CLS
+50 LINE (140,40)-(180,160),1,BF
+60 DEF OBJECT 1 AS BALL%
+70 OBJECT 1,1=20,2=100,3=300,4=100,10=100
+80 ON ARRIVAL(1) GOSUB 200:ARRIVAL ON
+90 ACTIVATE 1
+100 IF INKEY$="" THEN 100
+110 ARRIVAL OFF:DEACTIVATE:SCREEN 0:END
+200 OBJECT 1,3=320-OBJECT(1,3)
+210 RETURN
+</script>
+<script type="text/plain" id="ex-hit">
+10 KEY OFF:SCREEN 4:CLS
+20 DIM OBJECT A%(21,21)
+30 LINE (0,0)-(20,20),9,BF
+40 GET (0,0)-(20,20),A%:CLS
+50 DEF OBJECT 1 AS A%:DEF OBJECT 2 AS A%
+60 OBJECT 1,1=50,2=100,3=270,4=100,10=60
+70 OBJECT 2,1=160,2=105
+80 ON COLLISION(1,2) GOSUB 200:COLLISION ON
+90 ACTIVATE
+100 IF INKEY$="" THEN 100
+110 COLLISION OFF:DEACTIVATE:SCREEN 0:END
+200 SOUND 880,2:LOCATE 20,1:PRINT "HIT AT";OBJECT(1,1)
+210 RETURN
+</script>
+<script type="text/plain" id="ex-tune">
+10 PLAY "T140 O3 L4 CEG>C","O2 L2 CG","O1 L1 C"
+20 SOUND 440,18,255,0:SOUND 660,18,128,1
+30 PLAY "MB O3 L8 CDEFGAB>C"
+40 PRINT "BASIC goes on while the music plays"
+</script>
+<script type="text/plain" id="ex-stick">
+10 KEY OFF:SCREEN 4:CLS
+20 LOCATE 1,1:PRINT "X";STICK(0);" Y";STICK(1);" BUTTONS";STRIG(1);STRIG(3);" "
+30 IF INKEY$="" THEN 20
+40 SCREEN 0
+</script>
+<script type="text/plain" id="ex-catch">
+10 ' CATCH - a small game for Mindset GW-BASIC
+20 ' Joystick, or left and right arrow keys. Esc ends the game.
+30 DEFINT A-Z
+40 KEY OFF:SCREEN 4:CLS:RANDOMIZE TIMER
+50 '
+60 ' ----- Draw the pictures and keep them in arrays -----
+70 DIM OBJECT BASKET(33,13),APPLE(13,13)
+80 LINE (0,0)-(32,12),15,BF:LINE (3,0)-(29,8),0,BF
+90 GET (0,0)-(32,12),BASKET:CLS
+100 CIRCLE (6,7),5,12:PAINT (6,7),12:LINE (6,2)-(8,0),10
+110 GET (0,0)-(12,12),APPLE:CLS
+120 '
+130 ' ----- The background. Objects do not damage it -----
+140 LINE (0,8)-(319,179),1,BF
+150 LINE (0,180)-(319,199),2,BF
+160 CIRCLE (270,40),18,14:PAINT (270,40),14
+170 '
+180 ' ----- Object 1 is the basket, 2 and 3 are apples -----
+190 DEF OBJECT 1 AS BASKET
+200 DEF OBJECT 2 AS APPLE
+210 DEF OBJECT 3 AS APPLE
+220 LIVES=3
+230 OBJECT 1,1=160,2=172,3=160,4=172,10=200
+240 N=2:GOSUB 700:N=3:GOSUB 700:OBJECT 3,2=-90
+250 ON COLLISION(1,2) GOSUB 500:ON COLLISION(1,3) GOSUB 510:COLLISION ON
+260 ON ARRIVAL(2) GOSUB 600:ON ARRIVAL(3) GOSUB 610:ARRIVAL ON
+270 GOSUB 800:ACTIVATE
+280 '
+290 ' ----- Main loop: send the basket left or right -----
+300 K$=INKEY$:IF K$=CHR$(27) THEN 430
+310 IF K$=CHR$(0)+"K" THEN K=-1 ELSE IF K$=CHR$(0)+"M" THEN K=1 ELSE IF K$<>"" THEN K=0
+320 D=STICK(0):IF D=0 THEN D=K ELSE K=0
+330 IF D=OLD THEN 370
+340 OLD=D:X=OBJECT(1,1)
+350 IF D<0 THEN X=18 ELSE IF D>0 THEN X=301
+360 OBJECT 1,3=X
+370 IF LIVES>0 THEN 300
+380 '
+390 ' ----- The end -----
+400 COLLISION OFF:ARRIVAL OFF:STOP OBJECT
+410 LOCATE 12,16:PRINT "GAME OVER"
+420 FOR I=1 TO 3000:NEXT
+430 COLLISION OFF:ARRIVAL OFF:DEACTIVATE
+440 SCREEN 0:END
+490 '
+500 N=2:GOTO 520             ' An apple hit the basket
+510 N=3
+520 IF OBJECT(N,2)<150 THEN RETURN          ' Already on its way again
+530 SCORE=SCORE+10:SOUND 880,1:SOUND 1320,2
+540 GOSUB 700:GOTO 800
+590 '
+600 N=2:GOTO 620             ' An apple reached the ground
+610 N=3
+620 IF OBJECT(N,2)<150 THEN RETURN
+630 LIVES=LIVES-1:SOUND 110,4
+640 GOSUB 700:GOTO 800
+690 '
+700 ' ----- Drop apple N again, faster as the score grows -----
+710 A=INT(RND*280)+20
+720 OBJECT N,1=A,2=16,3=A,4=186,10=50+SCORE/5
+730 RETURN
+790 '
+800 ' ----- Show the score -----
+810 LOCATE 1,1:PRINT "SCORE";SCORE;" LIVES";LIVES;
+820 RETURN
+</script>
+<script>
+"use strict";
+const M = Mindset, B = Basic, $ = id => document.getElementById(id), text = $("text"), KEEP = "mindset-basic";
+const HELP = [
+  ["Objects", [["DIM OBJECT BALL%(21,21)", "Room for a picture of 21 x 21 dots"], ["GET (0,0)-(20,20),BALL%", "Keep a part of the screen as a picture"],
+    ["DEF OBJECT 1 AS BALL%", "Object 1 looks like this"], ["OBJECT 1,1=20,2=100,3=300,4=100,10=100", "From 20,100 to 300,100, at 100 dots a second"],
+    ["ACTIVATE 1", "Show it and let it move"], ["DEACTIVATE 1", "Take it off the screen"], ["STOP OBJECT 1", "Freeze it"], ["START OBJECT 1", "Let it go on"]]],
+  ["Events", [["ON ARRIVAL(1) GOSUB 200:ARRIVAL ON", "When object 1 gets there"], ["ON COLLISION(1,2) GOSUB 200:COLLISION ON", "When two objects touch. Object 1 needs an odd color"],
+    ["ON CLIP(1) GOSUB 200:CLIP ON", "When it touches the edge of the screen"]]],
+  ["Screen, sound and joystick", [["SCREEN 4", "320 x 200 in 16 colors"], ["SCREEN 7", "640 x 400 in 2 colors, flickers"], ["PLAY \"CEG\",\"O2 C\"", "Up to four voices together"],
+    ["SOUND 440,18,255,0", "Hz, length, volume, voice"], ["STICK(0)", "Left -1, right 1. Read it first"], ["STICK(1)", "Down -1, up 1"], ["STRIG(1)", "Right button: -1 while pressed"]]],
+];
+let disk = {files: new M.Disk(M.blank()), label: "", locked: false}, result, timer, clean = "";
+function say(words, bad) { $("status").textContent = words; $("status").className = bad ? "bad" : "soft"; }
+const upper = s => s[0].toUpperCase() + s.slice(1);
+function attempt(f) { try { return f(); } catch (e) { say(upper(e.message), true); } }
+const base = () => ($("name").value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "GAME").slice(0, 8);
+const el = (tag, content, cls) => { const e = document.createElement(tag); e.textContent = content; if (cls) e.className = cls; return e; };
+
+// ---- the text
+function paint() {
+  const rows = text.value.split("\n"), out = document.createDocumentFragment();
+  rows.forEach(row => {
+    let at = 0;
+    for (const [kind, a, z] of B.parts(row)) {
+      if (a > at) out.append(row.slice(at, a));
+      out.append(kind === "name" || kind === "sign" ? row.slice(a, z) : el("b", row.slice(a, z), kind));
+      at = z;
+    }
+    out.append(row.slice(at) + "\n");
+  });
+  $("colors").replaceChildren(out);
+  follow();
+}
+function follow() { $("colors").scrollTop = text.scrollTop; $("colors").scrollLeft = text.scrollLeft; }
+function check() {
+  result = B.build(text.value);
+  $("count").textContent = !result.lines ? "No program yet" : result.data ? `${result.lines} line${result.lines === 1 ? "" : "s"}, ${result.data.length.toLocaleString("en")} bytes` : "Please look at this";
+  const found = result.problems.slice(0, 20).map(p => {
+    const li = document.createElement("li"), b = el("button", upper(p.text));
+    b.onclick = () => select(p.row);
+    li.append(b);
+    return li;
+  });
+  if (result.problems.length > 20) found.push(el("li", `and ${result.problems.length - 20} more`, "soft"));
+  if (!found.length && result.lines) found.push(el("li", "No wrong numbers, and every jump has its line.", "soft"));
+  $("problems").replaceChildren(...found);
+  for (const id of ["try", "disk", "bas"]) $(id).disabled = !result.data;
+  $("renumber").disabled = !result.data;
+  try { localStorage.setItem(KEEP, JSON.stringify([$("name").value, text.value])); } catch (e) { /* private window or no space */ }
+}
+function changed() { paint(); clearTimeout(timer); timer = setTimeout(check, 250); }
+function select(row) {
+  const lines = text.value.split("\n"), at = lines.slice(0, row - 1).reduce((n, l) => n + l.length + 1, 0);
+  text.focus();
+  text.setSelectionRange(at, at + lines[row - 1].length);
+  text.scrollTop = Math.max(0, (row - 4) * parseFloat(getComputedStyle(text).lineHeight));
+  text.scrollLeft = 0;
+}
+// Typed as if by hand, so that Undo of the browser knows it
+function insert(what, from = text.selectionStart, to = text.selectionEnd) {
+  text.focus();
+  text.setSelectionRange(from, to);
+  if (!document.execCommand(what ? "insertText" : "delete", false, what) ) { text.setRangeText(what, from, to, "end"); changed(); }
+}
+function replace(what) { insert(what, 0, text.value.length); text.setSelectionRange(0, 0); text.scrollTop = text.scrollLeft = 0; paint(); check(); }
+text.oninput = changed;
+text.onscroll = follow;
+text.onkeydown = e => {
+  if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || text.selectionStart !== text.selectionEnd) return;
+  const at = text.selectionStart, start = text.value.lastIndexOf("\n", at - 1) + 1, stop = text.value.indexOf("\n", at), end = stop < 0 ? text.value.length : stop;
+  const m = /^[ \t]*(\d{1,5})( ?)(.*)$/.exec(text.value.slice(start, end));
+  if (at !== end || !m) return;
+  e.preventDefault();
+  if (!m[3].trim()) return insert("", start, end);         // an empty line ends the numbering
+  const next = B.between(text.value, Number(m[1]));
+  if (next === null) return say(`There is no number left after line ${m[1]}. Click Renumber first`, true);
+  insert(`\n${next} `);
+  say("");
+};
+
+// ---- the disk
+function drawDisk() {
+  const free = disk.files.free().length * disk.files.per;
+  $("disk-info").textContent = disk.locked ? `${disk.label} can only be read: an .IMG cannot hold all of it. Your program goes on a new disk.`
+    : disk.label ? `Your program is added to ${disk.label}. ${free.toLocaleString("en")} bytes free.` : "Your program goes on a new, empty disk.";
+  $("blank").hidden = !disk.label;
+  const list = disk.files.walk().filter(e => !e.dir && /\.bas$/i.test(e.name));
+  $("programs").replaceChildren(...list.map(e => {
+    const li = document.createElement("li"), b = el("button", e.name);
+    b.title = `Open ${e.name}`;
+    b.onclick = () => attempt(() => put(disk.files.read(e), e.name.split("/").pop()));
+    li.append(b);
+    return li;
+  }));
+  if (disk.label && !list.length) $("programs").replaceChildren(el("li", "No .BAS files on it.", "soft"));
+}
+function withProgram() {                    // a copy of the disk with the program on it
+  const d = new M.Disk(disk.label && !disk.locked ? disk.files.image() : M.blank());
+  d.add(`${base()}.BAS`, B.toProgram(text.value), new Date());
+  return d;
+}
+function run() { return `RUN "B:${base()}"`; }
+$("name").oninput = () => { $("command").textContent = run(); check(); };
+$("blank").onclick = () => { disk = {files: new M.Disk(M.blank()), label: "", locked: false}; drawDisk(); say("Your program goes on a new disk"); };
+
+// ---- files
+function mayReplace() { return !text.value.trim() || text.value === clean || confirm("Replace the program in the editor? Undo (Ctrl+Z or Cmd+Z) brings it back."); }
+function put(data, name) {
+  const words = typeof data === "string" ? data : B.read(data);
+  if (!mayReplace()) return;
+  replace(words);
+  clean = text.value;
+  $("name").value = M.shorten(name.replace(/\.[^.]*$/, "") || "GAME", []).split(".")[0];
+  $("name").oninput();
+  say(`Opened ${name}`);
+}
+async function open(file) {
+  if (file.size > 0x400000) return say(`${file.name} is too big`, true);
+  const data = new Uint8Array(await file.arrayBuffer());
+  try {
+    if (!/\.(img|ima|dsk|imd)$/i.test(file.name)) return put(data, file.name);
+    const {img, notes} = M.open(data);
+    disk = {files: new M.Disk(img), label: file.name, locked: notes.length > 0};
+    drawDisk();
+    say(`Opened ${file.name}. Choose a program under Disk`);
+  } catch (e) { say(`Cannot open ${file.name}: ${e.message}`, true); }
+}
+function save(data, name) {
+  const url = URL.createObjectURL(new Blob([data])), a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  clean = text.value;
+  say(`Saved ${name}`);
+}
+// "Try it": emulator.html opens in its own tab and finds the disk in this browser's storage
+function tryIt(name, data) {
+  let packed = "";
+  for (let i = 0; i < data.length; i += 0x3000) packed += btoa(String.fromCharCode(...data.subarray(i, i + 0x3000)));   // in parts of 3 bytes
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name, data: packed, at: Date.now(), disk: "files"}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the disk and open it in the Mindset Emulator"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say(`The disk is in drive B of the emulator, in the other tab. When BASIC says Ok, type ${run()}`);
+}
+$("open").onclick = () => $("file").click();
+$("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) open(f); };
+$("example").onchange = () => { const id = $("example").value; $("example").value = ""; if (id) put($("ex-" + id).textContent.slice(1), id.toUpperCase()); };
+$("renumber").onclick = () => attempt(() => { replace(B.renumber(text.value)); say("New line numbers. Undo (Ctrl+Z or Cmd+Z) brings the old ones back"); });
+$("try").onclick = () => attempt(() => tryIt(`${base()}.img`, withProgram().image()));
+$("disk").onclick = () => attempt(() => save(withProgram().image(), disk.label && !disk.locked ? disk.label.replace(/\.[^.]*$/, "") + ".img" : `${base().toLowerCase()}.img`));
+$("bas").onclick = () => attempt(() => save(B.toProgram(text.value), `${base()}.BAS`));
+$("txt").onclick = () => save(text.value, `${base().toLowerCase()}.txt`);
+for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
+  e.preventDefault();
+  document.querySelector("main").classList.toggle("over", type === "dragover");
+  if (type === "drop" && e.dataTransfer.files.length) open(e.dataTransfer.files[0]);
+});
+$("words").append(...HELP.map(([title, list], i) => {
+  const d = document.createElement("details");
+  d.open = !i;
+  d.append(el("summary", title), ...list.map(([code, what]) => {
+    const b = document.createElement("button");
+    b.append(el("code", code), el("span", what));
+    b.onclick = () => insert(code);
+    return b;
+  }));
+  return d;
+}));
+
+try { const [name, kept] = JSON.parse(localStorage.getItem(KEEP)); $("name").value = name; text.value = kept; } catch (e) { /* the first visit */ }
+if (!text.value.trim()) { text.value = $("ex-ball").textContent.slice(1); $("name").value = "BALL"; clean = text.value; }
+$("command").textContent = run();
+drawDisk(); paint(); check();
+</script>
+</body>
+</html>

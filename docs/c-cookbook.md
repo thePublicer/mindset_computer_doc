@@ -2,7 +2,7 @@
 
 Short C programs to change into your own: draw, write, move, make a sound, read the mouse. They are the examples of the [BIOS Cookbook](bios-cookbook.md), which has them in assembly. They use the small library of the [C Starter Kit](c-starter-kit.md).
 
-**See them run:** the [cookbook disk](../tools/guides/cartridges.md#the-cookbook-disk) shows all 16 from a menu, with their sources.
+**See them run:** the [cookbook disk](../tools/guides/cartridges.md#the-cookbook-disk) shows all 16 from a menu, with their sources. You can [download it](https://github.com/thePublicer/mindset_computer_doc/releases/download/cookbook-1.0/cookbook.img).
 
 | Draw | Move and react | Sound, time and data |
 | :--- | :--- | :--- |

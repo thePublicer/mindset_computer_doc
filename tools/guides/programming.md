@@ -102,6 +102,26 @@ For that, `REMOTE` must be running on the Mindset. Start your program with `debu
 
 Cable, speed, second module and Windows are as for [`transfer.py`](disks-and-cable.md#serial-file-transfer): `REMOTE 19200 2` there, `--baud 19200` here. The Mindset's half is [`examples/remote.asm`](../examples/remote.asm). For the whole path from source to cartridge, see [Developer Workflow](../../docs/developer-workflow.md).
 
+## BASIC editor in the browser
+
+Open `basiceditor.html` in a web browser, or choose it on the start page, `start.html`. You write a program for Mindset GW-BASIC and get it on a floppy image. It works offline, and your files stay on your computer.
+
+| Part | What it does |
+| :--- | :--- |
+| Editor | Colors the program as you type. The Mindset's own words, such as `OBJECT`, are pink. `Return` at the end of a line writes the next number; `Return` on an empty line stops that |
+| `Example` | Six programs from the [Mindset BASIC Guide](../../docs/basic-guide.md), among them the game Catch |
+| `Renumber` | Gives the lines the numbers 10, 20, 30 … and changes every `GOTO`, `GOSUB` and `THEN` to match |
+| List on the right | Lines without a number, double numbers, lines that are too long, and jumps to lines that do not exist. Click one to go there |
+| `Open` | A `.BAS` program, a text, or a disk image. An image shows its `.BAS` files, and your program is then added to a copy of that disk |
+| `Save disk`, `Save .BAS`, `Save text` | A 360 KB image with the program on it, the program alone, or plain text |
+| `Try it` | Puts the disk into drive B of the [browser emulator](../../docs/emulator-guide.md#in-the-browser) |
+
+**To run a program you need your own BASIC disk.** Mindset BASIC is not free, so it is not here. Start MS-DOS from drive A with the BASIC disk in drive B, and type `B:` and `BASIC`. Then click `Try it` and type `RUN "B:BALL"`, with the name of your program. BASIC stays in memory, so after a change you only need `Try it` and `RUN` again.
+
+- A disk image of BASIC must be an `.IMD` with all 41 tracks. [Why](../../docs/basic-guide.md#starting).
+- The editor does not know the grammar. BASIC finds a `PRNT` only when it gets there.
+- An `.IMD` with copy protection can be read, but not changed. Your program then goes on a new disk.
+
 ## BASIC programs
 
 GW-BASIC saves programs in a packed form. `basic.py` turns them into text that you can edit, and back:
