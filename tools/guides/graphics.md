@@ -129,3 +129,5 @@ One project holds one level. Tiles and map must fit in about 63 KB.
 ```
 
 This program times 22 kinds of drawing in all seven screen modes on the Mindset itself. It takes about a minute. The [Graphics Speed Guide](../../docs/graphics-speed.md) has the results from the emulator and explains them. Numbers from a real Mindset would be very welcome.
+
+`cpuspeed.py` does the same for the processor: see the [Processor Speed Guide](../../docs/processor-speed.md).

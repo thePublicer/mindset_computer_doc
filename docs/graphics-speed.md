@@ -157,6 +157,7 @@ It takes about a minute, while test pictures flash over the screen. Then it show
 - [Graphics Subsystem (VDP & GCP)](graphics-vdp-gcp.md)
 - [ROM BIOS Reference](bios-reference.md)
 - [Your Third Game](third-game.md#is-every-picture-finished-in-time): counting late frames in your own program
+- [Processor Speed Guide](processor-speed.md)
 - [Accuracy Test](accuracy-test.md)
 - [Programming Guide](programming-guide.md)
 - [Developer Workflow](developer-workflow.md)

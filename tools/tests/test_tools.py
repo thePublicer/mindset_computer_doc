@@ -25,7 +25,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makegames, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, testdisk, transfer, unpack  # noqa: E401,E402
+import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, cookdisk, cpuspeed, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makegames, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, testdisk, transfer, unpack  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
@@ -445,7 +445,7 @@ class ResultReader(unittest.TestCase):
         """Every line of the tests is read, and the sample is from the present test disk."""
         got = self.js(self.sample.replace("\n", "\r\n").encode(), """return {tests: Object.keys(r.tests).length, values: Object.keys(r.values).length,
             like: R.likeness(r, S)[0], open: R.questions(r, S).filter(q => !q.answer).length, problems: R.problems(r),
-            speeds: R.speeds(r, S).map(s => [s.name, s.percent])};""")
+            speeds: R.speeds(r, S).map(s => [s.name, s.percent]), cpu: R.processor(r, S), pace: R.pace(r, S)};""")
         with open(os.path.join(TOOLS, "examples", "accuracy.asm")) as f:
             lines = len(re.findall(r"^(?:page\d:)? +test_ ", f.read(), re.M))
         self.assertEqual(got["tests"] + got["values"], lines)
@@ -453,12 +453,17 @@ class ResultReader(unittest.TestCase):
         self.assertEqual((got["open"], got["problems"]), (1, []))                   # nobody held the space bar
         self.assertEqual(len({n for n, _ in got["speeds"]}), 22)
         self.assertEqual({p for _, p in got["speeds"]}, {100})
+        with open(os.path.join(TOOLS, "examples", "cpuspeed.asm")) as f:
+            lines = len(re.findall(r"^(?:\w+:)? +(?:entry +\w+,\d|program +p_)", f.read(), re.M))
+        self.assertEqual(len({x["name"] for x in got["cpu"]}), lines)
+        self.assertEqual({x["percent"] for x in got["cpu"]}, {100})
+        self.assertEqual(got["pace"], 100)
         version = re.search(rb"Mindset test disk, version \d+ ====", testdisk.MENU).group().decode()
         self.assertIn(version, self.sample)
 
     def test_faults(self):
         text = self.sample
-        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 6", "disk, version 3"), ("0340 = 832", "0045 = 69"),
+        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 7", "disk, version 3"), ("0340 = 832", "0045 = 69"),
                      ("String instructions                           pass", "String instructions                           FAIL 10  found 0002 not 0000"),
                      ("Count above the maximum, maximum 0            pass", "Count above the maximum, maximum 0            FAIL 1  found 0020 not 0000"),
                      ("Directions                                    pass", "Directions                                    FAIL 3  found 1111 not 1122")):
@@ -473,6 +478,22 @@ class ResultReader(unittest.TestCase):
         self.assertEqual(by["How does the graphics chip copy from right to left?"]["same"], ["MAME 0.289"])
         self.assertIn("91 passed, 1 failed: Directions", by["Are the expected answers of the accuracy test right?"]["answer"])
         self.assertIn("| 6 | Right to left: words written | 0045 | 0340 | 0340 | 0045 |", got[2])
+
+    def test_processor(self):
+        """A machine at half the speed, and one that counts wrongly."""
+        text = self.sample.replace("ADD register,memory           10.2 10", "ADD register,memory           20.4 10")
+        text = re.sub(r"(Sieve, 1899 primes) +([\d.]+)", lambda m: "%s %14.1f" % (m[1], 2 * float(m[2])), text)
+        text = re.sub(r"(CRC of 4096 bytes) +([\d.]+)", lambda m: "%s             0.0" % m[1], text)
+        got = self.js(text.encode(), "return [R.processor(r, S), R.pace(r, S), R.problems(r), R.report(r, S)];")
+        by = {x["name"]: x for x in got[0]}
+        self.assertEqual((by["ADD register,memory"]["percent"], by["Sieve, 1899 primes"]["percent"]), (200, 200))
+        self.assertEqual(by["CRC of 4096 bytes"]["percent"], None)
+        self.assertEqual(by["MOV register,memory: odd address"]["intel"], "13")
+        self.assertIn("REP MOVSW: inside the screen", by)
+        self.assertEqual(got[1], 126)                               # the sieve doubled, two others the same
+        self.assertEqual(len(got[2]), 1)
+        self.assertIn("CRC of 4096 bytes", got[2][0])
+        self.assertIn("| ADD register,memory | 20.4 clocks | 10 | 10.2 | 200 % |", got[3])
 
     def test_disk(self):
         """The file is found in the image of the whole disk, across clusters."""
@@ -809,6 +830,48 @@ class CCookbook(unittest.TestCase):
                     p = subprocess.run(["make", "-C", kit, "GAME=mine%d" % number, "CC=ia16-elf-gcc -Werror"],
                                        capture_output=True, text=True)
                     self.assertEqual(p.returncode, 0, p.stderr)
+
+
+class CookbookDisk(unittest.TestCase):
+    def test_fold(self):
+        self.assertEqual(cookdisk.fold("short"), "short")
+        for text in ("  a = b;" + " " * 60 + "/* some words of comment */", "  call(" + "word, " * 20 + "end);",
+                     "x" * 70 + " ; a comment"):
+            lines = cookdisk.fold(text).split("\n")
+            self.assertLess(max(map(len, lines)), 80)
+            self.assertEqual(sorted(" ".join(lines).split()), sorted(text.split()))
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_image(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
+            path = os.path.join(d, "c.img")
+            with mock.patch("sys.argv", ["cookdisk.py", path]):
+                cookdisk.main()
+                with self.assertRaises(ToolError):
+                    cookdisk.main()                             # never replaces a file unasked
+                makedisk.extract(makedisk.Disk(open_bytes(path)), d)
+            data = open_bytes(path)
+            self.assertEqual(data[5 * 512:5 * 512 + 11], b"MINIDOS SYS")
+            self.assertIn(b"COOK.COM\0", data[12 * 512:12 * 512 + 2560])
+            self.assertNotIn(b"test disk", data[12 * 512:12 * 512 + 2560])
+            menu = open_bytes(os.path.join(d, "COOK.COM"))
+            at = menu.index(b"BOX.COM\0") - 16 * 12             # the table is right before the texts
+            text = lambda address: menu[address - 0x100:menu.index(b"\0", address - 0x100)].decode()
+            for number, (title, (name, _)) in enumerate(cookdisk.EXAMPLES.items()):
+                entry = struct.unpack_from("<6H", menu, at + 12 * number)
+                self.assertEqual((text(entry[0]), text(entry[1])), (name + ".COM", title))
+                self.assertLess(len(text(entry[2])), 78)
+                for source in entry[3:5]:
+                    self.assertLess(max(map(len, text(source).split("\n"))), 80)
+                self.assertEqual(entry[5], name == "RAMCART")
+                subprocess.run([ASSEMBLER, "-f", "bin", name + ".ASM", "-o", "again.com"], cwd=d, check=True)
+                self.assertEqual(open_bytes(os.path.join(d, "again.com")), open_bytes(os.path.join(d, name + ".COM")))
+        self.assertTrue(all(len(line) < 80 for line in cookdisk.README.splitlines()))
+
+
+def open_bytes(path):
+    with open(path, "rb") as f:
+        return f.read()
 
 
 class StartPage(unittest.TestCase):
@@ -2046,10 +2109,20 @@ class HardwareTester(unittest.TestCase):
 class Embedded(unittest.TestCase):
     """Programs for the Mindset whose machine code is kept inside a tool."""
     PROGRAMS = {"accuracy": accuracy.PROGRAM, "cartmenu": makecart.MENU, "cartspeed": cartspeed.PROGRAM,
-                "gfxspeed": gfxspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
+                "gfxspeed": gfxspeed.PROGRAM, "cpuspeed": cpuspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
                 "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM, "testdisk": testdisk.MENU,
                 "pointer": testdisk.POINTER, "minidos": testdisk.MINIDOS, "mousetest": testdisk.MOUSE,
                 "../../examples/first-game/catch": testdisk.CATCH}
+
+    def test_tables_are_followed(self):
+        """A .COM program's list of routines, right after its end, is no code but leads to code."""
+        code = (b"\xFF\x97\x08\x01\xB4\x4C\xCD\x21"               # call [bx+108h]; mov ah,4Ch; int 21h
+                + struct.pack("<HH", 0x10C, 0x10F)                 # the list
+                + b"\x33\xC0\xC3" + b"\x8B\xC3\xC3")
+        for kind, want in (("com", [0x100, 0x104, 0x106, 0x10C, 0x10E, 0x10F, 0x111]), ("disk", [0x100, 0x104, 0x106])):
+            program = disasm.Program(code, 0x100, 0, [(0, 0x100)], kind)
+            program.trace()
+            self.assertEqual(sorted(program.code), want)
 
     @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
     def test_programs_match_their_sources(self):
@@ -2065,7 +2138,7 @@ class Embedded(unittest.TestCase):
     def test_no_386_jumps(self):
         """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
         with tempfile.TemporaryDirectory() as d:
-            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse",
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "cookmenu",
                          "../../examples/gem/boxes"):
                 listing = os.path.join(d, "x.lst")
                 subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),

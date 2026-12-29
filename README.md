@@ -64,6 +64,7 @@ Games and other programs, from the first steps to a finished cartridge.
 | [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
 | [**Sprites and the Mouse Pointer**](docs/sprites-and-pointer.md) | The Mindset has no hardware sprites. How to move pictures and a mouse pointer over a background without flicker, with a small program |
 | [**GEM Programming**](docs/gem-programming.md) | A program with a menu, a window and a mouse for GEM, as a complete example in assembly, and every GEM call it uses |
+| [**Processor Speed Guide**](docs/processor-speed.md) | How many clocks each kind of instruction takes, how fast memory and the screen can be copied, and tips for faster code |
 | [**Graphics Speed Guide**](docs/graphics-speed.md) | How long each graphics call takes in every mode, how many sprites fit into a frame, and how to make a game faster |
 | [**Developer Workflow**](docs/developer-workflow.md) | From an idea to a cartridge: which tool to use when, with a build script, the emulator, the debugger, the serial cable, RAM cartridges and EPROMs |
 | [**Tools**](tools/README.md) | More than 30 tools for sound, graphics, levels, disks, the serial cable, cartridges, debugging, PC programs, the BIOS and hardware tests |

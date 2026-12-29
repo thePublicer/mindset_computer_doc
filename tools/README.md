@@ -58,6 +58,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
+| [`cpuspeed.py`](cpuspeed.py) | A program that measures how fast the processor is ([guide](../docs/processor-speed.md)) |
 | [`gfxspeed.py`](gfxspeed.py) | A program that measures how fast a Mindset draws |
 | [`pointer.asm`](examples/pointer.asm) | An example: a mouse pointer over a picture and a moving sprite, without flicker ([guide](../docs/sprites-and-pointer.md)) |
 
@@ -128,6 +129,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`makegames.py`](makegames.py) | The three games of the tutorials as cartridges, programs and a floppy that starts by itself |
+| [`cookdisk.py`](cookdisk.py) | A floppy that starts by itself and shows the 16 examples of the [BIOS Cookbook](../docs/bios-cookbook.md) with their sources ([how](guides/cartridges.md#the-cookbook-disk)) |
 | [`testdisk.py`](testdisk.py) | One floppy that starts by itself, tests a real Mindset and writes the results to a file |
 | [`results.html`](results.html) | Reads that file in a web browser: which open questions it answers, and how it compares with the emulators ([how](../docs/real-mindset-testing.md#4-send-the-results)) |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |

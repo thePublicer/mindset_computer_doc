@@ -34,7 +34,7 @@ After a while the turning MINDSET logo should appear. If you get the System Conf
 
 ## 2. Make the Test Disk
 
-One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), the [graphics speed test](graphics-speed.md), a mouse test and four small programs. It writes the results to a file by itself. **[Download `test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-6/test.img)**, or make the same file yourself with Python 3. From the repository root:
+One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), tests of the [processor's](processor-speed.md) and the [graphics chip's](graphics-speed.md) speed, a mouse test and four small programs. It writes the results to a file by itself. **[Download `test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-7/test.img)**, or make the same file yourself with Python 3. From the repository root:
 
 ```bash
 tools/testdisk.py test.img
@@ -118,7 +118,7 @@ If a test fails, run it again. A real machine can have a real fault, but the tes
 It begins like this. The answers are those of the emulator with BIOS 1.07:
 
 ```
-==== Mindset test disk, version 6 ====
+==== Mindset test disk, version 7 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1065

@@ -4,8 +4,8 @@
   testdisk.py test.img             everything on one 360 KB disk
 
 Put the disk in drive A and switch the Mindset on; it needs no MS-DOS. The menu runs the
-hardware tester, the accuracy test, the graphics speed test and some small programs, and writes what
-they show to RESULT.TXT on the disk. docs/real-mindset-testing.md shows every step.
+hardware tester, the accuracy test, two speed tests and some small programs, and writes what they
+show to RESULT.TXT on the disk. docs/real-mindset-testing.md shows every step.
 """
 import argparse
 import base64
@@ -14,6 +14,7 @@ import time
 import zlib
 
 import accuracy
+import cpuspeed
 import gfxspeed
 import hwtest
 import makedisk
@@ -26,43 +27,43 @@ from mindset import run
 # examples/mousetest.asm and the game of docs/first-game.md, compressed; tests
 # assemble them to check that these are current
 MENU = zlib.decompress(base64.b64decode(
-    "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"
-    "gYxA"))
+    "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"
+    "Lfi/ei/MSbKo/h89MJ5g"))
 MINIDOS = zlib.decompress(base64.b64decode(
     "eNrtVn9sE9cd/7539p394hgrpF6gUXJVl9NCUYYnLVq8QGFdMtISahTSJkqhRCRZMrSEnc8EEH/YM9t8OPOqqmo7df3DcjVp"
     "wB8hYpJdusTpgY3KrDhCQ5lYuxRCeelVVUg0cALk9i4JHX/sr2l/8v3j3vu++/7+ft59Ty9/o7lp949bGvaKgDECfBjy+CEG"
@@ -163,6 +164,7 @@ def files():
             ("README.TXT", README.replace("\n", "\r\n").encode("ascii")),
             ("HWTEST.COM", hwtest.PROGRAM),
             ("ACCURACY.COM", accuracy.PROGRAM),
+            ("CPUSPEED.COM", cpuspeed.PROGRAM),
             ("GFXSPEED.COM", gfxspeed.PROGRAM),
             ("SETTINGS.COM", nvram.PROGRAM),
             ("CARD.COM", makeimage.screen_com(2, colors, makeimage.pack_rows(makeimage.testcard(2), 4))),

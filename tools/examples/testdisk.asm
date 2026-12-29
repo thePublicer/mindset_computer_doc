@@ -634,6 +634,7 @@ auto_list:
         dw      settings_file, settings_title, no_keys
         dw      first_file, hw_title, hw_keys
         dw      accuracy_file, accuracy_title, accuracy_keys
+        dw      cpu_file, cpu_title, speed_keys
         dw      speed_file, speed_title, speed_keys
         dw      0
 danger_list:
@@ -668,6 +669,7 @@ result_file     db 'RESULT.TXT',0
 first_file      db 'HWTEST.COM',0
 settings_file   db 'SETTINGS.COM',0
 accuracy_file   db 'ACCURACY.COM',0
+cpu_file        db 'CPUSPEED.COM',0
 speed_file      db 'GFXSPEED.COM',0
 card_file       db 'CARD.COM',0
 ode_file        db 'ODE.COM',0
@@ -678,6 +680,7 @@ catch_file      db 'CATCH.COM',0
 settings_title  db 'Saved settings$'
 hw_title        db 'Hardware$'
 accuracy_title  db 'Accuracy$'
+cpu_title       db 'Processor speed$'
 speed_title     db 'Graphics speed$'
 danger_title    db 'Undocumented behavior$'
 look2           db 'Picture$'
@@ -728,7 +731,7 @@ missing_text    db 'The program did not start. Is the test disk still in its dri
                 db 'Any key: go on$'
 bye_text        db 'Your results are in RESULT.TXT on this disk. Thank you!',13,10,'$'
 
-head_text       db '==== Mindset test disk, version 6 ====',13,10,'$'
+head_text       db '==== Mindset test disk, version 7 ====',13,10,'$'
 star_text       db 13,10,'**** $'
 note_title      db 13,10,'**** Note',13,10,'$'
 yes_text        db 'Seen: right',13,10,'$'

@@ -79,6 +79,9 @@ summary { cursor: pointer; font-weight: 600; }
       <label><input type="checkbox" id="only"> Only where this file differs from an emulator</label>
       <div class="wide"><table id="values"><thead><tr><th>Value</th><th class="n">This file</th><th class="n">Mindset_Rust</th><th class="n">MiSTer core</th><th class="n">MAME 0.289</th></tr></thead><tbody></tbody></table></div>
       <p class="soft" style="margin-top:8px">In color: no emulator gives this. Times count as the same if they are within 12 % (seeking 40 %, calls 35 %).</p></section>
+    <section class="panel" id="cpuPanel"><h2>Processor speed</h2>
+      <p class="soft">Clocks of the processor for one instruction or one word, and milliseconds for four small programs. <span id="pace"></span></p>
+      <div class="wide"><table id="cpu"><thead><tr><th>What</th><th class="n">This file</th><th class="n">Intel says</th><th class="n">Mindset_Rust</th><th class="n">Compared</th></tr></thead><tbody></tbody></table></div></section>
     <section class="panel" id="speedPanel"><h2>Graphics speed</h2>
       <p class="soft">Microseconds in each screen mode. The last column compares with Mindset_Rust on BIOS 1.07: 200 % takes twice as long.</p>
       <div class="wide"><table id="speed"><thead></thead><tbody></tbody></table></div></section>
@@ -89,7 +92,7 @@ summary { cursor: pointer; font-weight: 600; }
 </main>
 <!-- What Mindset_Rust 0.1.4 gave on BIOS 1.07. Its numbers are also the ones that files are compared with. -->
 <script id="sample" type="text/plain">
-==== Mindset test disk, version 6 ====
+==== Mindset test disk, version 7 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -99,7 +102,7 @@ Port 201: F0  Port 3DA: 09 00 09 00
 
 **** Note
 Emulator with a note
-==== Mindset test disk, version 6 ====
+==== Mindset test disk, version 7 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -120,7 +123,7 @@ Address lines  OK
 Display memory 32 KB OK
 Graphics chip  OK
 Clock running  OK
-Frames/second  59 OK
+Frames/second  60 OK
 Timer/second   18 OK
 
 Modules in the back: none
@@ -179,8 +182,8 @@ DMA at odd addresses                          pass
 DMA start bit                                 pass
 DMA interrupt                                 pass
 DMA across 64 KB                              pass
-Clocks for 100 NOPs                           013C = 316
-Clocks for 100 words of DMA                   037C = 892
+Clocks for 100 NOPs                           0140 = 320
+Clocks for 100 words of DMA                   0378 = 888
 Press a key.
 
 3  GRAPHICS CHIP
@@ -204,8 +207,8 @@ Processor in the screen memory                pass
 Masked dots: left out 0, drawn 1              0000 = 0
 Write mask FF00                               F00F = 61455
 Source mask FF00                              000F = 15
-Box 160 x 100, microseconds                   24E4 = 9444
-  until the call returns                      0110 = 272
+Box 160 x 100, microseconds                   236E = 9070
+  until the call returns                      0112 = 274
 Press a key.
 
 4  DISPLAY
@@ -221,8 +224,8 @@ Palette                                       pass
 Interrupt priorities                          pass
 Display control register                      pass
 Frame, in 2/3 microseconds                    61C1 = 25025
-  interlaced                                  61C1 = 25025
-Line 199 to flyback                           0803 = 2051
+  interlaced                                  61C0 = 25024
+Line 199 to flyback                           0804 = 2052
 Line 0 to line 199                            4A1B = 18971
 Display register 5                            0080 = 128
 Press a key.
@@ -244,11 +247,11 @@ Read a sector                                 pass
 Read two sectors                              pass
 Missing sector                                pass
 End of the track                              pass
-Sound chip takes 10 bytes, microseconds       00C3 = 195
+Sound chip takes 10 bytes, microseconds       00CD = 205
 First repeat of a key, ms                     not run
 Ten more repeats, ms                          not run
 Year after 99                                 0064 = 100
-Ten turns of the disk, ms                     07CF = 1999
+Ten turns of the disk, ms                     07C8 = 1992
 Seek over 20 tracks, ms                       00A0 = 160
 Press a key.
 
@@ -282,13 +285,61 @@ MINDSET ACCURACY TEST
 . passed   1-9, A-Z error code   ? not run   then the measured values
 
 1 ................ 0002 0000 FFFE 0000 0000 0000
-2 .................... 013C 037C
-3 ................. 0000 F00F 000F 24E4 0110
-4 ........... 61C1 61C1 0803 4A1B 0080
-5 ...?............?? 00C3 0064 07CF 00A0
+2 .................... 0140 0378
+3 ................. 0000 F00F 000F 236E 0112
+4 ........... 61C1 61C0 0804 4A1B 0080
+5 ...?............?? 00CD 0064 07C8 00A0
 8 ............... 4000 BBE8 4001 0007 0000 0000 0000
 94 passed, 0 failed, 29 measured
 Press a key.
+
+
+
+**** Processor speed
+Clocks for one instruction    here Intel
+NOP                            3.1 3
+MOV register,register          4.4 2
+MOV register,constant          6.6 4
+MOV register,memory            9.3 9
+  odd address                 15.4 13
+MOV memory,register           12.0 12
+ADD register,register          4.4 3
+ADD register,memory           10.2 10
+INC memory                    15.2 15
+SHL register,1                 4.4 2
+SHL register,8                13.0 13
+MUL word                      35.0 35-37
+IMUL word                     34.0 34-37
+DIV word                      38.0 38
+IDIV word                     53.0 53-61
+PUSH and POP                  20.4 20
+CALL and RET                  33.9 31
+INT and IRET                  75.0 75
+JMP                           14.0 14
+JNC, jumps                    13.0 13
+JC, does not jump              4.4 4
+LOOP                          16.0 16
+Any key: the other table. Esc: end
+
+Clocks for each word          here Intel
+REP MOVSW                      8.8 8
+  odd addresses               17.5 16
+REP STOSW                      9.3 9
+REP LODSW                     11.1 11
+REPNE SCASW                   15.0 15
+REPE CMPSW                    22.0 22
+REP LODSW from the ROM        11.1 11
+REP MOVSW to the screen        9.2 8
+  from the screen              8.8 8
+  inside the screen            8.9 8
+REP STOSW to the screen        9.9 9
+
+Small programs                  ms
+Sieve, 1899 primes           233.3
+Sort 256 numbers             162.7
+CRC of 4096 bytes            209.1
+100 decimals of e            173.2
+Any key: the other table. Esc: end
 
 
 
@@ -298,53 +349,53 @@ A call that does nothing      43     43     43     43     43     43     43
 Point                        233    233    234    233    234    233    233
   64 in a call, each         121    121    121    121    121    121    121
 Line 100 across              327    307    297    327    307    307    327
-Line 100 down                397    384    385    405    395    384    405
-Line 100 x 60               8390   8366   8354   8393   8375   8367   8388
-Box 16 x 16                  263    264    280    264    265    264    264
-Box 160 x 100               2193   4368   9053   2248   4578   4360   2246
-Whole screen                6270  12755  26723  12766  26756  25468  25345
-Sprite 16 x 16               454    490    570    454    494    490    454
-  transparent                454    489    571    454    494    490    454
-  odd position               489    526    607    490    530    526    490
-  32 in a call, each         317    331    357    317    331    331    317
+Line 100 down                397    383    385    405    396    385    405
+Line 100 x 60               8391   8368   8362   8388   8364   8364   8389
+Box 16 x 16                  264    264    280    264    264    264    264
+Box 160 x 100               2193   4361   9041   2247   4579   4371   2245
+Whole screen                6270  12780  26815  12757  26784  25354  25435
+Sprite 16 x 16               454    489    570    454    494    490    454
+  transparent                454    489    570    454    494    490    454
+  odd position               489    527    606    490    531    527    490
+  32 in a call, each         317    331    357    318    331    331    317
   by the processor           132    157    207    133    158    157    133
-Picture 160 x 100           2613   4902   9705   2664   5065   4899   2661
-  fast mode                 1843   3313   6379   1864   3400   3305   1865
-  from the screen           2718   5161  10412   2785   5445   5165   2787
-  by the processor          2071   3573   6771   2083   3658   3573   2084
-Triangle 60 x 50           15810  15805  15855  15827  15824  17184  17185
-  small clip rectangle     14805  14801  14829  14809  14821  14797  14807
-Filled ellipse 40 x 40     13501  13504  13512  13524  13518  13521  13521
-20 characters, each          266    264    270    266    265    264    266
+Picture 160 x 100           2620   4898   9740   2661   5063   4908   2659
+  fast mode                 1843   3312   6376   1863   3402   3312   1862
+  from the screen           2722   5159  10421   2785   5434   5164   2787
+  by the processor          2071   3572   6768   2083   3659   3574   2082
+Triangle 60 x 50           15835  15812  15839  15820  15828  17181  17191
+  small clip rectangle     14806  14800  14825  14810  14816  14788  14798
+Filled ellipse 40 x 40     13518  13517  13530  13507  13524  13515  13525
+20 characters, each          266    263    270    266    265    263    266
 Any key: the other table. Esc: end
 
 ... until it returns           0      1      2      3      4      5      6
-A call that does nothing      43     36     41     39     37     37     36
-Point                        229    229    231    229    230    230    228
+A call that does nothing      42     36     34     37     36     42     37
+Point                        229    229    230    229    229    230    230
   64 in a call, each         121    121    121    121    121    121    121
-Line 100 across              328    303    297    328    302    300    327
-Line 100 down                328    310    297    328    309    309    329
-Line 100 x 60               8373   8369   8358   8379   8356   8364   8375
-Box 16 x 16                  252    257    264    258    261    258    256
-Box 160 x 100                261    265    262    262    274    264    266
-Whole screen                6267  12765  26813  12770  26745  25383  25457
-Sprite 16 x 16               454    495    567    455    496    493    453
-  transparent                451    494    571    454    496    493    451
-  odd position               490    527    607    492    535    526    491
-  32 in a call, each         317    330    357    317    331    330    317
-  by the processor           135    158    209    134    159    157    135
-Picture 160 x 100           2608   4895   9720   2656   5067   4901   2655
-  fast mode                 1842   3310   6368   1856   3392   3314   1858
-  from the screen           2723   5159  10421   2786   5392   5164   2788
-  by the processor          2071   3568   6756   2082   3651   3568   2082
-Triangle 60 x 50           15814  15811  15820  15800  15817  17155  17170
-  small clip rectangle     14780  14768  14808  14790  14794  14789  14787
-Filled ellipse 40 x 40     13503  13502  13522  13496  13493  13490  13488
-20 characters, each          265    263    269    266    264    263    266
+Line 100 across              328    299    296    327    300    300    327
+Line 100 down                328    310    295    328    309    310    328
+Line 100 x 60               8379   8359   8360   8379   8366   8358   8385
+Box 16 x 16                  254    255    264    254    262    261    259
+Box 160 x 100                262    260    263    263    262    268    262
+Whole screen                6267  12758  26736  12759  26761  25435  25374
+Sprite 16 x 16               454    494    569    451    496    493    455
+  transparent                450    495    567    454    497    492    452
+  odd position               491    527    605    492    535    526    492
+  32 in a call, each         317    330    357    317    331    330    316
+  by the processor           134    158    209    134    159    158    135
+Picture 160 x 100           2611   4894   9712   2654   5067   4897   2652
+  fast mode                 1844   3313   6379   1855   3394   3312   1858
+  from the screen           2721   5166  10412   2792   5358   5153   2792
+  by the processor          2068   3574   6765   2081   3659   3569   2079
+Triangle 60 x 50           15788  15799  15829  15807  15816  17150  17157
+  small clip rectangle     14771  14786  14808  14781  14795  14780  14790
+Filled ellipse 40 x 40     13484  13501  13499  13504  13489  13495  13505
+20 characters, each          266    263    269    266    264    263    266
 Any key: the other table. Esc: end
 
 
-==== Mindset test disk, version 6 ====
+==== Mindset test disk, version 7 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -389,9 +440,9 @@ Undefined flags after DIV                     00D7 = 215
   after AAM                                   0417 = 1047
   after DAA                                   0093 = 147
   after SHL by 4                              0414 = 1044
-Drawing outside the picture, 2/3 us           0AE7 = 2791
-  inside, 40 bytes in a row                   0A9F = 2719
-  inside, 160 bytes in a row                  0BC7 = 3015
+Drawing outside the picture, 2/3 us           0AF1 = 2801
+  inside, 40 bytes in a row                   0A95 = 2709
+  inside, 160 bytes in a row                  0BC3 = 3011
 Display register 5: bits that change          0000 = 0
   interlaced                                  0000 = 0
 Word at A0000                                 FFFF = 65535
@@ -403,7 +454,7 @@ Address lines that port 8322 ignores          0000 = 0
 Press a key.
 
 
-==== Mindset test disk, version 6 ====
+==== Mindset test disk, version 7 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -439,8 +490,8 @@ var MindsetResults = (function () {
   // ---- Reading the file
 
   function parse(text) {
-    const r = {starts: [], sections: [], tests: {}, values: {}, speed: [], mouse: {rows: [], back: {}}, notes: [], seen: [], hardware: [], changed: [], stopped: [], lines: 0};
-    let section = null, page = 0, table = null, m;
+    const r = {starts: [], sections: [], tests: {}, values: {}, speed: [], cpu: [], mouse: {rows: [], back: {}}, notes: [], seen: [], hardware: [], changed: [], stopped: [], lines: 0};
+    let section = null, page = 0, table = null, clocks = null, m;
     const set = (kind, name, value) => {
       const k = page + ":" + name, old = r[kind][k];
       if (old !== undefined && old !== value) r.changed.push({name, old, now: value, page});
@@ -449,7 +500,7 @@ var MindsetResults = (function () {
     };
     for (const line of text.replace(/[\r\x1a\0]/g, "").split("\n")) {
       if ((m = /^==== Mindset test disk, version (\d+)/.exec(line))) { r.starts.push({version: +m[1]}); section = null; continue; }
-      if ((m = /^\*\*\*\* (.+)$/.exec(line))) { r.sections.push(section = {title: m[1].trim(), lines: []}); page = 0; table = null; continue; }
+      if ((m = /^\*\*\*\* (.+)$/.exec(line))) { r.sections.push(section = {title: m[1].trim(), lines: []}); page = 0; table = clocks = null; continue; }
       const start = r.starts[r.starts.length - 1];
       if (start && !section) {
         if ((m = /^DOS (.+)$/.exec(line))) start.dos = m[1];
@@ -466,6 +517,12 @@ var MindsetResults = (function () {
       if (page && (m = /^ *(\S.*?) {2,}([0-9A-F]{4}) = \d+$/.exec(line))) { set("values", m[1], parseInt(m[2], 16)); continue; }
       if (/^(Microseconds, mode:|\.\.\. until it returns) +0 +1 /.test(line)) {
         r.speed.push(table = {done: line[0] === "M", rows: [], over: ""}); page = 0; continue; }
+      if ((m = /^(Clocks for one instruction|Clocks for each word|Small programs) +(here Intel|ms)$/.exec(line))) {
+        clocks = {unit: m[2] === "ms" ? "ms" : "clocks", over: ""}; page = 0; table = null; continue; }
+      if (clocks && (m = /^(.{26}) *(\d+\.\d)(?: ([\d-]+))?$/.exec(line))) {
+        const short = m[1].trim();
+        if (line[0] !== " ") clocks.over = short.replace(/ to the screen$/, "");       // "from the screen" goes on from there
+        r.cpu.push({name: line[0] === " " ? clocks.over + ": " + short : short, unit: clocks.unit, value: +m[2], intel: m[3] || ""}); r.lines++; continue; }
       if (table && (m = /^(.{1,24}?)((?: +[\d-]+){7})$/.exec(line))) {
         if (line[0] !== " ") table.over = m[1].trim();       // "by the processor" is there twice
         table.rows.push({name: line[0] === " " ? table.over + ": " + m[1].trim() : table.over, times: m[2].trim().split(/ +/).map(t => /^\d+$/.test(t) ? +t : null)}); r.lines++; continue; }
@@ -657,6 +714,7 @@ var MindsetResults = (function () {
     for (const h of r.hardware) if (!/SOMETHING/.test(h)) out.push("Hardware test: " + h.replace(/ {2,}/g, " ") + ". See the Repair Guide.");
     for (const k in r.tests) if (/^FAIL/.test(r.tests[k])) out.push("Accuracy test: " + k.slice(2) + " — " + r.tests[k].replace(/ {2,}/, ", ") + "." +
       (falseAlarm(r, k) ? " This is a false alarm: older versions of the test do this now and then." : ""));
+    for (const x of r.cpu) if (!x.value) out.push("Processor speed: “" + x.name + "” gave a wrong answer. A processor that counts wrongly is a serious fault. Please run it again.");
     for (const s of r.seen) if (s.answer !== "right") out.push(s.title + ": " + (s.answer === "WRONG" ? "wrong" : "not sure") + (s.text ? " — " + s.text : ""));
     for (const c of r.changed) {
       const t = typeof c.now === "number" && typeof c.old === "number";
@@ -690,6 +748,19 @@ var MindsetResults = (function () {
     });
   }
 
+  // [{name, unit, value, intel, base, percent}]: base and percent compare with the sample
+  function processor(r, sample) {
+    return r.cpu.map(x => {
+      const b = sample.cpu.find(b => b.name === x.name && b.unit === x.unit);
+      return {...x, base: b ? b.value : null, percent: b && b.value && x.value ? Math.round(100 * x.value / b.value) : null};
+    });
+  }
+  // One number for the four small programs, or null
+  function pace(r, sample) {
+    const p = processor(r, sample).filter(x => x.unit === "ms" && x.value && x.base);
+    return p.length ? Math.round(100 * Math.exp(p.reduce((a, x) => a + Math.log(x.value / x.base), 0) / p.length)) : null;
+  }
+
   function machine(r) {
     const m = r.machine, out = [];
     if (m.sum) out.push(["BIOS", BIOS[m.sum] || "unknown, sum " + m.sum + " at " + m.bios]);
@@ -714,12 +785,15 @@ var MindsetResults = (function () {
     const v = compare(r, sample), show = (x, y) => y === null ? "–" : TIMES.test(x.key) ? number(y) : hex(y);
     if (v.length) out.push("", "## Measured values", "", "| Page | Value | Here | " + NAMES.join(" | ") + " |", "| :--- | :--- | ---: | ---: | ---: | ---: |",
       ...v.map(x => "| " + [x.page, cell(x.name), show(x, x.value), ...x.others.map(y => show(x, y))].join(" | ") + " |"));
+    const c = processor(r, sample);
+    if (c.length) out.push("", "## Processor speed", "", "| | Here | Intel | Mindset_Rust | Mindset_Rust = 100 % |", "| :--- | ---: | ---: | ---: | ---: |",
+      ...c.map(x => "| " + [cell(x.name), x.value.toFixed(1) + " " + x.unit, x.intel || "–", x.base === null ? "–" : x.base.toFixed(1), x.percent === null ? "–" : x.percent + " %"].join(" | ") + " |"));
     const s = speeds(r, sample);
     if (s.length) out.push("", "## Graphics speed, in microseconds", "", "| | 0 | 1 | 2 | 3 | 4 | 5 | 6 | Mindset_Rust = 100 % |", "| :--- |" + " ---: |".repeat(8),
       ...s.map(x => "| " + [cell(x.name), ...x.times.map(t => t === null ? "–" : number(t)), x.percent === null ? "–" : x.percent + " %"].join(" | ") + " |"));
     return out.join("\n") + "\n";
   }
-  return {parse, read, compare, questions, problems, likeness, verdict, speeds, machine, emulators, report, hex, number, isTime: k => TIMES.test(k)};
+  return {parse, read, compare, questions, problems, likeness, verdict, speeds, processor, pace, machine, emulators, report, hex, number, isTime: k => TIMES.test(k)};
 })();
 </script>
 <script>
@@ -744,6 +818,11 @@ function show(text, name) {
   $("count").textContent = "This file has something to say about " + done + " of " + q.length + ".";
   fill($("answers").tBodies[0], q.map(x => [el("td", x.question), el("td", x.answer || x.need, x.answer ? "" : "soft"), el("td", R.emulators(x), x.same.length ? "soft" : "new")]));
   values();
+  const c = R.processor(r, SAMPLE), pace = R.pace(r, SAMPLE);
+  $("cpuPanel").hidden = !c.length;
+  $("pace").textContent = pace === null ? "" : "The programs take " + pace + " % of the time that they take in Mindset_Rust.";
+  fill($("cpu").tBodies[0], c.map(x => [el("td", x.name), el("td", x.value.toFixed(1) + (x.unit === "ms" ? " ms" : ""), "n"), el("td", x.intel || "–", "n"), el("td", x.base === null ? "–" : x.base.toFixed(1), "n"),
+    el("td", x.percent === null ? "–" : x.percent + " %", x.percent !== null && Math.abs(x.percent - 100) > 5 ? "n new" : "n")]));
   const s = R.speeds(r, SAMPLE);
   $("speedPanel").hidden = !s.length;
   fill($("speed").tHead, [[el("th", "Mode"), ...[0, 1, 2, 3, 4, 5, 6].map(m => el("th", m, "n")), el("th", "Compared", "n")]]);

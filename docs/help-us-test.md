@@ -16,7 +16,7 @@ You need no knowledge of programming. The disk asks the questions and writes dow
 
 ## Five Steps
 
-1. **Download [`test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-6/test.img).** This is the whole disk in one file.
+1. **Download [`test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-7/test.img).** This is the whole disk in one file.
 2. **Write it to the floppy.** With a Greaseweazle:
 
    ```bash

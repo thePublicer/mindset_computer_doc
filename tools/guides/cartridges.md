@@ -46,6 +46,29 @@ This builds [Star Catcher](../../docs/first-game.md), [Gem Cave](../../docs/seco
 
 The floppy starts like the [test disk](bios-and-testing.md), without MS-DOS. Its menu, `PLAY.COM`, is the cartridge menu again: `cartmenu.asm` assembled with `-D DISK`.
 
+## The cookbook disk
+
+```bash
+./cookdisk.py cookbook.img
+mindset --bios boot.rom --floppy-a cookbook.img
+```
+
+This floppy shows the 16 examples of the [BIOS Cookbook](../../docs/bios-cookbook.md). It starts by itself, without MS-DOS. From MS-DOS, type `cook`. It needs Yasm or NASM to build.
+
+| Key | What it does |
+| :--- | :--- |
+| `Up`, `Down` | Choose an example. The line below the list says what it needs and how to come back |
+| `Enter` | Run it |
+| `A` | Read its source in assembly |
+| `C` | Read the same example in C |
+| `Esc` | Back, or the end |
+
+The disk also has each example as a `.COM`, a complete `.ASM` and a `.C` file, for a program of your own. The `.C` files need the [C Starter Kit](../../docs/c-starter-kit.md). What `Enter` runs is always the assembly version.
+
+> **The last example erases the RAM cartridge in the right slot.** The menu asks first. `RAMCART.COM` on its own does not.
+
+The tool takes the sources from the two cookbook pages in `docs`, so the disk always has the same examples. The menu is [`examples/cookmenu.asm`](../examples/cookmenu.asm).
+
 ## Cartridge builder in the browser
 
 Open `cartbuilder.html` in a web browser, or choose it on the start page, `start.html`. It works offline, straight from your copy of this folder, and your files stay on your computer.

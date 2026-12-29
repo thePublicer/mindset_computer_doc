@@ -398,15 +398,21 @@ class Program:
                 if n.mem and n.mem[0] == "cs":
                     self.ref(self.linear(seg, n.mem[1]), lin, "data")
                 m = n.name in ("call", "jmp") and re.fullmatch(
-                    r"word \[cs:\w\w(?:\+\w\w)?\+(0x\w+|\d)\]", n.args)
+                    r"word \[(?:cs:%s)\w\w(?:\+\w\w)?\+(0x\w+|\d)\]" % ("|" if self.kind == "com" else ""), n.args)
                 if m and int(m[1], 0):
                     table = int(m[1], 0)
                     self.ref(self.linear(seg, table), lin, "data")
                     self.tables.append((seg, table))
-                if n.name.split()[-1] in ENDS:
+                if n.name.split()[-1] in ENDS or self.exits(n, lin - self.start):
                     break
                 off = (off + n.size) & 0xFFFF
                 lin = self.linear(seg, off)
+
+    def exits(self, n, pos):
+        """Does INT 21h at this place end the program? (MOV AH,4Ch or MOV AX,4Cxxh right before it)"""
+        before = self.data[max(0, pos - 3):pos]
+        return n.name == "int" and n.imm == 0x21 and before[-1:] == b"\x4C" and (
+            before[-2:-1] == b"\xB4" or before[:1] == b"\xB8")
 
     def name_of(self, lin):
         if lin in self.names:

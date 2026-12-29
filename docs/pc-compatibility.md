@@ -106,7 +106,7 @@ A tone made with timer 2 (ports `43h`, `42h`, `61h`) plays on the sound chip as 
 
 ### Processor and Memory
 
-The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. Norton's `SI` says 5.1 times as fast, but that figure is mostly about multiplication and division. Expect real programs to gain less, and expect loops that count time to run short.
+The 80186 at 6 MHz runs PC code without changes and faster than the PC's 8088. Norton's `SI` says 5.1 times as fast, but that figure is mostly about multiplication and division. Expect real programs to gain less, and expect loops that count time to run short. The [Processor Speed Guide](processor-speed.md) has the clocks for each kind of instruction.
 
 - `shl ax,cl` uses only the lowest 5 bits of `CL`: a shift by 33 is a shift by 1. The 8088 does all 33.
 - `INT 05h` is Print Screen, but a failing `BOUND` instruction calls it as well.
