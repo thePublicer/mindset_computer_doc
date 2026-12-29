@@ -550,6 +550,59 @@ class Pictures(unittest.TestCase):
             self.assertEqual(header, makeimage.sprite_header("ship", words, index, bpp))
             self.assertEqual(asm, makeimage.sprite_asm("ship", words, index, bpp))
 
+    def test_for_basic(self):
+        """The page and makeimage.py write the same program and picture, and BLOAD can use them."""
+        got = self.js("""const M = Mindset, out = [];
+            for (let m = 0; m < 7; m++) {
+              const v = M.screen(src, m, {fit: "stretch", dither: "none"});
+              out.push([M.toBasic(v, "Photo_1", m), Array.from(M.toPic(v))]);
+            }
+            for (const [bpp, m] of [[1, 0], [2, 1], [4, 2]]) {
+              const v = M.sprite(src, bpp, 90, 70);
+              out.push([M.toBasic(v, "Photo_1", m), Array.from(M.toPic(v))]);
+            }
+            let large = "";
+            try { M.toBasic(M.sprite(src, 4, 321, 9), "A", 2); } catch (e) { large = e.message; }
+            return [out, large];""")
+        self.assertEqual(got[1], "too large for this screen of 320 x 200 dots")
+        screens = {3: (320, 1), 1: (320, 2), 4: (320, 4), 2: (640, 1), 5: (640, 2), 6: (320, 2), 7: (640, 1)}
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
+            path = os.path.join(d, "Photo_1.bas")
+            for i, (text, data) in enumerate(got[0]):
+                data = bytes(data)
+                if i < 7:
+                    w, h, bpp = MODES[i]
+                    rows = makeimage.resize(self.rows, w, h, True)
+                    words = makeimage.default_palette(1) if bpp == 1 else makeimage.choose_palette([p for r in rows for p in r], 1 << bpp)
+                    index = makeimage.quantize(rows, words, False)
+                    makeimage.write_screen(path, i, words, index)
+                    segment, start = 0xB800, b""
+                else:
+                    w, h, bpp = 90, 70, (1, 2, 4)[i - 7]
+                    words, index = makeimage.make_sprite(self.rows, bpp)
+                    makeimage.save_basic(path, i - 7, words, index, sprite=True)
+                    segment, start = 0, struct.pack("<2H", w * bpp, h)
+                for name, page in ((path, text.encode()), (path[:-3] + "pic", data)):
+                    with open(name, "rb") as f:
+                        self.assertEqual(f.read(), page, (i, name))
+                pixels = start + makeimage.pack_rows(index, bpp, even=True)
+                self.assertEqual(data, struct.pack("<BHHH", 0xFD, segment, 0, len(pixels)) + pixels + b"\x1a")
+                self.assertEqual(basic.to_program(text.encode())[1], [])
+                self.assertEqual("POKE &H774,1:BLOAD" in text, i < 7)       # BASIC hangs without it
+                self.assertEqual(screens[int(re.search(r"SCREEN (\d):CLS", text).group(1))], (MODES[i if i < 7 else i - 7][0], bpp))
+                numbers = [int(n) & 0xFFFF for line in re.findall(r"DATA (.*)\r", text) for n in line.split(",")]
+                self.assertEqual(numbers[:-9], words + [0] * ((1 << bpp) - len(words)))
+                if i >= 7:
+                    self.assertIn(f",A%({len(pixels) // 2 - 1})", text)
+            makeimage.write_screen(path, 2, [0, 0xF1FF], [[1] * 320] * 200)
+            png = os.path.join(d, "back.png")
+            with mock.patch("sys.argv", ["makeimage.py", "dump", path[:-3] + "pic", "-o", png]):
+                makeimage.main()                                            # a saved screen can be read again
+            self.assertEqual({p[:3] for row in makeimage.read_png(png) for p in row}, {word_rgb(makeimage.DEFAULT_PALETTE[1])})
+            for bad in ("photograph.bas", "a b.bas"):
+                with self.assertRaises(ToolError):
+                    makeimage.write_screen(os.path.join(d, bad), 2, [0], [[0] * 320] * 200)
+
     def test_only_in_the_page(self):
         got = self.js("""const M = Mindset, solid = {data: src.data.map((v, i) => i % 4 === 3 ? 255 : v), width: 90, height: 70};
             const mon = M.screen(src, 2, {monitor: true}), four = M.screen(src, 1, {monitor: true});

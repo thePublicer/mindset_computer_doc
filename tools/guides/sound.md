@@ -88,7 +88,7 @@ What it cannot do:
 The emulator can write down the notes of any program: games, cartridges, BASIC or machine code. It reads them from the memory of the sound chip, so it does not have to guess them from the sound.
 
 - **In the browser**: open the [Mindset Emulator](https://thepublicer.github.io/mindset_computer_doc/tools/emulator.html), and click **Record notes**. Play, then click **Stop and save**.
-- **Mindset_Rust on your computer**: add `--midi tune.mid`. The file is written when you leave. This needs a version later than 0.1.4.
+- **Mindset_Rust on your computer**: add `--midi tune.mid`. The file is written when you leave. This needs version 0.1.5 or later.
 
 You get a `.mid` file with one channel for each voice. It starts at the first note. With the stereo module, its voices are channels 7 to 9 and 11 to 13, on the right. Open the file in the Sound Playground, or in any music program.
 

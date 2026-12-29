@@ -80,7 +80,7 @@ How to copy your own disks: [Floppy Preservation Guide](floppy-preservation.md).
    cargo build --release
    ```
 
-   **Use the newest version, 0.1.4.** It keeps slow mouse movement and has a smoother picture and sound. Versions before 0.1.3 also lack several repairs: ports of the IBM PC that are read through `NMI`, disks with unusual sectors, and the four faults that the [accuracy test](accuracy-test.md#results-so-far) found.
+   **Use the newest version, 0.1.5.** It can write down music as MIDI. Versions before 0.1.4 lose slow mouse movement and have a less smooth picture and sound. Versions before 0.1.3 also lack several repairs: ports of the IBM PC that are read through `NMI`, disks with unusual sectors, and the four faults that the [accuracy test](accuracy-test.md#results-so-far) found.
 
 2. Start it. It asks for the `boot.rom` and remembers it. The packages are not signed, so macOS and Windows warn you the first time.
 3. Choose a disk in the menu. On Linux, click the right mouse button for the menu.
@@ -99,7 +99,7 @@ Or do it all from the command line:
 | A serial port on network port 2323 | `--rs232 tcp:2323` |
 | Settings and clock that last | `--nvram mindset.nvram` |
 | Changes to a disk image that last | `--save-disks` |
-| The sound as a recording, or its [notes](../tools/guides/sound.md#record-what-the-mindset-plays) (after version 0.1.4) | `--wav sound.wav`, `--midi tune.mid` |
+| The sound as a recording, or its [notes](../tools/guides/sound.md#record-what-the-mindset-plays) (from version 0.1.5) | `--wav sound.wav`, `--midi tune.mid` |
 
 Without `--save-disks`, what a program writes to a disk is gone when you leave. Changes to an `.imd` are always lost, so change it to `.img` first.
 

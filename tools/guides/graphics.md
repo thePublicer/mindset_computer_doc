@@ -12,7 +12,7 @@ Open `pictures.html` in a web browser, or choose it on the start page, `start.ht
 2. **Compare the seven screen modes** in the row below the picture, and click one.
 3. **Adjust** the shape, brightness, contrast and color, and how dots are mixed. *Scattered dots* suits photos. *Regular pattern* looks calmer and suits drawings.
 4. **Change single colors** if you like: click one and move the sliders. *Choose them again* goes back.
-5. **Try it** shows it on the [emulated Mindset](../../docs/emulator-guide.md#in-the-browser). **Save** it as `.COM`, a program that shows the picture on the Mindset; as `.ASM` or `.H` for your own program; or as `.PNG`.
+5. **Try it** shows it on the [emulated Mindset](../../docs/emulator-guide.md#in-the-browser). **Save** it as `.COM`, a program that shows the picture on the Mindset; as `.ASM` or `.H` for your own program; as `.BAS` and `.PIC` [for BASIC](#pictures-for-basic); or as `.PNG`.
 
 - **In the 4-color modes** the converter picks colors whose dots mix well, so small colorful things keep their color next to a lot of gray. Black can become a very dark color then, also in the bars beside the picture. *Most common ones* keeps closer to the overall look, and is often better for a drawing on black.
 - **Which screen do you have?** A TV or analog monitor shows 512 colors. A digital RGB monitor has only 16 fixed ones, so choose it under *For a*: the converter then picks from those.
@@ -20,16 +20,29 @@ Open `pictures.html` in a web browser, or choose it on the start page, `start.ht
 
 With the same settings it writes the same files as `makeimage.py`, which is better for build scripts.
 
+### Pictures for BASIC
+
+`Save .BAS` and `Save .PIC` belong together: a program for the [Mindset's own BASIC](../../docs/basic-guide.md#pictures-from-a-file), and the picture that it loads.
+
+1. Click both. Give the picture a name of up to 8 letters first.
+2. Put both files on a floppy image with the [Disk Builder](disks-and-cable.md) or `makedisk.py`.
+3. Start BASIC on the Mindset and type `RUN "PHOTO"`. A 16-color screen takes about three seconds to load. A key ends the program.
+
+The program looks for the picture on the current drive, then on `A:` and `B:`. It sets your colors first, so the picture appears in them.
+
+With *Sprite* you get a small picture in an array, which `PUT` draws. For something that moves by itself, use the [sprite editor](#sprites) instead.
+
 ## Pictures
 
 ```bash
 ./makeimage.py screen photo.png --mode 2 -o preview.png
 ./makeimage.py screen photo.png --mode 2 -o photo.com
-./makeimage.py sprite ship.png -o ship.h        # or ship.asm
+./makeimage.py screen photo.png -o photo.bas    # for BASIC, with photo.pic
+./makeimage.py sprite ship.png -o ship.h        # or ship.asm, ship.bas
 ./makeimage.py dump vram.bin --mode 2 -o vram.png
 ```
 
-`--mode` is the `INT EFh` screen mode, 0-6. `--colors common` takes the most common colors in the 4-color modes, instead of ones that mix well. Input must be PNG; on a Mac, `sips -s format png in.jpg --out in.png` converts other formats. Sprites keep color 0 for transparent pixels, as a transparent `BLT COPY` expects.
+`--mode` is the `INT EFh` screen mode, 0-6. `--colors common` takes the most common colors in the 4-color modes, instead of ones that mix well. Input must be PNG; on a Mac, `sips -s format png in.jpg --out in.png` converts other formats. Sprites keep color 0 for transparent pixels, as a transparent `BLT COPY` expects. `dump` also reads a screen that BASIC saved with `BSAVE`.
 
 ## Fonts
 

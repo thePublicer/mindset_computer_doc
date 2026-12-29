@@ -10,7 +10,7 @@ Short BASIC programs to change into your own: a menu, big letters, scrolling hil
 | [Moving colors](#moving-colors) | [Steer with keys or joystick](#steer-with-keys-or-joystick) | [Music](#music) |
 | [Your own colors](#your-own-colors) | [Scrolling hills](#scrolling-hills) | [A countdown](#a-countdown) |
 | [A level from text](#a-level-from-text) | [Ask until the answer is right](#ask-until-the-answer-is-right) | [Shuffle cards](#shuffle-cards) |
-| | | [A high-score table](#a-high-score-table) |
+| [Save and load a screen](#save-and-load-a-screen) | | [A high-score table](#a-high-score-table) |
 
 ---
 
@@ -83,6 +83,24 @@ Nothing is drawn after line 30. Only the colors change places: `PALETTE 8,1` sho
 - Line 60 mixes them: `R`, `G` and `B` go from 0 to 7. `N` is one of the 16 usual colors. A digital RGB monitor shows that one instead.
 - Line 70 packs the four numbers into one, as in the [BIOS Reference](bios-reference.md) under `INT EFh`, `AH`=0Ah. BASIC's whole numbers end at 32767, so bigger ones must become negative.
 - Line 40 is a small machine program that calls the BIOS. Line 90 puts the address of the colors into it and starts it. `A=0` comes first because a new variable would move the arrays.
+
+---
+
+## Save and Load a Screen
+
+```basic
+10 KEY OFF:SCREEN 4:CLS
+20 FOR I=1 TO 15:CIRCLE (I*20,100),40,I:NEXT
+30 DEF SEG=&HB800:BSAVE "DRAWING.PIC",0,32000
+40 CLS:POKE &H774,1:BLOAD "DRAWING.PIC",0:DEF SEG
+50 K$=INPUT$(1):SCREEN 0
+```
+
+Line 30 writes the whole screen to a file, and line 40 brings it back in about three seconds. `SCREEN` 1, 2 and 3 need only 16000 or 8000 bytes: see [Pictures from a File](basic-guide.md#pictures-from-a-file).
+
+- **Do not leave out `POKE &H774,1`.** Without it BASIC hangs. The guide [explains why](basic-guide.md#pictures-from-a-file).
+- The file holds the dots, not the colors. If you changed the colors, set them again.
+- To show a photo, let the [Picture Converter](https://thepublicer.github.io/mindset_computer_doc/tools/pictures.html) write the file and the program.
 
 ---
 
@@ -312,7 +330,7 @@ The five best are in the file `SCORES.DAT`. The first time there is no file, and
 
 ## What Has Been Tested
 
-All 13 programs were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. For the menu, a copy with letters in place of the arrow keys was used. Steering was tried with a joystick and with such a copy. **Nobody has run them on a real Mindset yet**, and the colors of a real monitor may differ.
+All 14 programs were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. For the menu, a copy with letters in place of the arrow keys was used. Steering was tried with a joystick and with such a copy. **Nobody has run them on a real Mindset yet**, and the colors of a real monitor may differ.
 
 ---
 

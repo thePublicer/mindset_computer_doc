@@ -48,8 +48,8 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 
 | Tool | What it does |
 | :--- | :--- |
-| [`pictures.html`](pictures.html) | See a picture in all seven screen modes in a web browser, adjust it, and save it as a program, for a game or as a sprite |
-| [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, test cards, frame buffer dumps back to PNG |
+| [`pictures.html`](pictures.html) | See a picture in all seven screen modes in a web browser, adjust it, and save it as a program, for a game, for BASIC or as a sprite |
+| [`makeimage.py`](makeimage.py) | PNG to full screens and sprites, also for BASIC, test cards, frame buffer dumps back to PNG |
 | [`fonteditor.html`](fonteditor.html) | Draw letters in a web browser, type a text and see it on the screen, and save the font for assembly or C |
 | [`makefont.py`](makefont.py) | A picture of letters to a font for `BLT STRING` |
 | [`animate.py`](animate.py) | PNG frames, sprite sheets and GIFs to moving sprites drawn by the graphics chip |

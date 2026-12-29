@@ -61,6 +61,38 @@ A color number that is too high for the mode gives `Illegal function call`.
 
 ---
 
+## Pictures from a File
+
+`BLOAD` brings a picture from the disk straight to the screen. The [Picture Converter](https://thepublicer.github.io/mindset_computer_doc/tools/pictures.html) makes one from any photo: `Save .PIC` writes the picture and `Save .BAS` a program that shows it, with the right colors. [How it works](../tools/guides/graphics.md#pictures-for-basic).
+
+In your own program, these are the lines that count:
+
+```basic
+10 SCREEN 4:CLS
+20 DEF SEG=&HB800:POKE &H774,1:BLOAD "PHOTO.PIC",0:DEF SEG
+```
+
+`BSAVE "PHOTO.PIC",0,32000` in place of the `POKE` and `BLOAD` saves the screen. The size depends on the mode:
+
+| `SCREEN` | Bytes |
+| :---: | :---: |
+| 1, 2 | 16000 |
+| 3 | 8000 |
+| 4 to 7 | 32000 |
+
+> **Without the `POKE`, BASIC hangs.** Before `BLOAD` reads, BASIC checks a byte of its own memory, but it has already switched to the memory you want to fill. So it looks at byte `774h` of the screen instead. If that is 0, as after `CLS`, it takes this for a disk error and crashes. The `POKE` puts another number there, and the picture then covers it. Clear the screen first, because byte `1D8h` must not be above `80h` either. This holds for every segment that you choose with `DEF SEG`, not only for the screen.
+
+**A small picture** goes into an array, as `GET` would fill it, and `PUT` draws it. BASIC's own memory needs no `POKE`:
+
+```basic
+30 DEF SEG:BLOAD "SHIP.PIC",VARPTR(A%(0))
+40 PUT (100,50),A%,PSET
+```
+
+The array starts with the width in bits and the height. Then come the rows, each a whole number of words.
+
+---
+
 ## Objects: Sprites That Move by Themselves
 
 You draw a picture, keep it in an array, and tell BASIC where it should go. It then moves while your program does something else, and the background stays intact.
@@ -276,6 +308,7 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 
 - All programs on this page were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. The game was also tried by a copy that plays by itself.
 - We also checked in the emulator, on BIOS 1.07: all `SCREEN` modes, 16 objects, eight pictures, stopping and starting, arrivals, edges and collisions, four voices, both joysticks, and the mouse.
+- `BLOAD` was tried in all seven modes. Why it hangs comes from a trace of BASIC 2.01 in the emulator and from its code.
 - From the manual only: the kinds of sound `QS0` to `QS7`. They are accepted, but we did not compare how they sound.
 - **Nothing was run on a real Mindset.** The rule about odd colors fits BASIC's own code and the chip's description, but we only saw it in the emulator.
 

@@ -439,7 +439,7 @@ var Mindset = (function () {
         + (arrays.length > 1 ? `,5=${+(1 / v.fps).toFixed(3)}` : "") + `,10=${v.speed * 30}`,
       ...moves ? ["ON ARRIVAL(1) GOSUB 600:ARRIVAL ON"] : [], "ACTIVATE 1"];
     const wait = 10 + lines.length * 10;
-    lines.push(`IF INKEY$="" THEN ${wait}`, "ARRIVAL OFF:DEACTIVATE:SCREEN 0:PALETTE:END");
+    lines.push(`IF INKEY$="" THEN ${wait}`, "ARRIVAL OFF:DEACTIVATE:PALETTE:SCREEN 0:END");
     const out = lines.map((l, i) => `${10 + i * 10} ${l}`);
     out.push(`500 FOR Y=0 TO ${h - 1}:READ R$:FOR X=0 TO ${w - 1}:N=VAL("&H"+MID$(R$,X+1,1)):IF N THEN PSET (X,Y),N`,
       "510 NEXT X,Y:RETURN");

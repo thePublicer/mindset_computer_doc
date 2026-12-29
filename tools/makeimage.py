@@ -4,15 +4,18 @@
   makeimage.py screen photo.png -o photo.com      full screen, runs on the Mindset
   makeimage.py screen photo.png --mode 6 -o p.png preview of what it will look like
   makeimage.py sprite ship.png -o ship.h          BLT COPY bitmap for C, or .asm
+  makeimage.py screen photo.png -o photo.bas      program for the Mindset's BASIC, and photo.pic
   makeimage.py testcard -o card.com               16-color test pattern
   makeimage.py dump vram.bin --mode 2 -o vram.png view a frame buffer dump
 
-screen and testcard write .com, .h, .asm, .png (preview) or .bin (raw pixels). pictures.html does the
-same in a web browser, with any kind of picture.
+screen and testcard write .com, .h, .asm, .bas, .png (preview) or .bin (raw pixels). pictures.html does
+the same in a web browser, with any kind of picture. dump also reads files that BASIC wrote with BSAVE.
 """
 import argparse
 import math
 import os
+import re
+import struct
 from collections import Counter
 from itertools import combinations_with_replacement
 
@@ -184,6 +187,61 @@ def screen_com(mode, words, pixels):
     return c.label("pixels").data(pixels).build()
 
 
+# SCREEN numbers of the Mindset's BASIC for the BIOS modes 0 to 6
+BASIC_SCREENS = [3, 1, 4, 2, 5, 6, 7]
+
+
+def basic_name(path):
+    """The name of the picture file on the Mindset's disk."""
+    name = os.path.splitext(os.path.basename(path))[0].upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{1,8}", name):
+        raise ToolError("for BASIC, use a name of 1 to 8 letters and digits")
+    return name
+
+
+def bsaved(data, segment=0):
+    """A file for BLOAD, as BSAVE writes it: a head of 7 bytes, the data, and 1Ah."""
+    return struct.pack("<BHHH", 0xFD, segment, 0, len(data)) + data + b"\x1a"
+
+
+def basic_files(name, mode, words, index, sprite=False):
+    """A program that loads the picture and shows it, and the picture: a whole screen, or an array for PUT."""
+    sw, sh, bpp = MODES[mode]
+    n, h, w = 1 << bpp, len(index), len(index[0])
+    pixels, dim = pack_rows(index, bpp, even=True), ""
+    if sprite:
+        if w > sw or h > sh:
+            raise ToolError(f"too large for this screen of {sw} x {sh} dots")
+        dim = f",A%({len(pixels) // 2 + 1})"
+        pixels = struct.pack("<2H", w * bpp, h) + pixels            # what GET puts before the dots
+        show = [f'DEF SEG:BLOAD D$+"{name}.PIC",VARPTR(A%(0)):ON ERROR GOTO 0', f"PUT ({(sw - w) // 2},{(sh - h) // 2}),A%,PSET"]
+    else:
+        show = [f'DEF SEG=&HB800:POKE &H774,1:BLOAD D$+"{name}.PIC",0:DEF SEG:ON ERROR GOTO 0']
+    # push es; push ds; pop es; mov bx,P%; mov cx,n; xor dx,dx; mov ax,0A00h; int EFh; pop es; retf
+    code = bytes.fromhex(f"061E07BB0000B9{n:02X}0031D2B8000ACDEF07CB")
+    numbers = [struct.unpack("<h", struct.pack("<H", v))[0] for v in words + [0] * (n - len(words))]
+    data = [numbers[i:i + 8] for i in range(0, n, 8)] + [struct.unpack("<9h", code)]
+    lines = [f"REM {name}: FOR MINDSET BASIC. NEEDS {name}.PIC",
+             f'KEY OFF:SCREEN {BASIC_SCREENS[mode]}:CLS:I=0:ADR%=0:D$="":K$=""',
+             f"DIM P%({n - 1}),Q%(8){dim}",
+             f"FOR I=0 TO {n - 1}:READ P%(I):NEXT:FOR I=0 TO 8:READ Q%(I):NEXT",
+             "Q%(2)=VARPTR(P%(0)):ADR%=VARPTR(Q%(0)):CALL ADR%:ON ERROR GOTO 200", *show,
+             "K$=INPUT$(1):PALETTE:SCREEN 0:END",
+             *("DATA " + ",".join(map(str, d)) for d in data)]
+    text = "".join(f"{10 + i * 10} {line}\r\n" for i, line in enumerate(lines))
+    text += ("200 ' not on this drive: look on A: and then on B:\r\n"
+             '210 IF D$<>"B:" THEN D$=CHR$(65-(D$="A:"))+":":RESUME 60\r\n'
+             "220 PALETTE:SCREEN 0:ON ERROR GOTO 0\r\n")
+    return text.encode(), bsaved(pixels, 0 if sprite else 0xB800)
+
+
+def save_basic(path, *picture, **kind):
+    program, data = basic_files(basic_name(path), *picture, **kind)
+    save(path, program)
+    save(os.path.splitext(path)[0] + ".pic", data)
+    print(f"wrote {os.path.splitext(path)[0]}.pic ({len(data)} bytes)")
+
+
 def save(path, blob):
     with open(path, "w" if isinstance(blob, str) else "wb") as f:
         f.write(blob)
@@ -213,6 +271,8 @@ def write_screen(path, mode, words, index_rows):
         preview(path, index_rows, words)
     elif kind == ".com":
         save(path, screen_com(mode, words, pixels))
+    elif kind == ".bas":
+        save_basic(path, mode, words, index_rows)
     elif kind == ".bin":
         save(path, pixels)
         print("palette:", " ".join(f"{w:04X}" for w in words))
@@ -224,7 +284,7 @@ def write_screen(path, mode, words, index_rows):
         save(path, f"; Mindset screen, INT EFh mode {mode}\n"
              + asm_data(name, words, pixels, MODES[mode][0] * bpp // 8))
     else:
-        raise ToolError("output must end in .com, .h, .asm, .png or .bin")
+        raise ToolError("output must end in .com, .h, .asm, .bas, .png or .bin")
 
 
 def make_sprite(rows, bpp):
@@ -279,11 +339,13 @@ def main():
     a = p.parse_args()
 
     if a.cmd == "sprite":
-        if not a.output.lower().endswith((".h", ".asm", ".png")):
-            raise ToolError("sprite output must end in .h, .asm or .png")
+        if not a.output.lower().endswith((".h", ".asm", ".bas", ".png")):
+            raise ToolError("sprite output must end in .h, .asm, .bas or .png")
         words, index = make_sprite(read_png(a.file), a.bpp)
         if a.output.lower().endswith(".png"):
             preview(a.output, index, words)
+        elif a.output.lower().endswith(".bas"):
+            save_basic(a.output, {1: 0, 2: 1, 4: 2}[a.bpp], words, index, sprite=True)
         else:
             name = c_name(os.path.splitext(os.path.basename(a.output))[0])
             write = sprite_asm if a.output.lower().endswith(".asm") else sprite_header
@@ -301,7 +363,10 @@ def main():
         if not a.output.lower().endswith(".png"):
             raise ToolError("dump output must end in .png")
         with open(a.file, "rb") as f:
-            preview(a.output, unpack_rows(f.read(), w, h, bpp), words)
+            data = f.read()
+        if data[:1] == b"\xfd" and len(data) - 7 >= struct.unpack("<H", data[5:7].ljust(2, b"\0"))[0] > 0:
+            data = data[7:]                                         # saved with BSAVE
+        preview(a.output, unpack_rows(data, w, h, bpp), words)
     elif a.cmd == "testcard":
         write_screen(a.output, a.mode, default_palette(MODES[a.mode][2]), testcard(a.mode))
     else:
