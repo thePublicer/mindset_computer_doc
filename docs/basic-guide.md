@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-The Mindset had its own GW-BASIC, with commands that no other GW-BASIC has: it moves sprites by itself, notices when they touch, and plays four voices. This guide shows those parts with short programs to type in. You do not need C or assembly.
+The Mindset had its own GW-BASIC, with commands that no other GW-BASIC has: it moves sprites by itself, notices when they touch, and plays four voices. This guide shows those parts with short programs to type in. You do not need C or assembly. If you would rather build a game step by step, start with [Your First BASIC Game](basic-game.md).
 
 It covers what is special about the Mindset. For the rest of the language, see the [manual](#see-also) or any GW-BASIC book.
 
@@ -223,6 +223,8 @@ tools/basic.py tools/examples/catch.txt -o catch.bas
 
 Copy it to a disk, and start it in BASIC with `RUN "CATCH"`. It is made for the first Mindset. On a Mindset II the basket reacts slowly, for the reason above.
 
+[Your First BASIC Game](basic-game.md) builds a second one, Wallball, which is equally good on both.
+
 BASIC's own disk has two more examples from Mindset: `AT.BAS` and `SATURN.BAS`.
 
 ---
@@ -273,5 +275,6 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 ## See Also
 
 - The *Mindset GW-BASIC Reference Manual* (1984), `100213-001`, on [Bitsavers](resources-and-preservation.md) and in the [Internet Archive](https://archive.org/details/bitsavers_mindset100nceManual1984_12461824)
+- [Your First BASIC Game](basic-game.md): Wallball, built step by step
 - [Your First Game](first-game.md): the next step, in assembly
 - [C Starter Kit](c-starter-kit.md)

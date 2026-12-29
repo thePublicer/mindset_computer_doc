@@ -109,6 +109,7 @@ More: [Troubleshooting](troubleshooting.md).
 | Use a floppy instead of a cartridge | [Disk Builder](https://thepublicer.github.io/mindset_computer_doc/tools/diskbuilder.html). You also need an MS-DOS disk: put it in drive A and yours in drive B, and type `B:FACE` |
 | See all browser tools | [Start page](https://thepublicer.github.io/mindset_computer_doc/tools/start.html) |
 | Write a program in an easy language | [Mindset BASIC Guide](basic-guide.md) |
+| Write a small game in BASIC | [Your First BASIC Game](basic-game.md), in your web browser |
 | Write a real game | [Your First Game](first-game.md), which makes Star Catcher. You learn some assembly language |
 | Run old PC programs | [Running PC Software](running-pc-software.md) |
 

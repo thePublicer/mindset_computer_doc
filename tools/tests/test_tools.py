@@ -3222,6 +3222,8 @@ class BasicEditor(unittest.TestCase):
         self.assertEqual(re.search(r'<script id="disk-core">(.*?)</script>', page, re.S).group(1), page_core("diskbuilder.html"))
         with open(os.path.join(TOOLS, "examples", "catch.txt"), encoding="utf-8") as f:
             known = [f.read()]
+        with open(os.path.join(TOOLS, "examples", "wallball.txt"), encoding="utf-8") as f:
+            known += [f.read()]
         with open(os.path.join(TOOLS, "..", "docs", "basic-guide.md"), encoding="utf-8") as f:
             known += re.findall(r"```basic\n(.*?)```", f.read(), re.S)
         examples = dict(re.findall(r'<script type="text/plain" id="ex-(\w+)">\n(.*?)</script>', page, re.S))
@@ -3375,6 +3377,107 @@ class PcChecker(unittest.TestCase):
             self.assertIn("try gameloader.py", scan.verdict(own_disk=True))
         with self.assertRaises(ToolError):
             pccheck.check_boot_disk(bytes([0xF6]) * 368640)
+
+
+class CheckerPage(unittest.TestCase):
+    """pcchecker.html has its own copy of pccheck.py; the answers must be the same."""
+    @classmethod
+    def setUpClass(cls):
+        cls.core = page_core("pcchecker.html")
+
+    def compare(self, files):
+        """files: [(name, contents)]. An empty name is a disk that starts itself."""
+        def answer(name, data):
+            try:
+                scan = pccheck.check_program(data, name) if name else pccheck.check_boot_disk(data)
+                return [scan.verdict(not name), scan.lines(True), scan.lines()]
+            except ToolError:
+                return "error"
+        got = run_js(self, self.core + "\nconst D = %s;" % json.dumps([[n, d.hex()] for n, d in files]), """return D.map(([name, hex]) => {
+            const data = Uint8Array.from(hex.match(/../g) || [], h => parseInt(h, 16));
+            try { const s = name ? Check.program(data, name) : Check.bootDisk(data); return [s.verdict(!name), s.lines(true), s.lines()]; }
+            catch (e) { return e.constructor === Error ? "error" : "crash: " + e; } });""")
+        for (name, data), page in zip(files, got):
+            self.assertEqual(page, answer(name, data), (name, data[:80].hex()))
+
+    def test_same_parts(self):
+        with open(os.path.join(TOOLS, "pcchecker.html"), encoding="utf-8") as f:
+            page = f.read()
+        disk = re.search(r'<script id="disk-core">(.*?)</script>', page, re.S).group(1)
+        self.assertEqual(disk, page_core("diskbuilder.html"))
+        got = run_js(self, self.core, "return Check.RULES;")
+        self.assertEqual({k: tuple(v) for k, v in got.items()}, pccheck.RULES)
+        place = re.search(r"const PLACE = (\{.*?\});", page, re.S).group(1)
+        for rule in re.findall(r'"(\w+)"[,\]]', place):
+            self.assertIn(rule, pccheck.RULES)
+        with open(os.path.join(TOOLS, "..", "docs", "pc-compatibility.md"), encoding="utf-8") as f:
+            heads = [re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", f.read(), re.M)]
+        for anchor in re.findall(r'"?([\w-]+)"?: \[', place):
+            self.assertIn(anchor, heads)
+
+    def test_every_byte(self):
+        """Every instruction, also with a prefix, in front of a call that shows what became of the registers."""
+        dice, files = random.Random(3), []
+        for op in range(256):
+            for before in ("", "26", "F3"):
+                tail = dice.randbytes(3)
+                files.append(("A.COM", bytes.fromhex("B80F25 BA0102 %s%02X" % (before, op)) + tail + bytes.fromhex("90909090 CD21 EC B8004C CD21")))
+        self.compare(files)
+
+    def test_random_code(self):
+        dice, pieces = random.Random(4), [bytes.fromhex(h) for h in (
+            "B80F25 B80825 B80C25 B80A25 B430 B82F35 B80012 B81300 BA0102 BADA03 BAF203 BAD403 BA8803 B020 B006 CD21 CD10 CD2F CD33 CD67 CDEF CDEE EC EE E620 E643 E440 E621 E60A "
+            "E60B E60C 31C0 8ED8 8EC0 BF3C00 AB C70634000002 A33C00 86C4 3D031E 3C03 3D0A03 750A 7405 E80300 EB02 C3 50 58 53 5B 5458 9C 509D 0F01E0 66B80000 B97304 BE00F6 B800F6 "
+            "EA000000F6 D9C0 DBE3 2EFFA70001 FFA71001 A30002 A10002 43 4A 81C20100 83EA01 87D0 C51E0002 B8004C").split()]
+        files = [("A.COM", b"".join(dice.choices(pieces, k=dice.randrange(5, 120)))) for _ in range(300)]
+        files += [("A.COM", dice.randbytes(dice.randrange(1, 3000))) for _ in range(40)]
+        self.compare(files)
+
+    def test_files(self):
+        dice, packs = random.Random(5), Unpack()
+        code = bytes.fromhex("B80F25 CD21 B430 CD21 3D031E B8004C CD21")
+        exe = PcChecker().exe
+        new = [bytearray(exe(bytes(200) + b"Not enough memory to load program"[:k])) for k in (0, 40)]
+        files = [("A.EXE", exe(code)), ("A.EXE", exe(code, 300 * 64)), ("A.EXE", exe(code, 600 * 64)), ("A.EXE", packs.exepack()), ("A.EXE", packs.lzexe()),
+                 ("A.EXE", packs.exepack() + b"behind"), ("A.COM", b"\xE9\0\0Converted\0\0\0\0" + exe(code)), ("A.COM", hwtest.PROGRAM), ("A.COM", accuracy.PROGRAM),
+                 ("A.COM", b"\xE9\0\0\xC3" + dice.randbytes(4000)), ("A.COM", b"\xE9\0\0\xC3" + b"plain text " * 400), ("A.COM", b"\xC3 PKLITE Copr."), ("A.EXE", exe(code + b"DOS/4G")),
+                 ("A.COM", b"\xC3\0This program requires DOS 3.0 or later\0You must have a 286\0 needs EGA \0MS DOS Version 4.01\0"), ("A.COM", b""), ("A.EXE", b"MZ"), ("A.TXT", b"abc")]
+        for mark in (b"NE", b"LE", b"PE\0\0", b"LX"):
+            for n in new:
+                struct.pack_into("<I", n, 60, 100)
+                n[100:104] = mark.ljust(4, b"\0")
+                files.append(("A.EXE", bytes(n)))
+        for good in (packs.exepack(), packs.lzexe(), exe(code)):         # damaged ones
+            for _ in range(40):
+                bad = bytearray(good[:dice.choice((len(good), dice.randrange(1, len(good))))])
+                for _ in range(dice.randrange(1, 4)):
+                    bad[dice.randrange(len(bad))] = dice.randrange(256)
+                files.append(("A.EXE", bytes(bad)))
+        self.compare(files)
+
+    def test_disks_that_start_themselves(self):
+        game = bytes.fromhex("31C0 8ED8 C7063C000002 BA0102 EC EBFE").ljust(512, b"\0") + bytes(163840 - 512)
+        whole = imd.encode(game, imd.header("test"))
+        self.compare([("", game), ("", whole), ("", whole[:-300]), ("", bytes([0xF6]) * 163840)])
+
+
+class BasicGame(unittest.TestCase):
+    """The steps of docs/basic-game.md, one after the other, are tools/examples/wallball.txt."""
+    def test_steps(self):
+        with open(os.path.join(TOOLS, "..", "docs", "basic-game.md"), encoding="utf-8") as f:
+            blocks = re.findall(r"```basic\n(.*?)```", f.read(), re.S)
+        lines = {}
+        for block in blocks[:5]:
+            for line in block.splitlines():
+                number = int(line.split()[0])
+                self.assertNotIn(number, lines)                         # nothing has to be replaced
+                lines[number] = line
+            text = "".join(lines[n] + "\n" for n in sorted(lines))
+            self.assertEqual(basic.to_program(text.encode())[1], [])     # no jump to a line of a later step
+        with open(os.path.join(TOOLS, "examples", "wallball.txt"), encoding="utf-8") as f:
+            self.assertEqual(text, f.read())
+        lines.update((int(line.split()[0]), line) for line in blocks[5].splitlines())
+        self.assertEqual(basic.to_program("\n".join(lines.values()).encode())[1], [])
 
 
 class Unpack(unittest.TestCase):

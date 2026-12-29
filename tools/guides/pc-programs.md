@@ -38,6 +38,19 @@ It looks for:
 
 **Packed programs** hide their code. The checker undoes EXEPACK and LZEXE first. Others, such as PKLITE, it only recognizes.
 
+### Checker in the browser
+
+Open `pcchecker.html` in a web browser, or choose it on the start page, `start.html`. It needs no Python, gives the same answers as `pccheck.py`, and your files stay on your computer.
+
+| Part | What it does |
+| :--- | :--- |
+| `Open files`, `Open folder` | `.COM`, `.EXE`, `.IMG` and `.IMD` files. You can also drop files and folders on the page. Unpack a `.ZIP` first |
+| The list | One line for each program. Click it for the reasons, with links to the [PC Compatibility Guide](../../docs/pc-compatibility.md) |
+| `Try it` | Puts the program on a floppy in the [browser emulator](../../docs/emulator-guide.md#in-the-browser). If it needs more files, put them on one disk with the [disk builder](disks-and-cable.md#disk-builder-in-the-browser) |
+| `Copy report` | The text that `pccheck.py` would print, for an e-mail or a forum |
+
+### How far to trust it
+
 **Take the answer as a hint.** A program may contain code for hardware that it never uses on your machine, or work out an address in a way the checker cannot follow. It does not check for copy protection. A program may need more memory once it runs.
 
 ## Hang finder

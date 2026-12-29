@@ -19,8 +19,8 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | Begin: play a game, then draw a sprite and put it on a cartridge | [First Steps](docs/first-steps.md) |
 | Play three new games for the Mindset | [Download](https://github.com/thePublicer/mindset_computer_doc/releases/tag/games-1.0) |
 | Try a Mindset without owning one | [Emulator Guide](docs/emulator-guide.md) |
-| Run a PC program | [Running PC Software](docs/running-pc-software.md) |
-| Make a game | [Your First Game](docs/first-game.md), or [Mindset BASIC](docs/basic-guide.md) without assembly, with an [editor in the browser](https://thepublicer.github.io/mindset_computer_doc/tools/basiceditor.html) |
+| Run a PC program | [Check it](https://thepublicer.github.io/mindset_computer_doc/tools/pcchecker.html) in your web browser, then [Running PC Software](docs/running-pc-software.md) |
+| Make a game | [Your First BASIC Game](docs/basic-game.md) in your web browser, or [Your First Game](docs/first-game.md) in assembly |
 | Draw, make sounds, or build a cartridge or disk without typing commands | [Browser tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html) |
 | Show a picture on a Mindset | [Picture converter](tools/guides/graphics.md#picture-converter) |
 | Copy files to or from a Mindset or a floppy image | [Mindset Commander](tools/guides/disks-and-cable.md#mindset-commander) |
@@ -56,6 +56,7 @@ Games and other programs, from the first steps to a finished cartridge.
 
 | Document | Contents |
 | :--- | :--- |
+| [**Your First BASIC Game**](docs/basic-game.md) | The easiest start: a ball game in the Mindset's own BASIC, in five steps, written in the browser |
 | [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
 | [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
 | [**Your Third Game**](docs/third-game.md) | A scrolling game made with the browser tools: a moving reef, animated sprites, your own letters, music and effects together, and finding late frames |

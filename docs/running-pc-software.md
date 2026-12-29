@@ -60,6 +60,8 @@ Then put everything on a **copy** of your MS-DOS disk:
 
 ## Step 2: Check the Program
 
+Open it in the [PC Program Checker](https://thepublicer.github.io/mindset_computer_doc/tools/pcchecker.html) in your web browser, or use the command line:
+
 ```bash
 ./pccheck.py GAME.EXE
 ```

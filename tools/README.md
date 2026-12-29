@@ -8,7 +8,7 @@ Run any command-line tool with `--help` for its options.
 
 ## In the browser
 
-**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, BASIC editor, cartridge builder, disk builder and an emulator to try the results. **Try it** in a tool shows your work on an emulated Mindset at once. There is nothing to install, and your files stay on your computer.
+**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, BASIC editor, PC program checker, cartridge builder, disk builder and an emulator to try the results. **Try it** in a tool shows your work on an emulated Mindset at once. There is nothing to install, and your files stay on your computer.
 
 They also work offline: open `start.html` from your copy of this folder.
 
@@ -111,6 +111,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | Tool | What it does |
 | :--- | :--- |
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
+| [`pcchecker.html`](pcchecker.html) | The same check in a web browser, without Python ([how](guides/pc-programs.md#checker-in-the-browser)) |
 | [`hangfind.py`](hangfind.py) | Run a program in an emulator and show where it hangs and what it waits for |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
 | [`unpack.py`](unpack.py) | Undo EXEPACK and LZEXE, which many PC programs are packed with |

@@ -31,7 +31,7 @@ Period sources put it at about 80% of PC programs of the time ([Mindset II](mind
 
 ## If a PC Program Will Not Run
 
-[`pccheck.py`](../tools/guides/pc-programs.md#pc-program-checker) looks through a program or a disk for the problems on this page before you try it. [Running PC Software](running-pc-software.md) leads through all of this step by step, with a start-up disk that does the first points for you. If the program does not run, try these in order:
+[`pccheck.py`](../tools/guides/pc-programs.md#pc-program-checker) looks through a program or a disk for the problems on this page before you try it. The [PC Program Checker](https://thepublicer.github.io/mindset_computer_doc/tools/pcchecker.html) does the same in your web browser. [Running PC Software](running-pc-software.md) leads through all of this step by step, with a start-up disk that does the first points for you. If the program does not run, try these in order:
 
 1. **"I need an 80x25 display"**, or text in the wrong place: both BIOS versions always report a 40-column screen in the equipment word (`INT 11h`), even in 80 columns. Mindset's `UTILS` disk has a small program for it, `SETEQUIP`. Its notes name *PFS: Proof* as a program that needs it. Type `MODE 80` first, then `SETEQUIP`.
 2. **Garbage or a blank screen after a Mindset program**: go back to a PC text mode with `MODE 80`, or `IBM80` from the same disk.
