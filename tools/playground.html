@@ -89,7 +89,26 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
   </div>
 
   <div id="song" role="tabpanel" aria-labelledby="tab-song">
-    <section>
+    <section class="row">
+      <button id="open">Open MIDI or song file</button>
+      <input type="file" id="file" accept=".mid,.midi,.txt,audio/midi" aria-label="MIDI or song file" hidden>
+      <span class="soft">Or drop the file anywhere on this page.</span>
+    </section>
+    <section id="midi" hidden>
+      <h2 id="midi-name"></h2>
+      <div class="cols">
+        <fieldset><legend>Sound</legend>
+          <div class="knob"><label for="m-mode">Voices</label><select id="m-mode" style="grid-column:2/4"><option value="1">4 smooth voices<option value="3">6 harsher voices</select></div>
+          <div class="knob"><label for="m-transpose">Semitones</label><input type="range" min="-36" max="36" aria-label="Semitones slider"><input type="number" id="m-transpose" min="-36" max="36" value="0"></div>
+          <div class="knob"><label for="m-fade">Fade</label><input type="range" min="0" max="10" step="0.5" aria-label="Fade slider"><input type="number" id="m-fade" min="0" max="10" step="0.5" value="1"></div>
+        </fieldset>
+        <fieldset><legend>Channels</legend><div id="m-channels" class="row"></div>
+          <p class="soft" style="margin-top:8px">When too many notes play at once, some are left out. Turning off an accompaniment often sounds better. Channel 10 is usually drums, which the page would play as notes.</p></fieldset>
+      </div>
+      <div class="row" style="margin-top:12px"><button id="m-edit">Edit as song text</button><button id="m-close">Close MIDI file</button>
+        <span class="soft">Song text has one volume for all notes, so soft and loud notes become the same. It replaces the song you have now.</span></div>
+    </section>
+    <section id="song-text">
       <h2><label for="text">Song</label></h2>
       <textarea id="text" spellcheck="false"></textarea>
       <p class="soft">Each numbered line is a voice. Write notes as <code>C4/2</code> (note, octave, beats) and rests as <code>R</code>.
@@ -97,7 +116,7 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
     </section>
   </div>
 
-  <section>
+  <section id="keyboard">
     <div class="row" style="margin-bottom:10px"><h2 style="margin:0">Keyboard</h2>
       <span class="soft" id="key-help"></span>
       <label id="len-label">Beats <select id="len" style="width:auto"><option>.25<option>.5<option selected>1<option>2<option>4</select></label></div>
@@ -230,6 +249,9 @@ var Mindset = (function () {
         notes.push([voice, start, stop, count, volume, decay[voice] || 0]);
       }
     }
+    return compileNotes(notes, mode, volume, end);
+  }
+  function compileNotes(notes, mode, volume, end) {
     const lead = mode === 3 ? SWELL * 2 : 0;
     if (end + 2 * lead > 0xFFFE) throw Error("song is too long (limit is about 18 minutes)");
     for (const every of [3, 6, 12, 24, 0x10000]) {
@@ -281,6 +303,171 @@ var Mindset = (function () {
       events.push([frame, events.length ? mask : 0xFFFF, table.slice()]);
     }
     return events;
+  }
+
+  // ---- MIDI files: a port of midi.py
+  const DRUMS = 9;                          // channel 10, counting from 0
+  function trackEvents(d, from, to, track, events) {
+    let pos = from, tick = 0, status = 0;
+    const byte = () => { if (pos >= to) throw Error("damaged MIDI file (it ends too soon)"); return d[pos++]; };
+    const number = () => {
+      for (let value = 0, i = 0; i < 4; i++) {
+        const b = byte();
+        value = value << 7 | b & 0x7F;
+        if (b < 0x80) return value;
+      }
+      throw Error("damaged MIDI file (bad number)");
+    };
+    while (pos < to) {
+      tick += number();
+      const b = byte();
+      if (b >= 0x80) status = b; else pos--;
+      if (status === 0xFF) {
+        const kind = byte(), size = number();
+        if (kind === 0x2F) return;
+        if (kind === 0x51 && size === 3) events.push([tick, track, 0x51, d.slice(pos, Math.min(pos + 3, to))]);
+        pos += size; status = 0;
+      } else if (status === 0xF0 || status === 0xF7) {
+        const size = number();
+        pos += size; status = 0;
+      } else if (status >= 0x80 && status < 0xF0) {
+        const args = [byte()];
+        if (status >> 4 !== 0xC && status >> 4 !== 0xD) args.push(byte());
+        events.push([tick, track, status, args]);
+      } else throw Error("damaged MIDI file (unexpected byte)");
+    }
+  }
+  // File bytes -> {notes: [[start, stop, pitch, loudness, channel]] in seconds, drums}.
+  // channels is a list of 1-16, or nothing for all but drums.
+  function readMidi(d, channels) {
+    const word = at => d[at] << 8 | d[at + 1], long = at => word(at) * 65536 + word(at + 2);
+    const isTag = (at, tag) => [...tag].every((c, i) => d[at + i] === c.charCodeAt(0));
+    if (!isTag(0, "MThd")) throw Error("not a MIDI file");
+    if (d.length < 14) throw Error("damaged MIDI file (it ends too soon)");
+    const division = word(12), events = [];
+    for (let pos = 8 + long(4), track = 0; pos + 8 <= d.length; pos += 8 + long(pos + 4))
+      if (isTag(pos, "MTrk")) trackEvents(d, pos + 8, Math.min(pos + 8 + long(pos + 4), d.length), track++, events);
+    if (!division) throw Error("damaged MIDI file (no time division)");
+    events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const fixed = !!(division & 0x8000);    // SMPTE: ticks are real time
+    let perTick = fixed ? 1 / ((256 - (division >> 8)) * Math.max(1, division & 0xFF)) : .5 / division;
+    let now = 0, last = 0, drums = 0;
+    const notes = [], held = new Map(), pedal = new Map(), control = {};
+    const get = (ch, what, other) => control[ch * 256 + what] === undefined ? other : control[ch * 256 + what];
+    const release = key => {
+      if (held.has(key)) notes.push([held.get(key)[0], now, key & 255, held.get(key)[1], (key >> 8) + 1]);
+      held.delete(key);
+    };
+    for (const [tick, , status, args] of events) {
+      now += (tick - last) * perTick;
+      last = tick;
+      if (status === 0x51) {
+        if (!fixed) perTick = args.reduce((a, b) => a * 256 + b, 0) / 1e6 / division;
+        continue;
+      }
+      const kind = status >> 4, ch = status & 15, key = ch * 256 + args[0];
+      if (kind === 8 || kind === 9) {
+        if (kind === 9 && args[1]) {
+          if (!channels && ch === DRUMS) drums++;
+          else if (!channels || channels.includes(ch + 1)) {
+            release(key);
+            if (pedal.has(ch)) pedal.get(ch).delete(key);
+            held.set(key, [now, args[1] * get(ch, 7, 100) * get(ch, 11, 127)]);
+          }
+        } else if (get(ch, 64, 0) >= 64) {
+          if (!pedal.has(ch)) pedal.set(ch, new Set());
+          pedal.get(ch).add(key);           // sounds until the pedal lifts
+        } else release(key);
+      } else if (kind === 0xB) {
+        control[key] = args[1];
+        if (args[0] === 64 && args[1] < 64) {
+          for (const k of pedal.get(ch) || []) release(k);
+          pedal.delete(ch);
+        } else if (args[0] === 120 || args[0] === 123)      // all sound / notes off
+          for (const k of [...held.keys()]) if (k >> 8 === ch) release(k);
+      }
+    }
+    for (const k of [...held.keys()]) release(k);
+    notes.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
+    return {notes, drums};
+  }
+  function midiChannels(d) {                // [[channel, number of notes]]
+    const count = {};
+    for (const n of readMidi(d, Array.from({length: 16}, (_, i) => i + 1)).notes) count[n[4]] = (count[n[4]] || 0) + 1;
+    return Object.keys(count).map(ch => [Number(ch), count[ch]]);
+  }
+  // Too many notes at once: the highest and lowest win, and the oldest between them gives way.
+  function fitVoices(notes, order) {
+    let out = [], active = new Map(), dropped = 0, shortened = 0;       // active: voice -> its note
+    for (const [start, stop, key, loud] of [...notes].sort((a, b) => a[0] - b[0] || b[2] - a[2] || b[3] - a[3])) {
+      active = new Map([...active].filter(([, n]) => n[2] > start));
+      const twin = [...active].find(([, n]) => n[3] === key), same = twin && twin[0];
+      if (twin && twin[1][1] === start) { twin[1][2] = Math.max(twin[1][2], stop); continue; }     // in unison
+      let voice = twin ? same : order.find(v => !active.has(v));
+      if (voice === undefined) {
+        const all = [...active], keys = all.map(([, n]) => n[3]), low = Math.min(...keys), high = Math.max(...keys);
+        const inner = all.filter(([, n]) => low < n[3] && n[3] < high);
+        if (key > high) inner.push(...all.filter(([, n]) => n[3] === high));    // no longer the top note
+        if (key < low) inner.push(...all.filter(([, n]) => n[3] === low));
+        const older = inner.filter(([, n]) => n[1] < start);
+        if (!older.length && !((key > high || key < low) && inner.length)) { dropped++; continue; }
+        voice = (older.length ? older : inner).reduce((a, b) => b[1][1] < a[1][1] ? b : a)[0];
+      }
+      const old = active.get(voice);
+      if (old && old[1] === start) { out.splice(out.lastIndexOf(old), 1); dropped++; }
+      else if (old) { old[2] = start; if (!twin) shortened++; }
+      const note = [voice, start, stop, key, loud];
+      active.set(voice, note);
+      out.push(note);
+    }
+    return {fitted: out, dropped, shortened};
+  }
+  // midi_song() from makesound.py. opts: {mode, transpose, fade, channels}. The sound also has
+  // .report, and .text: the same notes as a song, where they all share one volume.
+  function midiSong(d, opts = {}) {
+    const {mode = 1, transpose = 0, fade = 1, channels} = opts, volume = 230;
+    const {notes: found, drums} = readMidi(d, channels);
+    if (!found.length) throw Error("no notes to play" + (drums ? " (only drums)" : ""));
+    const first = found[0][0], loudest = found.reduce((a, n) => Math.max(a, n[3]), 0) || 1;
+    const {fitted, dropped, shortened} = fitVoices(found.map(([a, b, key, loud]) => {
+      const start = round((a - first) * FRAME_HZ);
+      return [start, Math.max(round((b - first) * FRAME_HZ), start + 2), key + transpose, loud];
+    }), mode === 1 ? [1, 2, 3, 4] : [3, 4, 5, 2, 6, 1]);
+    const named = [], notes = fitted.map(([voice, start, stop, key, loud]) => {
+      let hz = 440 * 2 ** ((key - 69) / 12);
+      while (hz * DIVISOR[mode] > 0x7FFF) { hz /= 2; key -= 12; }       // too high for the chip: drop octaves
+      named.push([voice, start, stop, key]);
+      return [voice, start, stop, countFor(hz, mode), Math.max(1, round(volume * loud / loudest)), fade];
+    });
+    let report = `${found.length} notes on ${VOICES[mode]} voices`;
+    for (const [n, what] of [[dropped, "left out"], [shortened, "cut short"], [drums, "drum hits skipped"]])
+      if (n) report += `, ${n} ${what}`;
+    const sound = compileNotes(notes, mode, volume, notes.reduce((a, n) => Math.max(a, n[2]), 0));
+    const average = round(notes.reduce((a, n) => a + n[4], 0) / notes.length);
+    return Object.assign(sound, {report, text: noteText(named, mode, average, fade)});
+  }
+  // At this tempo one beat is 4 frames, so every length is exact.
+  const FRAMES_PER_BEAT = 4, EXACT_TEMPO = round(600 * FRAME_HZ / FRAMES_PER_BEAT) / 10;
+  function noteText(notes, mode, volume, fade) {
+    const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const lines = [`mode ${mode}`, `tempo ${EXACT_TEMPO}   ; one beat is ${FRAMES_PER_BEAT} frames`, `volume ${volume}`];
+    const voices = [...new Set(notes.map(n => n[0]))].sort((a, b) => a - b);
+    if (mode !== 3 && fade) for (const v of voices) lines.push(`decay ${v} ${fade}`);
+    for (const v of voices) {
+      const words = [], add = (name, frames) => {
+        for (; frames > 36000; frames -= 36000) words.push(name + "/9000");       // a song's notes have a limit
+        words.push(name + (frames === FRAMES_PER_BEAT ? "" : "/" + frames / FRAMES_PER_BEAT));
+      };
+      let at = 0;
+      for (const [, start, stop, key] of notes.filter(n => n[0] === v).sort((a, b) => a[1] - b[1])) {
+        if (start > at) add("R", start - at);
+        add(NAMES[(key % 12 + 12) % 12] + (Math.floor(key / 12) - 1), stop - start);
+        at = stop;
+      }
+      lines.push("");
+      for (let i = 0; i < words.length; i += 12) lines.push(`${v}: ` + words.slice(i, i + 12).join(" "));
+    }
+    return lines.join("\n") + "\n";
   }
 
   // ---- output
@@ -403,7 +590,7 @@ ${name}_data:
 ` + sound.events.map(([frame, mask, table]) => line("dw", 4, [frame, mask]) + line("db", 2, table)).join("")
       + `${name}_end:\n` + line("dw", 4, [sound.frames]);
   }
-  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, pitch, render, toCom, toWav, toHeader, toAsm};
+  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, midiChannels, midiSong, pitch, render, toCom, toWav, toHeader, toAsm};
 })();
 </script>
 
@@ -423,6 +610,7 @@ decay 3 1
 const FULL = {at: 0, hz: 440, vol: 200, attack: 0, decay: 0, am: 0, fm: 0, ramp: 0, noise: 0, mask: 255};
 const LIMITS = {hz: [1, MAX_HZ], vol: [0, 255], attack: [0, 255], decay: [0, 255], am: [0, 255], fm: [0, 255],
                 ramp: [-2000, 2000], noise: [0, 255], mask: [0, 255]};
+let midi = null;                            // an open MIDI file: {data, name, channels: [[channel, notes]]}
 let tab = "effect", fx, step = 0, sound = null, wave = null, source = null, ctx = null, began = 0, timer = 0;
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || 0));
@@ -545,16 +733,18 @@ function refresh(silent) {
   }
   wave = null;
   try {
-    sound = tab === "effect" ? M.effect(fx) : M.parseSong($("text").value);
+    sound = tab === "effect" ? M.effect(fx) : midi ? M.midiSong(midi.data, midiOptions()) : M.parseSong($("text").value);
     if (tab === "effect") wave = M.render(sound);
-    say(`${(sound.frames / M.FRAME_HZ).toFixed(2)} seconds, ${M.toCom(sound).length} byte program`);
+    say(`${(sound.frames / M.FRAME_HZ).toFixed(2)} seconds, ${M.toCom(sound).length} byte program${sound.report ? `. ${sound.report}` : ""}`);
   } catch (e) { sound = null; say(e.message, true); }
-  document.querySelectorAll("[data-save]").forEach(b => b.disabled = !sound && b.dataset.save !== "txt");
+  document.querySelectorAll("[data-save]").forEach(b => b.disabled = !sound && (b.dataset.save !== "txt" || !!midi));
+  $("m-edit").disabled = !sound;
   $("play").disabled = !sound;
   draw();
   clearTimeout(timer);
   timer = setTimeout(() => {
     const state = tab === "effect" ? "e=" + encodeURIComponent(JSON.stringify(fx)) : "s=" + encodeURIComponent($("text").value);
+    if (tab === "song" && midi) return;     // a MIDI file does not fit in the address
     try { history.replaceState(null, "", "#" + state); } catch (e) { /* too long to keep in the address */ }
     if (!silent && tab === "effect" && $("auto").checked && sound) play();
   }, 140);
@@ -652,7 +842,7 @@ for (let i = 0; i < 24; i++) {
   $("keys").append(b);
 }
 addEventListener("keydown", e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target.closest("input, textarea, select")) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || $("keyboard").hidden || e.target.closest("input, textarea, select")) return;
   const i = COMPUTER_KEYS.indexOf(e.key.toLowerCase());
   if (i >= 0) press(NAMES[i % 12] + (4 + Math.floor(i / 12)));
 });
@@ -663,13 +853,67 @@ document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
   const cName = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
   try {
     const body = kind === "com" ? M.toCom(sound) : kind === "wav" ? M.toWav(sound) :
-      kind === "h" ? M.toHeader(sound, cName) : kind === "asm" ? M.toAsm(sound, cName) : $("text").value;
+      kind === "h" ? M.toHeader(sound, cName) : kind === "asm" ? M.toAsm(sound, cName) : midi ? sound.text : $("text").value;
     const url = URL.createObjectURL(new Blob([body])), a = document.createElement("a");
     a.href = url; a.download = `${base}.${kind}`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     say(`Saved ${base}.${kind}`);
   } catch (e) { say(e.message, true); }
 });
+// ---- MIDI and song files
+function midiOptions() {
+  const on = [...$("m-channels").querySelectorAll("input:checked")].map(i => Number(i.value));
+  const usual = midi.channels.map(c => c[0]).filter(c => c !== 10);
+  return {mode: Number($("m-mode").value), transpose: clamp($("m-transpose").value, [-36, 36]),
+          fade: Math.min(10, Math.max(0, Number($("m-fade").value) || 0)),
+          channels: on.join() === usual.join() ? undefined : on};      // like makesound.py without --channels
+}
+async function openFile(file) {
+  if (!file) return;
+  try {
+    if (file.size > 4e6) throw Error("too big for a MIDI or song file");
+    const data = new Uint8Array(await file.arrayBuffer());
+    if (/\.midi?$/i.test(file.name) || String.fromCharCode(...data.slice(0, 4)) === "MThd") {
+      const channels = M.midiChannels(data);
+      if (!channels.length) throw Error("no notes to play");
+      midi = {data, name: file.name, channels};
+      const melodic = channels.some(c => c[0] !== 10);
+      $("midi-name").textContent = file.name;
+      $("m-channels").replaceChildren(...channels.map(([ch, count]) => {
+        const label = document.createElement("label"), box = document.createElement("input");
+        box.type = "checkbox"; box.value = ch; box.checked = ch !== 10 || !melodic;
+        box.onchange = () => { stop(); refresh(); };
+        label.append(box, ` ${ch}${ch === 10 ? " drums" : ""} (${count} note${count === 1 ? "" : "s"})`);
+        return label;
+      }));
+      setKnob("m-transpose", 0); setKnob("m-fade", 1); $("m-mode").value = "1";
+    } else {
+      const text = new TextDecoder("utf-8", {fatal: true}).decode(data);
+      if (text.includes("\0")) throw Error("not a song or MIDI file");
+      $("text").value = text;
+      midi = null;
+    }
+    $("name").value = file.name.replace(/\.[^.]*$/, "").replace(/[^a-z0-9_-]/gi, "").slice(0, 8) || "song";
+    show("song");
+  } catch (e) { say(`${file.name}: ${e instanceof TypeError ? "not a song or MIDI file" : e.message}`, true); }
+}
+function setKnob(id, value) { $(id).value = $(id).previousElementSibling.value = value; }
+for (const id of ["m-transpose", "m-fade"]) {
+  const num = $(id), slide = num.previousElementSibling;
+  slide.oninput = () => { num.value = slide.value; stop(); refresh(); };
+  num.onchange = () => {
+    setKnob(id, Math.min(num.max, Math.max(num.min, id === "m-fade" ? Number(num.value) || 0 : Math.round(num.value) || 0)));
+    stop(); refresh();
+  };
+}
+$("m-mode").onchange = () => { stop(); refresh(); };
+$("m-edit").onclick = () => { $("text").value = sound.text; midi = null; show("song"); $("text").focus(); $("text").setSelectionRange(0, 0); };
+$("m-close").onclick = () => { midi = null; show("song"); };
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => { openFile(e.target.files[0]); e.target.value = ""; };
+addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); });
+addEventListener("drop", e => { if (e.dataTransfer.files.length) { e.preventDefault(); openFile(e.dataTransfer.files[0]); } });
+
 function show(which) {
   stop();
   tab = which;
@@ -677,6 +921,9 @@ function show(which) {
     $(t).hidden = t !== tab;
     $("tab-" + t).setAttribute("aria-selected", t === tab);
   }
+  $("midi").hidden = !midi;
+  $("song-text").hidden = !!midi;
+  $("keyboard").hidden = tab === "song" && !!midi;
   $("auto-label").hidden = tab !== "effect";
   $("save-txt").hidden = $("len-label").hidden = tab !== "song";
   $("key-help").textContent = tab === "effect" ? "Plays your effect at each pitch. The A to ; keys work too."
@@ -694,7 +941,7 @@ function openLink() {                       // the sound kept in the page addres
   let which = tab;
   try {
     if (kind === "e=") { fx = clean(JSON.parse(decodeURIComponent(kept))); step = 0; which = "effect"; }
-    if (kind === "s=") { $("text").value = decodeURIComponent(kept); which = "song"; }
+    if (kind === "s=") { $("text").value = decodeURIComponent(kept); which = "song"; midi = null; }
   } catch (e) { /* a damaged link: keep what we have */ }
   show(which);
 }

@@ -18,6 +18,8 @@ An emulator is a program that pretends to be the old computer. We use [Mindset_R
 
 When you see the Mindset's logo, it works.
 
+> **In a hurry?** The [Mindset Emulator](https://thepublicer.github.io/mindset_computer_doc/tools/emulator.html) runs in your browser, and there is nothing to install. It needs the same ROM. Click **Open** next to *Cartridge 1* where this page says **Machine > Cartridge 1 > ROM**.
+
 ## 2. Play
 
 1. Download [`games.bin`](https://github.com/thePublicer/mindset_computer_doc/releases/download/games-1.0/games.bin). It is a cartridge with three games.

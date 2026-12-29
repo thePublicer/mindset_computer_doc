@@ -99,11 +99,11 @@ menu:   call    text_screen
         cmp     al,'s'
         je      summary
         sub     al,'1'|20h
-        cmp     al,6
+        cmp     al,7
         jae     .key
         mov     [page],al
         cmp     al,5
-        jne     .run
+        jb      .run
         mov     dx,warning_text
         call    print
         mov     ah,0
@@ -132,7 +132,7 @@ summary:
         mov     byte [page],0
 .page:  call    page_code
         inc     byte [page]
-        cmp     byte [page],6
+        cmp     byte [page],7
         jb      .page
         call    totals
         call    wait_key
@@ -4634,6 +4634,553 @@ m_commands:
 .table  dw      0501h, 0001h, 0004h, 0100h
 .end:
 
+; ---------------------------------------------------------------- page 7: undocumented, the rest
+
+; Nothing here can be right or wrong either. Pages 1 to 5 hold what a manual promises.
+
+; Four instructions after a REP. Digits: 0 = as without it, 1 = the result has the other sign (the
+; 8086 does that), 2 = an interrupt, 3 = something else
+u_rep:  hook    6,trapped
+        hook    0,trapped
+        xor     bp,bp
+        mov     di,.table
+.next:  mov     ax,[di]
+        mov     [.op+1],ax
+        mov     si,.go
+        push    di
+        push    bp
+        call    try
+        pop     bp
+        pop     di
+        mov     cl,2
+        cmp     word [traps],0
+        jne     .digit
+        mov     cl,0
+        cmp     ax,[di+2]
+        je      .digit
+        inc     cx
+        neg     ax
+        cmp     ax,[di+2]
+        je      .digit
+        mov     cl,3
+.digit: call    digit
+        add     di,4
+        cmp     di,.end
+        jb      .next
+        jmp     show_digits
+.go:    mov     ax,100
+        xor     dx,dx
+        mov     cx,7
+        jmp     short .op
+.op:    db      0F3h,0F7h,0F1h
+        nop
+        ret
+.table  dw      0F1F7h,14, 0F9F7h,14, 0E1F7h,700, 0E9F7h,700
+.end:
+
+digit:                                  ; add cl to the digits in bp
+        and     cx,15
+        shl     bp,4
+        or      bp,cx
+        ret
+show_digits:
+        mov     ax,bp
+        jmp     measured
+
+; MOV AX,segment register with the numbers 4 to 7, which do not exist. Digits: 0 = the same as 0 to 3
+; (ES, CS, SS, DS), 1 = nothing happens, 2 = interrupt 6, 3 = something else
+u_segment_read:
+        hook    6,trapped
+        xor     bp,bp
+        mov     byte [.op+1],0E0h
+.next:  mov     si,.go
+        push    bp
+        call    try
+        pop     bp
+        push    cs
+        pop     ds
+        mov     dx,es
+        push    cs
+        pop     es
+        mov     cl,2
+        cmp     word [traps],0
+        jne     .digit
+        mov     cl,1
+        cmp     ax,5555h
+        je      .digit
+        mov     bx,cs                   ; what 0 to 3 give: CS+1, CS, SS, CS+2
+        mov     dl,[.op+1]
+        cmp     dl,0E0h
+        jne     .not_es
+        inc     bx
+.not_es:
+        cmp     dl,0F8h
+        jne     .not_ds
+        inc     bx
+        inc     bx
+.not_ds:
+        dec     cx
+        cmp     ax,bx
+        je      .digit
+        mov     cl,3
+.digit: call    digit
+        add     byte [.op+1],8
+        jnc     .next
+        jmp     show_digits
+.go:    mov     ax,cs
+        inc     ax
+        mov     es,ax
+        inc     ax
+        mov     ds,ax
+        mov     ax,5555h
+        jmp     short .op
+.op:    db      8Ch,0E0h
+        nop
+        ret
+
+; The other way: MOV segment register,AX. Number 5 would be CS, and then the program goes on 16 bytes
+; later. Digits: 0 = it changes the same register as 0 to 3, 1 = nothing, 2 = interrupt 6
+u_segment_load:
+        hook    6,trapped
+        mov     [.far+2],cs
+        xor     bp,bp
+        mov     byte [.op+1],0E0h
+.next:  mov     si,.go
+        push    bp
+        call    try
+        sti
+        pop     bp
+        push    cs
+        pop     ds
+        push    cs
+        pop     es
+        mov     cl,2
+        cmp     word [traps],0
+        jne     .digit
+        mov     bl,[.op+1]
+        and     bx,18h
+        shr     bx,2
+        mov     cl,0
+        mov     ax,cs
+        inc     ax
+        cmp     ax,[spare+bx]
+        je      .digit
+        inc     cx
+.digit: call    digit
+        add     byte [.op+1],8
+        jnc     .next
+        jmp     show_digits
+.go:    cli
+        mov     ax,cs
+        mov     cx,ax
+        inc     ax
+        jmp     short .op
+.op:    db      8Eh,0E0h
+        times 40 nop
+        mov     bx,ds
+        mov     dx,cs
+        mov     di,ss
+        mov     ss,cx
+        mov     ds,cx
+        jmp     far [.far]
+.back:  mov     [spare],es
+        mov     [spare+2],dx
+        mov     [spare+4],di
+        mov     [spare+6],bx
+        ret
+.far    dw      .back,0
+
+; Instructions that need a place in memory, with a register instead. Digits: 1 = nothing happens,
+; 2 = interrupt 6, 3 = the register is copied, 4 = something else, 5 = interrupt 5
+u_registers:
+        hook    6,trapped
+        hook    5,.limits
+        xor     bp,bp
+        mov     di,.table
+.next:  mov     al,[di]
+        mov     [.op],al
+        mov     byte [spare],2
+        mov     si,.go
+        push    di
+        push    bp
+        call    try
+        push    cs
+        pop     ds
+        push    cs
+        pop     es
+        pop     bp
+        pop     di
+        mov     cl,[spare]
+        cmp     word [traps],0
+        jne     .digit
+        mov     cl,1
+        cmp     ax,5555h
+        je      .digit
+        mov     cl,3
+        cmp     ax,1234h
+        je      .digit
+        inc     cx
+.digit: call    digit
+        inc     di
+        cmp     di,.end
+        jb      .next
+        jmp     show_digits
+.limits:
+        mov     byte [cs:spare],5
+        jmp     trapped
+.go:    mov     ax,5555h
+        mov     cx,1234h
+        jmp     short .op
+.op:    db      8Dh,0C1h
+        nop
+        ret
+.table  db      8Dh,0C4h,0C5h,62h
+.end:
+
+; Numbers inside an instruction that should be 0. Digits: 1 = nothing happens, 2 = interrupt 6,
+; 3 = works like 0, 4 = something else
+u_codes:
+        hook    6,trapped
+        xor     bp,bp
+        mov     di,.table
+.next:  mov     ax,[di]
+        mov     [.op],ax
+        mov     si,.go
+        push    di
+        push    bp
+        call    try
+        pop     bp
+        pop     di
+        mov     cl,2
+        cmp     word [traps],0
+        jne     .digit
+        inc     cx
+        cmp     byte [di],0F7h
+        jne     .value
+        test    dx,40h                  ; TEST AX,9090 gives zero
+        jnz     .digit
+        jmp     short .same
+.value: cmp     al,90h
+        je      .digit
+.same:  mov     cl,1
+        cmp     ax,0F0Fh
+        je      .digit
+        mov     cl,4
+.digit: call    digit
+        inc     di
+        inc     di
+        cmp     di,.end
+        jb      .next
+        jmp     show_digits
+.go:    mov     bx,sp
+        push    word 9090h
+        mov     ax,0F0Fh
+        or      ax,ax
+        jmp     short .op
+.op:    db      0C6h,0C8h
+        times 4 nop                     ; also the number that belongs to the instruction
+        mov     sp,bx
+        pushf
+        pop     dx
+        ret
+.table  db      0C6h,0C8h, 0C7h,0C8h, 08Fh,0C8h, 0F7h,0C8h
+.end:
+
+; An interrupt waits, STI lets it in after one more instruction. If that one loads a segment register,
+; does it wait longer? Digits: how many instructions more. The manual says so only for SS.
+u_delay:
+        hook    0Bh,.handler
+        outw    DMA1_INT,7
+        xor     bp,bp
+        mov     di,.table
+.next:  mov     word [spare],15
+        push    di
+        push    bp
+        cli
+        call    ask_dma
+        nop
+        nop
+        xor     bx,bx
+        call    [di]
+        nop
+        nop
+        pop     bp
+        pop     di
+        mov     cx,[spare]
+        call    digit
+        inc     di
+        inc     di
+        cmp     di,.end
+        jb      .next
+        jmp     show_digits
+%macro  load_it 1
+        sti
+        %1
+        inc     bx
+        inc     bx
+        inc     bx
+        ret
+%endmacro
+.ds:    mov     ax,ds
+        load_it {mov ds,ax}
+.es:    mov     ax,es
+        load_it {mov es,ax}
+.pop:   push    es
+        load_it {pop es}
+.ss:    mov     ax,ss
+        load_it {mov ss,ax}
+.handler:
+        mov     [cs:spare],bx
+        push    ax
+        push    dx
+        outw    EOI,8000h
+        pop     dx
+        pop     ax
+        iret
+.table  dw      .ds, .es, .pop, .ss
+.end:
+
+u_popf: cli
+        push    word 0
+        popf
+        pushf
+        pop     cx
+        push    word 0FEFFh             ; everything but single step
+        popf
+        pushf
+        pop     ax
+        cld
+        sti
+        mov     al,ah
+        mov     ah,ch
+        jmp     measured
+
+; Two digits with all flags 0 before, two with all flags 1. Bits: 7 sign, 6 zero, 4 half carry,
+; 2 parity, 0 carry, as in the flags, and 1 overflow.
+u_flags_div:
+        mov     si,.do
+        jmp     short flags_of
+.do:    mov     ax,100
+        mov     dx,0
+        mov     cx,7
+        popf
+        div     cx
+        ret
+u_flags_aam:
+        mov     si,.do
+        jmp     short flags_of
+.do:    mov     ax,35h
+        popf
+        aam
+        ret
+u_flags_daa:
+        mov     si,.do
+        jmp     short flags_of
+.do:    mov     ax,79h
+        popf
+        daa
+        ret
+u_flags_shl:
+        mov     si,.do
+        jmp     short flags_of
+.do:    mov     ax,0C5h
+        popf
+        shl     al,4
+        ret
+flags_of:
+        xor     ax,ax
+        call    .once
+        mov     bh,al
+        mov     ax,08D5h
+        call    .once
+        mov     bl,al
+        mov     ax,bx
+        jmp     measured
+.once:  cli
+        push    .after                  ; the routine takes the flags, then returns
+        push    ax
+        jmp     si
+.after: pushf
+        pop     ax
+        sti
+        and     al,0D5h
+        test    ah,8
+        jz      .end
+        or      al,2
+.end:   ret
+
+; The chip copies 20 rows of 40 words inside the screen memory, less the time for one row of 4. It
+; starts right after the last line of the picture, or at its first line.
+u_draw_blank:
+        mov     ax,0C702h               ; line 199, mode 2
+        jmp     short draw_time
+u_draw_0:
+        xor     ax,ax
+        jmp     short draw_time
+u_draw_2:
+        mov     ax,2
+draw_time:
+        push    ax
+        call    watch
+        pop     ax
+        mov     al,ah
+        call    set_line
+        gfx     0Eh
+        push    bx
+        call    raw_ready
+        pop     bx
+        mov     [raw.from_segment],bx
+        mov     [raw.to_segment],bx
+        mov     word [raw.from],4000h
+        mov     word [raw.to],2000h
+        mov     word [raw.from_step],80
+        mov     word [raw.to_step],80
+        call    .time
+        call    .time
+        push    ax
+        mov     word [raw.wide],640
+        mov     word [raw.high],20
+        call    .time
+        pop     bx
+        sub     ax,bx
+        push    ax
+        call    unwatch
+        call    page_again
+        call    not_stuck
+        pop     ax
+        jmp     measured
+.time:  mov     si,line_count
+        call    changed
+        inw     T1_COUNT
+        push    ax
+        cmp     byte [stuck],0
+        jne     .end
+        mov     dx,USUAL
+        call    raw_draw
+.end:   inw     T1_COUNT
+        pop     bx
+        sub     ax,bx
+        ret
+
+; The text screen again, with the lines of this page so far
+page_again:
+        call    page_start
+.next:  cmp     bx,[entry]
+        je      .this
+        push    bx
+        push    bp
+        call    name
+        call    result
+        pop     bp
+        pop     bx
+        call    next_test
+        jmp     .next
+.this:  jmp     name
+
+u_interlaced:
+        mov     cx,80h
+        jmp     short changing
+u_changes:
+        xor     cx,cx
+changing:                               ; look at register 5 for some pictures
+        mov     dx,8322h
+        cli
+        in      ax,dx
+        push    ax
+        or      ax,cx
+        out     dx,ax
+        sti
+        call    frame
+        xor     si,si                   ; every bit that was 1, every bit that was 0
+        xor     di,di
+        mov     cx,5000
+.next:  mov     dx,8322h
+        cli
+        in      ax,dx
+        mov     bx,ax
+        and     al,8Fh
+        or      al,50h
+        out     dx,ax
+        inw     8320h
+        or      si,ax
+        not     ax
+        or      di,ax
+        mov     ax,bx
+        mov     dx,8322h
+        out     dx,ax
+        sti
+        loop    .next
+        pop     ax
+        cli
+        out     dx,ax
+        sti
+        mov     ax,si
+        and     ax,di
+        jmp     measured
+
+u_memory_a:
+        mov     ax,0A000h
+        jmp     short read_empty
+u_memory_b:
+        mov     ax,0B000h
+        jmp     short read_empty
+u_memory_e:
+        mov     ax,0E000h
+read_empty:
+        mov     es,ax
+        mov     ax,[es:0]
+        jmp     measured
+
+u_ports:
+        mov     bx,8000h
+        mov     cx,8240h
+        jmp     short read_ports
+u_ports_2:
+        mov     bx,82C0h
+        mov     cx,8380h
+read_ports:
+        mov     dx,bx
+        in      al,dx
+        mov     ah,al
+        mov     dx,cx
+        in      al,dx
+        jmp     measured
+
+; The display chip's register at 8322. One address line after the other is changed: does the port that
+; comes out give the same, also after the register has changed? Bit 2 of the result is address line 2.
+; Lines 5 and 9 are left out: they lead to the graphics chip's start and to a module.
+u_echo: xor     bp,bp
+        mov     cx,4
+.next:  test    cx,0220h
+        jnz     .skip
+        mov     dx,8322h
+        cli
+        in      ax,dx
+        mov     bx,ax
+        call    .same
+        jne     .other
+        xor     ax,0070h                ; another register number
+        call    .same
+        jne     .other
+        or      bp,cx
+.other: mov     ax,bx
+        mov     dx,8322h
+        out     dx,ax
+        sti
+.skip:  shl     cx,1
+        jns     .next
+        jmp     show_digits
+.same:  push    ax                      ; zero = both ports give the same
+        mov     dx,8322h
+        out     dx,ax
+        in      ax,dx
+        mov     di,ax
+        xor     dx,cx
+        in      ax,dx
+        cmp     ax,di
+        pop     ax
+        ret
+
 ; ---------------------------------------------------------------- text
 
 text_screen:
@@ -4752,9 +5299,12 @@ page_code:
         mov     al,[page]
         cmp     al,5
         jb      .shown
-        cmp     byte [results+120*RESULT],0
+        mov     bx,results+120*RESULT
+        je      .asked
+        mov     bx,results+144*RESULT
+.asked: cmp     byte [bx],0
         jne     .shown
-        ret                             ; page 6 only if somebody asked for it
+        ret                             ; pages 6 and 7 only if somebody asked for them
 .shown:
         add     al,'1'
         call    char
@@ -4842,7 +5392,8 @@ menu_text   db  'MINDSET ACCURACY TEST',13,10,10
             db  '3  Graphics chip',13,10
             db  '4  Display',13,10
             db  '5  Sound, keyboard, clock and disk',13,10
-            db  '6  Undocumented: only measures, and can stop the machine',13,10,10
+            db  '6  Undocumented: graphics chip. Only measures, and can stop the machine',13,10
+            db  '7  Undocumented: processor, memory and ports. The same',13,10,10
             db  'A  Pages 1 to 5',13,10
             db  'S  Summary to send in',13,10
             db  'Esc  End',13,10,10,'$'
@@ -4865,15 +5416,17 @@ title3      db  '3  GRAPHICS CHIP',13,10,'$'
 title4      db  '4  DISPLAY',13,10,'$'
 title5      db  '5  SOUND, KEYBOARD, CLOCK AND DISK',13,10,'$'
 title6      db  '6  UNDOCUMENTED',13,10,'$'
-warning_text db 13,10,'Page 6 gives the graphics and display chips orders that no document explains.',13,10
+title7      db  '7  UNDOCUMENTED: PROCESSOR, MEMORY, PORTS',13,10,'$'
+warning_text db 13,10,'This page does things that no document explains.',13,10
             db  'If the machine stops, note the last line on the screen, then switch it off.',13,10
             db  'Take the disks out first. Press Y to start.',13,10,'$'
 space_text  db  'Hold the space bar for two seconds, then let go.$'
 
-pages       dw  page1, page2, page3, page4, page5, page6
+pages       dw  page1, page2, page3, page4, page5, page6, page7
 titles      dw  title1, results, title2, results+24*RESULT
             dw  title3, results+48*RESULT, title4, results+72*RESULT
             dw  title5, results+96*RESULT, title6, results+120*RESULT
+            dw  title7, results+144*RESULT
 
 page1:  test_   t_opcodes,'Opcodes that do not exist'
         test_   t_bound,'BOUND'
@@ -5006,6 +5559,29 @@ page6:  test_   m_density,'Rows of memory, density 0 and 3'
         test_   m_bits,'Packet bits 13, 1, 0'
         test_   m_commands,'Commands 0501, 0001, 0004, 0100'
         dw      0
+page7:  test_   u_rep,'REP before DIV, IDIV, MUL, IMUL'
+        test_   u_segment_read,'Segment numbers 4 to 7, stored'
+        test_   u_segment_load,'Segment numbers 4 to 7, loaded'
+        test_   u_registers,'LEA, LES, LDS, BOUND with a register'
+        test_   u_codes,'Opcodes C6 /1, C7 /1, 8F /1, F7 /1'
+        test_   u_delay,'Wait after MOV DS, MOV ES, POP ES, MOV SS'
+        test_   u_popf,'High flags after POPF of 0000, FEFF'
+        test_   u_flags_div,'Undefined flags after DIV'
+        test_   u_flags_aam,'  after AAM'
+        test_   u_flags_daa,'  after DAA'
+        test_   u_flags_shl,'  after SHL by 4'
+        test_   u_draw_blank,'Drawing outside the picture, 2/3 us'
+        test_   u_draw_0,'  inside, 40 bytes in a row'
+        test_   u_draw_2,'  inside, 160 bytes in a row'
+        test_   u_changes,'Display register 5: bits that change'
+        test_   u_interlaced,'  interlaced'
+        test_   u_memory_a,'Word at A0000'
+        test_   u_memory_b,'Word at B0000'
+        test_   u_memory_e,'Word at E0000'
+        test_   u_ports,'Ports 8000 and 8240'
+        test_   u_ports_2,'Ports 82C0 and 8380'
+        test_   u_echo,'Address lines that port 8322 ignores'
+        dw      0
 silence:        times 52 db 0
         align   2
 end:                                    ; what follows is not part of the file
@@ -5013,7 +5589,7 @@ end:                                    ; what follows is not part of the file
         absolute end
         alignb  2
 bss:
-results:        resb 144*RESULT
+results:        resb 168*RESULT
 results_end:
 vectors:        resw 40h
                 resw STATE              ; must follow the vectors

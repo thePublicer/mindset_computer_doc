@@ -90,7 +90,7 @@ A star marks the parts that are done.
    | Ball and pointer | [Nothing flickers](sprites-and-pointer.md), until you press the space bar |
    | Star Catcher | The game from [Your First Game](first-game.md), with the keys and with a joystick |
 
-4. **Undocumented behavior.** These answers are the most valuable of all, because no document has them. But they can stop the machine: read [the warning](accuracy-test.md#6-undocumented). Everything before is already on the disk.
+4. **Undocumented behavior.** These answers are the most valuable of all, because no document has them. But they can stop the machine: read [the warning](accuracy-test.md#6-undocumented-the-graphics-chip). Everything before is already on the disk.
 5. **A note.** Please write at least your model, monitor or TV, and modules.
 6. **Mouse.** Only with a Mindset mouse. The keyboard's program seems to [lose slow movement to the left and up](peripherals-and-storage.md#mouse--joystick-interfaces), and nobody has checked that on a real one. Put two marks on the table, about as far apart as a hand is wide. The screen tells you how to move between them, six times. Press the space bar before and after each. `Esc` stops.
 
@@ -221,7 +221,7 @@ What to look for with each [patch](../tools/guides/bios-and-testing.md#bios):
 The commands in steps 2, 5 and 6 were run, except `gw`. In Mindset_Rust:
 
 - The disk started by itself on BIOS 1.07 and 2.10. Part 1 ran to the end on both, and the file held every screen. The space bar was not held, so those three lines said `not run`.
-- Part 2 was tried with the picture test, part 3 with the test card and the pointer, and parts 4 and 5 on 1.07.
+- Part 2 was tried with the picture test, part 3 with the test card and the pointer. Part 4 ran to the end on both versions, and part 5 on 1.07.
 - Ending and starting again added new results to the file. A full disk gave a message, and the file system stayed in order.
 - Part 6 ran on both versions, with the mouse in either socket. One step per frame gave about 52 % for the slow ways left and up, and 100 % for the fast ones. Two steps per frame gave 100 % everywhere. `Esc` in the middle goes back to the menu. No hand has moved a real mouse for it.
 - `TEST` also works from MS-DOS 2.11. Started from the wrong drive, it gives a message.

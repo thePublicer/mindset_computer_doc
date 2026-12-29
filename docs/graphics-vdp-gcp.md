@@ -158,7 +158,7 @@ Each word in the packet at `packet_seg:packet_adr` is fetched **byte-swapped** (
 
 | Bit(s) | Function | Details |
 | :---: | :--- | :--- |
-| `15` | **Keep Settings?** | Set by the BIOS while it writes text, for every packet that differs from the one before only in addresses, source shift and depth. No document explains it, and no emulator uses it. [What we know](accuracy-test.md#6-undocumented) |
+| `15` | **Keep Settings?** | Set by the BIOS while it writes text, for every packet that differs from the one before only in addresses, source shift and depth. No document explains it, and no emulator uses it. [What we know](accuracy-test.md#6-undocumented-the-graphics-chip) |
 | `14` | **Fast Word Copy** | `1` = Word-aligned raw copy without shifting, ROP, or transparency (used for fast double-buffer blits) |
 | `12:11` | **Pixel Depth (for Transparency)** | `0` = 1 bpp, `1` = 2 bpp, `2` = 4 bpp, `3` = 8 bpp |
 | `9` | **Pattern Fill** | `1` = Reads 1 raw word from `src_seg:src_adr` and writes it `width / 2` times sequentially to `dst_seg:dst_adr` (used by `FILL DEST BUFFER`) |

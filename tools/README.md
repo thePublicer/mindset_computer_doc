@@ -8,7 +8,7 @@ Run any command-line tool with `--help` for its options.
 
 ## In the browser
 
-**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, cartridge builder and disk builder. There is nothing to install, and your files stay on your computer.
+**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, cartridge builder, disk builder and an emulator to try the results. There is nothing to install, and your files stay on your computer.
 
 They also work offline: open `start.html` from your copy of this folder.
 
@@ -38,7 +38,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | Tool | What it does |
 | :--- | :--- |
 | [`makesound.py`](makesound.py) | Notes, sound effects, songs, MIDI files and digitized sound for the Custom Sound Processor |
-| [`playground.html`](playground.html) | Design sound effects and songs in a web browser, and hear them as you adjust |
+| [`playground.html`](playground.html) | Design sound effects and songs in a web browser, open MIDI files, and hear them as you adjust |
 
 ### Graphics
 
@@ -130,6 +130,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`makegames.py`](makegames.py) | The three games of the tutorials as cartridges, programs and a floppy that starts by itself |
 | [`testdisk.py`](testdisk.py) | One floppy that starts by itself, tests a real Mindset and writes the results to a file |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
+| [`emulator.html`](emulator.html) | Run cartridges and disks on a Mindset in a web browser. It needs your own ROM files ([how](../docs/emulator-guide.md#in-the-browser)) |
 | [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |
 
 ## Trying programs in an emulator

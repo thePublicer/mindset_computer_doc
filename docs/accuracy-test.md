@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 80 things, nearly all of them promised by a manual, and measures 45 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
+Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 80 things, nearly all of them promised by a manual, and measures 67 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
 
 > **Nobody has run it on a real Mindset yet.** The expected answers come from the manuals. If a real Mindset fails a test, the test or the manual is wrong, and we would like to know. [Send us your results](#send-in-your-results).
 
@@ -24,7 +24,8 @@ tools/accuracy.py accuracy.bin        # or from a cartridge
 | `3` | Graphics chip |
 | `4` | Display |
 | `5` | Sound, keyboard, clock and disk |
-| `6` | Undocumented: 21 more measured values. Read [the warning](#6-undocumented) first |
+| `6` | Undocumented, graphics chip: 21 more measured values. Read [the warning](#6-undocumented-the-graphics-chip) first |
+| `7` | Undocumented, processor, memory and ports: 22 more. The same warning |
 | `A` | Pages 1 to 5, then the summary |
 | `S` | The summary: all results in short lines |
 | `Esc` | End |
@@ -202,11 +203,11 @@ The five tests that read need a disk, and "Read a sector" compares with the BIOS
 | Ten turns of the disk, ms | 2000 on a drive that turns 300 times a minute |
 | Seek over 20 tracks, ms | With the step time that the BIOS sets |
 
-## 6. Undocumented
+## 6. Undocumented: the Graphics Chip
 
-This page asks what the chips do where no document says anything, or where only a guess exists. It only **measures**. Nothing can pass or fail.
+This page and the next ask what the chips do where no document says anything, or where only a guess exists. They only **measure**. Nothing can pass or fail.
 
-> **It can stop the machine.** The graphics chip gets orders that no program is known to give it. The page only starts when you press `Y`, and `A` leaves it out. Take the disks out first. Each line is on the screen before the next test begins, so if the machine stops, note the last line, then switch it off and on.
+> **It can stop the machine.** The graphics chip gets orders that no program is known to give it. Both pages only start when you press `Y`, and `A` leaves them out. Take the disks out first. Each line is on the screen before the next test begins, so if the machine stops, note the last line, then switch it off and on.
 
 In an emulator these values only show what its author chose. They become useful when a **real Mindset** gives them.
 
@@ -235,6 +236,28 @@ If the chip does not finish, the tests after it say `not run` or show `F`, and t
 
 Nothing is written to unknown display registers, because the program could not put back what was there.
 
+## 7. Undocumented: Processor, Memory and Ports
+
+The [warning of page 6](#6-undocumented-the-graphics-chip) counts here too. In rows with several digits, the first digit belongs to the first thing in the name.
+
+| Measured | How to read it |
+| :--- | :--- |
+| REP before DIV, IDIV, MUL, IMUL | 0 = the `REP` does nothing. 1 = the result has the other sign: the 8086 is known to do that. 2 = an interrupt, 3 = something else |
+| Segment numbers 4 to 7, stored | `MOV AX,`*segment register* has room for eight numbers, but only four registers exist. 0 = the numbers start again (4 is ES, 5 is CS and so on), 1 = nothing happens, 2 = interrupt 6, 3 = something else |
+| Segment numbers 4 to 7, loaded | The same in the other direction. Number 5 would be `MOV CS,AX`: the program goes on in another place, and is ready for that |
+| LEA, LES, LDS, BOUND with a register | These need a place in memory. 1 = nothing happens, 2 = interrupt 6, 3 = the register is copied, 4 = something else, 5 = interrupt 5 |
+| Opcodes C6 /1, C7 /1, 8F /1, F7 /1 | A number inside these should be 0. 1 = nothing happens, 2 = interrupt 6, 3 = works as with 0, 4 = something else |
+| Wait after MOV DS, MOV ES, POP ES, MOV SS | An interrupt is waiting when `STI` and then one of these runs. The digit says how many instructions longer it waits. For `SS` the manual promises 1. `F` = the interrupt never came |
+| High flags after POPF of 0000, FEFF | The upper 8 bits of the flags after each. The top four have no meaning. `F0` = they are always 1 |
+| Undefined flags after DIV, AAM, DAA, SHL by 4 | Two digits when all flags were 0 before, two when all were 1. They are the lower flags as `PUSHF` stores them, with bit 1 for overflow. Some of these flags are defined and must be right. The rest is what we want to know |
+| Drawing outside the picture | The chip copies 20 rows of 80 bytes in the screen memory, less the time for one row of 8 bytes, in units of 2/3 µs. It starts after the last line of the picture |
+| inside, 40 and 160 bytes in a row | The same from the first line of the picture, in modes 0 and 2. The display reads the memory at the same time, so the chip may have to wait |
+| Display register 5: bits that change | Read 5,000 times over several pictures. A 1 is a bit that was sometimes 0 and sometimes 1. Perhaps one tells where the picture is being drawn, or whether an external picture is there |
+| interlaced | The same with the interlaced picture. Perhaps one tells which half is being shown |
+| Word at A0000, B0000, E0000 | Memory that should be empty. BIOS 2.10 machines have screen memory at the first two |
+| Ports 8000 and 8240, 82C0 and 8380 | Two digits for each, the lower byte. No document gives them a use, but BIOS 2.10 reads `82C0` again and again |
+| Address lines that port 8322 ignores | The display chip's port is tried with one address line changed. A 1 means that the chip answered there too: bit 2 is address line 2, up to bit 14. `0000` = only at its own address. Lines 5 and 9 are not tried, because other parts are there |
+
 ---
 
 ## Where the Answers Come From
@@ -251,7 +274,7 @@ Nothing is written to unknown display registers, because the program could not p
 | common | The usual definition for every 8086 processor. We did not look these up in a Mindset or 80186 document |
 | – | Follows from the rest: data must come back as it was |
 
-Things that the documents do not cover, such as `AAM` with a number other than 10, are not in pages 1 to 5. Some are on [page 6](#6-undocumented).
+Things that the documents do not cover, such as `AAM` with a number other than 10, are not in pages 1 to 5. Some are on [page 6](#6-undocumented-the-graphics-chip) and [page 7](#7-undocumented-processor-memory-and-ports).
 
 ---
 
@@ -319,6 +342,25 @@ Page 6 gives the same in all three, except here:
 
 \* MAME reports a collision after every drawing.
 
+Page 7, where the three differ:
+
+| Value | Mindset_Rust | MiSTer core | MAME 0.289 |
+| :--- | ---: | ---: | ---: |
+| Segment numbers 4 to 7, loaded | 0000 | 0000 | 2222 |
+| LEA, LES, LDS, BOUND with a register | 2222 | 1112 | 4335 |
+| Opcodes C6 /1, C7 /1, 8F /1, F7 /1 | 3333 | 1113 | 3333 |
+| Wait after MOV DS, MOV ES, POP ES, MOV SS | 0001 | 1111 | 0001 |
+| Undefined flags after DIV | 00D7 | 00D7 | 0097 |
+| Undefined flags after DAA | 0093 | 00D7 | 0093 |
+| Undefined flags after SHL by 4 | 0414 | 0416 | 0416 |
+| Drawing outside the picture, 2/3 µs | 2,798–2,870 | 378 | 0 |
+| inside, 40 bytes in a row | 2,719–2,729 | 378–379 | 0 |
+| inside, 160 bytes in a row | 3,004–3,031 | 378–379 | 0 |
+| Words at A0000 and B0000, BIOS 1.07 | FFFF | FFFF | 0000 |
+| Word at E0000 | FFFF | FFFF | 0000 |
+
+In the other lines all three gave the same. No bit of display register 5 changed, all the unknown ports gave 0, and port `8322` answered only at its own address. That is what their authors wrote, and says nothing about a real Mindset.
+
 The emulators share much of their knowledge, so agreement between them proves little.
 
 ### MAME 0.289
@@ -361,7 +403,7 @@ To repeat it:
 
 1. Press `A` and wait for the summary.
 2. Take a photo of the screen, or copy the five lines.
-3. If you like, run page 6 afterwards, on its own, and take a photo of it. Read [the warning](#6-undocumented) first.
+3. If you like, run pages 6 and 7 afterwards, one at a time, and take a photo of each. Read [the warning](#6-undocumented-the-graphics-chip) first.
 4. Open an [issue](https://github.com/thePublicer/mindset_computer_doc/issues) with the lines, the BIOS version, the memory size and the modules in the machine.
 
 Please run it twice. Values that change between runs are interesting too.
@@ -374,7 +416,7 @@ It writes to no disk and changes no saved setting.
 
 DMA channel 0 and timer 2 keep the memory alive on a Mindset. The program only reads them, waits for a quiet moment before each test, and keeps interrupts off for less than the 500 µs that the Developer's Guide allows.
 
-Page 6 holds back all other interrupts while the graphics chip draws. That takes microseconds, or one to two seconds if the chip does not finish.
+Pages 6 and 7 hold back all other interrupts while the graphics chip draws. That takes microseconds, or one to two seconds if the chip does not finish.
 
 Run it from a cartridge or from plain MS-DOS, without programs that stay in memory. If the machine stops in the middle of a test, switch it off and on, and tell us the name of the last test on the screen.
 
@@ -393,6 +435,8 @@ Run it from a cartridge or from plain MS-DOS, without programs that stay in memo
 | **The same for page 5** | 26 faults: in the emulator's disk controller, sound chip and clock, in the program of the system controller, and at the space bar. 22 gave a `FAIL`, nearly always in the test meant for it. Two stopped the machine during the test: a disk controller without interrupts, and an alarm signal without its reason. A controller that does not stop after the last byte gave `not run`, because the BIOS could not read the disk either. A wrong byte in every sector went unnoticed, because the BIOS read the same wrong byte. The clock was right again after the page, checked against the time that had passed |
 | **Page 6** | In Mindset_Rust 0.1.3 on BIOS 1.07 and 2.10, in the simulator of the MiSTer core on both, and in MAME 0.289 on 1.07. The first version stopped MAME: there, width 0 means 65,536 words, and the drawing ran over the program. That is why the write mask now protects the memory |
 | **Page 6 in changed emulators** | 17 changes to a copy of Mindset_Rust, one at a time, such as a chip that never finishes or one that keeps its settings with bit 15. All showed up in the line meant for them |
+| **Page 7** | In Mindset_Rust on BIOS 1.07 and 2.10, also from the test disk, in the simulator of the MiSTer core on both, and in MAME 0.289 on 1.07. In the last two, a copy of the program that starts the page without a key |
+| **Page 7 in changed emulators** | 13 changes to a copy of Mindset_Rust, one at a time, such as a `REP` that changes the sign, or a display port that answers at more addresses. All showed up in the line meant for them |
 | **In MAME 0.289** | Pages 1 to 4 four times, page 5 three times, on BIOS 1.07 from an MS-DOS disk. Page 1 crashes after its tests |
 | **Not tested** | A real Mindset |
 

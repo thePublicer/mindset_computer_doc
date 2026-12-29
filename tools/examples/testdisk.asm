@@ -661,7 +661,7 @@ no_keys         db 0
 hw_keys         db '1', KEEP|ESC_, ESC_, 0
 accuracy_keys   db '1', KEEP|' ', '2', KEEP|' ', '3', KEEP|' ', '4', KEEP|' ', '5', KEEP|' '
                 db 's', KEEP|' ', ESC_, 0
-danger_keys     db '6', 'y', KEEP|' ', ESC_, 0
+danger_keys     db '6', 'y', KEEP|' ', '7', 'y', KEEP|' ', ESC_, 0
 speed_keys      db KEEP|' ', KEEP|ESC_, 0
 
 result_file     db 'RESULT.TXT',0

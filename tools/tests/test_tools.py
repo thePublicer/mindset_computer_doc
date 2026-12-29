@@ -1,4 +1,5 @@
 """Run from the repository root:  python3 -m unittest discover tools/tests"""
+import base64
 import binascii
 import contextlib
 import copy
@@ -208,6 +209,59 @@ class Playground(unittest.TestCase):
         want = [makesound.SFX[n][1]() for n in ("laser", "coin", "siren", "warble")]
         for sound, samples in zip(want + [makesound.parse_song(self.SONGS[1])], got):
             self.assertEqual(samples, makesound.render(sound))
+
+    def midi_files(self):
+        """Random and damaged MIDI files, each with options for midi_song()."""
+        r, out = random.Random(7), []
+        for i in range(90):
+            tracks = []
+            for _ in range(r.randint(1, 4)):
+                track = b""
+                for _ in range(r.randint(5, 150)):
+                    ch, kind = r.choice((0, 0, 1, 9, 5)), r.random()
+                    track += r.choice((b"\x00", b"\x00", b"\x07", b"\x1E", b"\x60", b"\x81\x48"))
+                    if kind < .75:
+                        track += bytes((0x90 | ch, r.randint(20, 110), r.randint(0, 127) if kind < .45 else 0))
+                    elif kind < .9:
+                        track += bytes((0xB0 | ch, r.choice((64, 64, 7, 11, 10, 123, 120)), r.randint(0, 127)))
+                    else:
+                        track += r.choice((b"\xC0\x05", b"\xF0\x02\x01\xF7", b"\xFF\x51\x03\x05\x00\x00"))
+                tracks.append(track)
+            data = bytearray(smf(*tracks, division=r.choice((96, 480, 0xE728))))
+            if i % 3 == 2:
+                data[r.randrange(len(data))] = r.randrange(256)
+                del data[r.randrange(8, len(data) * 2):]
+            out.append((bytes(data), ({}, {"mode": 3, "transpose": 30}, {"channels": [1, 6]}, {"fade": 0})[i % 4]))
+        return out
+
+    def test_same_midi(self):
+        files = self.midi_files()
+        got = self.js("""const hex = b => Array.from(b, v => v.toString(16).padStart(2, "0")).join("");
+            return %s.map(([d, o]) => { try { const s = Mindset.midiSong(new Uint8Array(d), o);
+                return [hex(Mindset.toCom(s)), s.report, s.text]; } catch (e) { return [e.message]; } });"""
+                      % json.dumps([[list(d), o] for d, o in files]))
+        good = 0
+        for i, ((data, opts), result) in enumerate(zip(files, got)):
+            opts = dict(opts, channels=set(opts["channels"])) if "channels" in opts else opts
+            try:
+                sound, report = makesound.midi_song(data, **opts)
+                com = makesound.sound_com(sound, "Mindset sound").hex()
+            except ToolError as e:
+                self.assertEqual(result, [str(e)], i)
+                continue
+            self.assertEqual(result[:2], [com, report], i)
+            # The song text has the same notes at the same times; only the volumes are evened out.
+            song, good = makesound.parse_song(result[2]), good + 1
+            self.assertEqual(song.frames, sound.frames, i)
+            pitches = [[[e[2][2:10] + e[2][16:20] for e in s.events if e[1] & 0xC3C and e[0] <= f][-1]
+                        for f in range(0, min(s.frames, 3000), 7)] for s in (song, sound)]
+            self.assertEqual(*pitches, i)
+        self.assertGreater(good, 50)
+
+    def test_midi_channels(self):
+        note = b"\x00%c\x45\x40\x60%c\x45\x00"
+        data = smf(note % (0x90, 0x80), note % (0x99, 0x89) * 2, note % (0x92, 0x82))
+        self.assertEqual(self.js("return Mindset.midiChannels(new Uint8Array(%s));" % list(data)), [[1, 1], [3, 1], [10, 2]])
 
     def test_same_errors(self):
         got = self.js("""return %s.map(t => { try { Mindset.parseSong(t); return ""; }
@@ -509,6 +563,49 @@ class Animate(unittest.TestCase):
             animate.build([[[(0, 0, 0, 0)]]], None)
         with self.assertRaises(ToolError):
             animate.build([[[(0, 0, 0, 255)] * 321]], None)
+
+
+class Emulator(unittest.TestCase):
+    """emulator.html is built in the Mindset_Rust repository (web/build.py)."""
+    def js(self, body):
+        return run_js(self, page_core("emulator.html"), body)
+
+    def test_whole(self):
+        """A complete WebAssembly program, and nothing from the computer it was built on."""
+        with open(os.path.join(TOOLS, "emulator.html"), encoding="utf-8") as f:
+            page = f.read()
+        wasm = [base64.b64decode(b) for b in re.findall(r'>(AGFzb[A-Za-z0-9+/=]+)<', page)]
+        self.assertEqual([w[:8] for w in wasm], [b"\0asm\1\0\0\0"])
+        self.assertNotIn("@WASM@", page)
+        self.assertNotIn("@VERSION@", page)
+        for path in ("/Users/", "/home/", "C:\\Users"):
+            self.assertNotIn(path, page)
+            self.assertNotIn(path.encode(), wasm[0])
+
+    def test_rom(self):
+        """The five ROM files, in any order, become the same boot.rom as with bootrom.py."""
+        self.assertEqual(self.js("return MindsetPage.PARTS;"), [list(r) for r in bootrom.ROMS])
+        r = random.Random(5)
+        parts = [bytes(r.randrange(256) for _ in range(size)) for _, size, _ in bootrom.ROMS]
+        self.assertEqual(self.js("return %s.map(d => MindsetPage.crc32(Uint8Array.from(d)));" % json.dumps([list(d) for d in parts])),
+                         [zlib.crc32(d) for d in parts])
+        got = self.js("""const files = %s.map(d => Uint8Array.from(d));
+            files.forEach((d, i) => MindsetPage.PARTS[i][2] = MindsetPage.crc32(d));
+            return Array.from(MindsetPage.joinRom([4, 2, 0, 3, 1].map(i => files[i])));""" % json.dumps([list(d) for d in parts]))
+        self.assertEqual(bytes(got), bootrom.join(parts))
+
+    def test_kinds(self):
+        got = self.js("""return [["boot.rom", 0x9800], ["mindset2.bin", 0x11800], ["dos.IMG", 368640], ["a.imd", 9], ["b.dsk", 9],
+            ["game.bin", 0x8000], ["big.bin", 0x20001], ["ode.com", 100], ["x.zip", 100], ["note.txt", 5]].map(([name, size]) => {
+              try { return MindsetPage.kind(name, new Uint8Array(size)); } catch (e) { return "no"; } });""")
+        self.assertEqual(got, ["rom", "rom", "disk", "disk", "disk", "cart", "no", "no", "no", "no"])
+
+    def test_keys(self):
+        """A short tap is held long enough, and both Shift keys are different keys."""
+        got = self.js("""const log = [], k = MindsetPage.keyboard((r, c, d) => log.push([r, c, d]));
+            const known = k.press("KeyA", 10); k.lift("KeyA"); k.tick(11); const early = log.length; k.tick(20);
+            return [known, k.press("Nope", 1), early, log, MindsetPage.KEYS.ShiftLeft + "" === MindsetPage.KEYS.ShiftRight + ""];""")
+        self.assertEqual(got, [True, False, 1, [[6, 2, True], [6, 2, False]], False])
 
 
 class StartPage(unittest.TestCase):
@@ -1818,7 +1915,7 @@ class Embedded(unittest.TestCase):
             tests = re.findall(r"(?m)^(?:page\d:)? +test_ +(\w)_\w+,'([^']+)'", f.read())
         with open(os.path.join(TOOLS, "..", "docs", "accuracy-test.md")) as f:
             guide = f.read()
-        fixed = [name for kind, name in tests if kind != "m"]
+        fixed = [name for kind, name in tests if kind not in "mu"]      # measured, undocumented
         for name in fixed:
             self.assertIn("| %s |" % name, guide)
         self.assertIn("checks %d things" % len(fixed), guide)

@@ -7,6 +7,7 @@ Three programs can stand in for a Mindset: **Mindset_Rust**, the **MiSTer core**
 | You want to | Use |
 | :--- | :--- |
 | Run Mindset programs on a normal computer | **Mindset_Rust** |
+| Try something without installing anything | **Mindset_Rust** [in the browser](#in-the-browser) |
 | Be guided step by step | **Mindset_Rust**, with [First Steps](first-steps.md) |
 | Write your own programs | **Mindset_Rust**. It starts cartridges, and it works with the [debugger](../tools/guides/programming.md#debugger) |
 | Run a Mindset II | **Mindset_Rust** |
@@ -100,6 +101,25 @@ Or do it all from the command line:
 | Changes to a disk image that last | `--save-disks` |
 
 Without `--save-disks`, what a program writes to a disk is gone when you leave. Changes to an `.imd` are always lost, so change it to `.img` first.
+
+### In the browser
+
+**[Open the Mindset Emulator](https://thepublicer.github.io/mindset_computer_doc/tools/emulator.html).** This is Mindset_Rust as a web page. Nothing is installed, and your files do not leave your computer. The page also works offline, from your copy of [`emulator.html`](../tools/emulator.html).
+
+1. Click **Choose ROM** and pick your `boot.rom`, or all five ROM files at once. The browser remembers it.
+2. Open a disk or cartridge, or drop its file on the page.
+3. Click the screen and type. **Use mouse** gives your mouse to the Mindset, `Esc` or `Ctrl`+`Shift`+`G` gives it back.
+
+| It can | It cannot |
+| :--- | :--- |
+| BIOS 1.07 and 2.10, 256, 384 or 512 KB | Hard disk |
+| Two floppies (`.img`, `.dsk`, `.imd`) and two cartridges | Serial port |
+| Sound, also the stereo module | External picture (genlock), composite colors |
+| Mouse, game controllers, the arrow keys as a joystick, buttons to touch on a phone | Go on while the page is in the background |
+
+**Changes to a disk are lost when you close the page.** Click **Save** next to the drive to get the disk as an `.img` file. Some keys, such as `F5` or `F11`, may belong to your browser. **Type a line** helps where a keyboard is missing.
+
+To build the page yourself, run `web/build.py` in the source code of Mindset_Rust.
 
 ### Known faults
 
@@ -248,6 +268,7 @@ The [Troubleshooting](troubleshooting.md) page has more.
 | How | What |
 | :--- | :--- |
 | **Mindset_Rust** | BIOS 1.07 and 2.10, disks, cartridges, serial port, stereo sound and scripted keys, all on macOS without a window. The menus, Windows and Linux come from its documents |
+| **Mindset_Rust in the browser** | In Chromium on a Mac: both BIOS versions, MS-DOS with a file written and the disk saved, cartridges, keys, mouse, arrow keys as a joystick, sound, and the five ROM files. After 1800 pictures it had run exactly as many instructions as the normal program. The phone layout was only looked at. Game controllers, full screen, other browsers and real phones were not tried |
 | **MiSTer core** | Its simulator on macOS without a window, with cartridges and a disk, on both BIOS versions. Not on a MiSTer. Hard disk, serial port and window come from its documents |
 | **MAME 0.289** | On macOS without a window: BIOS 1.07 with MS-DOS, the accuracy test, both modules at start-up, and that the settings are not kept. Mouse, joystick, serial connections and other disk formats come from its own lists |
 | **Not tested** | A comparison with a real Mindset |

@@ -20,6 +20,7 @@ Open `playground.html` in a web browser, or choose it on the start page, `start.
 
 - **Sound effect**: start from a built-in effect, then change its pitch, volume, slide, wobble and noise. Extra steps change the sound partway through.
 - **Song**: type a [song](#song-files) or add notes from the on-screen keyboard.
+- **MIDI**: on the *Song* tab, open a `.mid` file or drop it on the page. See [below](#midi-files-in-the-browser).
 
 It saves the same `.COM`, `.WAV`, `.ASM` and `.H` files as `makesound.py`, plus `.TXT` songs that `makesound.py song` can read. The page address holds your current sound, so you can bookmark or share it.
 
@@ -32,6 +33,16 @@ It saves the same `.COM`, `.WAV`, `.ASM` and `.H` files as `makesound.py`, plus 
 ```
 
 The Mindset has four sine voices (`--mode 1`) or six harsher ones without individual volume (`--mode 3`). When a song needs more, the highest and lowest notes are kept, and the tool reports how many others were left out or cut short. Picking the important `--channels` often sounds better. Drums (channel 10), instruments and pitch bends are ignored.
+
+### MIDI files in the browser
+
+The [Sound Playground](#sound-playground) reads MIDI files too, with the same settings: voices, semitones, fade and channels. You hear each change with *Play*, and the picture shows which notes were kept. The saved `.COM` is the same as from `makesound.py`, apart from the title inside it. Only stereo is missing.
+
+**Edit as song text** turns the file into a [song](#song-files) that you can change by hand. *Save .TXT* writes the same text. Three things to know:
+
+- All notes get one volume, because a song has only one.
+- It uses `tempo 899.1`, where one beat is 4 frames. That keeps the timing exact, but a quarter note is not one beat.
+- For a tune that plays together with sound effects, change `mode 1` to `mode 2` and delete the lines of voice 4, which mode 2 does not have, and of voice 1, which the effects need. Then listen: a voice you delete takes its notes with it.
 
 ## Stereo
 
