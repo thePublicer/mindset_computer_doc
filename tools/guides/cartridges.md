@@ -36,6 +36,16 @@ The Mindset then starts with a menu. Choose with the arrow keys and `Enter`, wit
 
 The menu is [`examples/cartmenu.asm`](../examples/cartmenu.asm).
 
+## The games of the tutorials
+
+```bash
+./makegames.py games
+```
+
+This builds [Star Catcher](../../docs/first-game.md), [Gem Cave](../../docs/second-game.md) and [Reef Run](../../docs/third-game.md) into a new folder: each as a `.com` and a cartridge, all three on one cartridge with a menu, and a floppy image that starts by itself. It needs Yasm or NASM. The finished files are on the [download page](https://github.com/thePublicer/mindset_computer_doc/releases/tag/games-1.0).
+
+The floppy starts like the [test disk](bios-and-testing.md), without MS-DOS. Its menu, `PLAY.COM`, is the cartridge menu again: `cartmenu.asm` assembled with `-D DISK`.
+
 ## Cartridge builder in the browser
 
 Open `cartbuilder.html` in a web browser, or choose it on the start page, `start.html`. It works offline, straight from your copy of this folder, and your files stay on your computer.

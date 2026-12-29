@@ -8,6 +8,8 @@ This tutorial builds a scrolling game. You steer a fish over a coral reef that d
 
 It continues from [Your Second Game](second-game.md). New here are scrolling, two kinds of letters of your own, a tune and sound effects at the same time, and how to find out whether every picture is finished in time. All pictures, letters and sounds come from the [browser tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html).
 
+To play the finished game first, [download it](https://github.com/thePublicer/mindset_computer_doc/releases/tag/games-1.0): `reefrun.bin` is the cartridge.
+
 | Step | You add | Finished source |
 | :---: | :--- | :--- |
 | 1 | A sea floor that scrolls smoothly | [`step1.asm`](../examples/third-game/step1.asm) |

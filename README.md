@@ -16,6 +16,8 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 
 | You want to… | Go to |
 | :--- | :--- |
+| Begin: play a game, then draw a sprite and put it on a cartridge | [First Steps](docs/first-steps.md) |
+| Play three new games for the Mindset | [Download](https://github.com/thePublicer/mindset_computer_doc/releases/tag/games-1.0) |
 | Try a Mindset without owning one | [Emulator Guide](docs/emulator-guide.md) |
 | Run a PC program | [Running PC Software](docs/running-pc-software.md) |
 | Make a game | [Your First Game](docs/first-game.md), or [Mindset BASIC](docs/basic-guide.md) without assembly |
@@ -38,6 +40,7 @@ Running programs, in an emulator or on the real machine.
 
 | Document | Contents |
 | :--- | :--- |
+| [**First Steps**](docs/first-steps.md) | For beginners: set up the emulator, play three games, draw a sprite, add a tune and make a cartridge, all without commands |
 | [**Emulator Guide**](docs/emulator-guide.md) | Mindset_Rust, the MiSTer core and MAME side by side: what each can run, how to set it up, the keys, and what is wrong with it |
 | [**Running PC Software**](docs/running-pc-software.md) | A start-up disk for PC programs, checking, starting, and finding out why one hangs |
 | [**PC Compatibility Guide**](docs/pc-compatibility.md) | Which IBM PC programs run and why others fail, what to try, and how to write a program that works on both |

@@ -8,6 +8,8 @@ This tutorial builds a small platform game. You run and jump through three rooms
 
 It continues from [Your First Game](first-game.md), which explains the screen, the 60 frames a second, sprites, the joystick and sound. New here are a level drawn in the level editor, scenery behind moving things, gravity, walls and enemies.
 
+To play the finished game first, [download it](https://github.com/thePublicer/mindset_computer_doc/releases/tag/games-1.0): `gemcave.bin` is the cartridge.
+
 | Step | You add | Finished source |
 | :---: | :--- | :--- |
 | 1 | Rooms from a level file | [`step1.asm`](../examples/second-game/step1.asm) |

@@ -23,7 +23,7 @@ import zlib
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
-import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, testdisk, transfer, unpack  # noqa: E401,E402
+import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makegames, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, testdisk, transfer, unpack  # noqa: E401,E402
 from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
@@ -4054,6 +4054,56 @@ class ThirdTutorial(Tutorial):
                                 "-l", listing, "-o", os.path.join(d, "x.com")], check=True)
                 with open(listing) as f:
                     self.assertEqual([line for line in f if re.match(r" *\d+ [0-9A-F]{8} 0F8", line)], [])
+
+
+@unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+class Games(unittest.TestCase):
+    """The download with the three games."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.files = makegames.files()
+
+    def test_cartridges_start(self):
+        for name in ("games", "catch", "gemcave", "reefrun"):
+            self.assertTrue(makecart.describe(self.files[name + ".bin"])[1], name)
+
+    def test_floppy(self):
+        image = self.files["games.img"]
+        self.assertEqual(len(image), 368640)
+        held = {path: data for path, _, _, data in makedisk.read(image)}
+        self.assertEqual(list(held), ["MINIDOS.SYS", "PLAY.COM", "README.TXT", "CATCH.COM", "GEMCAVE.COM", "REEFRUN.COM"])
+        self.assertEqual(image[12 * 512:][:len(held["MINIDOS.SYS"])], held["MINIDOS.SYS"])  # where the boot sector looks
+        self.assertIn(b"PLAY.COM\0", held["MINIDOS.SYS"])
+        self.assertNotIn(b"TEST.COM", held["MINIDOS.SYS"])
+        play = held["PLAY.COM"]
+        entry = 4 + makecart.MENU_TEXT + 1
+        table = play.index(b"Star Catcher") - 4
+        for i, (title, _, name) in enumerate(makegames.GAMES):
+            at, = struct.unpack_from("<H", play, table + i * entry)
+            self.assertEqual(play[at - 0x100:].split(b"\0")[0], name.upper().encode() + b".COM")
+            self.assertEqual(held[name.upper() + ".COM"], self.files[name + ".com"], title)
+
+    def test_menu_has_no_386_jumps(self):
+        if not shutil.which("yasm"):
+            self.skipTest("reads yasm's listing")
+        with tempfile.TemporaryDirectory() as d:
+            listing = os.path.join(d, "l")
+            subprocess.run(["yasm", "-f", "bin", "-D", "DISK", os.path.join(TOOLS, "examples", "cartmenu.asm"),
+                            "-o", os.path.join(d, "x"), "-l", listing], check=True)
+            with open(listing) as f:
+                self.assertNotRegex(f.read(), r"(?m)^ *\d+ [0-9A-F]{8} 0F8")
+
+    def test_folder_and_zip(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
+            folder = os.path.join(d, "games")
+            with mock.patch("sys.argv", ["makegames.py", folder]):
+                makegames.main()
+                with self.assertRaises(ToolError):
+                    makegames.main()                            # never replaces a folder
+            with zipfile.ZipFile(os.path.join(folder, "mindset-games.zip")) as z:
+                self.assertEqual({n.split("/")[1]: z.read(n) for n in z.namelist()}, self.files)
+        self.assertTrue(all(len(line) < 80 for line in makegames.README.splitlines()))
 
 
 if __name__ == "__main__":

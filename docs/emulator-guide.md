@@ -7,6 +7,7 @@ Three programs can stand in for a Mindset: **Mindset_Rust**, the **MiSTer core**
 | You want to | Use |
 | :--- | :--- |
 | Run Mindset programs on a normal computer | **Mindset_Rust** |
+| Be guided step by step | **Mindset_Rust**, with [First Steps](first-steps.md) |
 | Write your own programs | **Mindset_Rust**. It starts cartridges, and it works with the [debugger](../tools/guides/programming.md#debugger) |
 | Run a Mindset II | **Mindset_Rust** |
 | Use real hardware with a real TV | The **MiSTer core**, one day. Nobody has built it for a real MiSTer yet |

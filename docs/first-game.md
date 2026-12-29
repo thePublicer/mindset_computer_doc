@@ -6,6 +6,8 @@ This tutorial goes from an empty file to a small game that starts from its own c
 
 You need no Mindset experience, but should have seen a little 8086 assembly: registers, `mov`, `call`, `jmp`. For C, see the [Programming Guide](programming-guide.md); the BIOS calls are the same.
 
+To play the finished game first, [download it](https://github.com/thePublicer/mindset_computer_doc/releases/tag/games-1.0): `catch.bin` is the cartridge.
+
 | Step | You add | Finished source |
 | :---: | :--- | :--- |
 | 1 | A picture and some text | [`step1.asm`](../examples/first-game/step1.asm) |

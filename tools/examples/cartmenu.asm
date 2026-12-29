@@ -3,6 +3,9 @@
 ;
 ; It runs in RAM like any other program on a cartridge. makecart.py adds a table at the end: what
 ; is where in the cartridge.
+;
+; With -D DISK it becomes PLAY.COM, the menu of the games disk. makegames.py builds that one: DOS starts
+; the programs, and the table has the names of their files.
 
         cpu     186
         org     100h
@@ -14,12 +17,21 @@ TEXT        equ 32                      ; characters in a title
 FIRST_ROW   equ 3
 
 start:  cld
+%ifdef DISK
+        mov     sp,(stack_end-start)+100h
+        mov     bx,((stack_end-start)+100h+15)/16
+        mov     ah,4Ah                  ; DOS: give back the memory that we do not need
+        int     21h
+again:
+%endif
         xor     bx,bx                   ; the last program may have left something behind
         mov     es,bx
         mov     ah,0Fh                  ; Set Display Int Address: none
         int     0EFh
+%ifndef DISK
         mov     ax,[es:82h]             ; the loader's INT 20h: the cartridge's segment
         mov     [cart],ax
+%endif
         push    ds
         pop     es
         mov     si,silence
@@ -60,7 +72,13 @@ wait_input:
         cmp     al,' '
         je      .run
         cmp     al,27
+%ifdef DISK
+        jne     .arrows                 ; quit is too far away for one jump
+        jmp     quit
+.arrows:
+%else
         je      quit
+%endif
         cmp     ah,48h
         je      up
         cmp     ah,50h
@@ -112,8 +130,47 @@ down:   mov     al,[chosen]
 move:   call    choose
         jmp     wait_input
 
-quit:   mov     byte [LEAVING],1
+quit:
+%ifdef DISK
+        mov     ax,0003h
+        int     10h
+%else
+        mov     byte [LEAVING],1
+%endif
         int     20h
+
+%ifdef DISK
+run:    mov     ax,0003h                ; what DOS programs expect
+        int     10h
+        mov     al,[chosen]
+        call    entry
+        mov     dx,[si]                 ; the name of its file
+        mov     ax,cs
+        mov     [params+4],ax
+        mov     [params+8],ax
+        mov     [params+12],ax
+        mov     bx,params
+        mov     ax,4B00h                ; DOS: run a program
+        int     21h
+        mov     bx,cs                   ; DOS 2 keeps no registers
+        cli
+        mov     ss,bx
+        mov     sp,(stack_end-start)+100h
+        sti
+        mov     ds,bx
+        mov     es,bx
+        cld
+        jc      .failed
+        jmp     again
+.failed:
+        mov     dx,0104h
+        mov     si,failed
+        mov     bl,07h
+        call    print
+        xor     ah,ah
+        int     16h
+        jmp     again
+%else
 
 run:    mov     al,[chosen]
         call    entry
@@ -165,6 +222,7 @@ copy_program:
         xor     di,di
         xor     bp,bp
         retf
+%endif
 
 ; al = the new choice
 choose: mov     cl,[chosen]
@@ -239,7 +297,13 @@ joystick:
         and     al,30h
 .end:   ret
 
+%ifdef DISK
+help        db 'Arrows and Enter, or its key. Esc: end',0
+failed      db 'It does not start. Is the disk in? Press a key.',0
+params      dw 0, 80h, 0, 5Ch, 0, 6Ch, 0    ; for DOS: no command line
+%else
 help        db 'Arrows and Enter, or its key. Esc: disk',0
+%endif
 small       db 'Needs the expansion unit',27h,'s memory.',0
 key_text    db ' '
 key         db '1  ',0
@@ -254,3 +318,7 @@ here        dw 0                        ; where this program is in the cartridge
 count       db 0
 heading     times TEXT+1 db 0
 table:                                  ; for each: offset, words, title
+
+%ifdef DISK
+stack_end   equ $$+2000                 ; room for the table, and the stack
+%endif
