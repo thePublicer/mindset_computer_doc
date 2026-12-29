@@ -45,7 +45,8 @@ def patch(data):
     """An ImageDisk file whose first sector is the loader. The game's own first sector moves to
     an extra one on the same track; everything else stays as it is."""
     data = bytes(data)
-    list(imd.tracks(data))                      # complains about damaged files
+    if not list(imd.tracks(data)):              # it also complains about damaged files
+        raise ToolError("this ImageDisk file holds no tracks")
     start = data.index(b"\x1A") + 1
     mode, cylinder, head, count, code = data[start:start + 5]
     if cylinder or head & 0x3F:

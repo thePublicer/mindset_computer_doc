@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset PC Game Loader</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 72px; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 0; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+main { max-width: 760px; }
+#drop { border: 2px dashed var(--line); border-radius: 8px; padding: 30px 16px; text-align: center; }
+main.over #drop, main.over #done { border-color: var(--accent); }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 14px 16px 16px; margin-top: 16px; }
+.panel p + p, .panel .row { margin-top: 10px; }
+.panel button { background: var(--case); } .panel button.main { background: var(--accent); }
+#done { margin-top: 0; } #name { overflow-wrap: anywhere; }
+ul { margin: 8px 0 0; padding-left: 20px; } li + li { margin-top: 4px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a></p>
+  <h1>Mindset PC Game Loader</h1>
+  <p class="soft">For PC games that start from their own disk and then ignore the Mindset's keyboard or hang.</p>
+  <div class="row bar"><button class="main" id="open">Open game disk</button></div>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="file" accept=".img,.ima,.dsk,.imd" hidden>
+
+  <p id="drop">Drop an <b>.IMD</b> or <b>.IMG</b> image of the game's floppy here.<br><span class="soft">It stays on your computer, and the file itself is not changed.</span></p>
+  <section class="panel" id="done" hidden>
+    <h2 id="name"></h2>
+    <p>The loader is on a copy of this disk. Put the copy in drive A and switch the Mindset on.</p>
+    <ul id="hints"></ul>
+    <div class="row"><button class="main" id="save">Save disk (.imd)</button><button id="try" title="Puts it into the emulated Mindset in your browser">Try it</button></div>
+  </section>
+
+  <section class="panel"><h2>Or leave the game disk as it is</h2>
+    <p>Start the Mindset with the loader on a disk or cartridge of its own. When it asks for the game disk, change disks and press a key.</p>
+    <div class="row"><button id="boot">Save start-up disk (.img)</button><button id="cart">Save cartridge (.bin)</button></div>
+  </section>
+
+  <section class="panel"><h2>What it can do</h2>
+    <p>Such games take over interrupts that the Mindset needs for its keyboard, and lose the timer while they read the disk. The loader puts both right.
+      <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/pc-compatibility.md#why-flight-simulator-does-not-run" target="_blank">How it works</a></p>
+    <ul>
+      <li>Only <b>Flight Simulator</b> 2.1 and the Tandy version of 2.12 were tried, in an emulator. Both reached the runway. Other games may work or not.</li>
+      <li>It does not help with a joystick, EGA graphics or copy protection.</li>
+      <li>The <a href="pcchecker.html" target="_blank">PC Program Checker</a> shows what else a game disk needs.</li>
+    </ul>
+  </section>
+</main>
+
+<!-- The same disk engine as in diskbuilder.html. tools/tests checks that. -->
+<script id="disk-core">
+"use strict";
+var Mindset = (function () {
+  const SECTOR = 512, SIZE = 720 * SECTOR, FILL = 0xF6;
+  // bytes of a disk: cylinders, sides, sectors on a track, recording mode in .IMD files
+  const FORMATS = {163840: [40, 1, 8, 5], 184320: [40, 1, 9, 5], 327680: [40, 2, 8, 5], 368640: [40, 2, 9, 5],
+                   737280: [80, 2, 9, 5], 1228800: [80, 2, 15, 3], 1474560: [80, 2, 18, 3]};
+  // Disks without a parameter block, by the first byte of the FAT: sectors per cluster, root entries,
+  // sectors, sectors per FAT
+  const OLD = {0xFE: [1, 64, 320, 1], 0xFC: [1, 64, 360, 2], 0xFF: [2, 112, 640, 1], 0xFD: [2, 112, 720, 2]};
+  const OK = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'()-@^_`{}~";
+  const HIGH = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0";
+  const range = (n, f) => Array.from({length: n}, (_, i) => f(i));
+  const bytes = text => Array.from(text, c => c.charCodeAt(0));
+  const word = (d, at) => d[at] | d[at + 1] << 8;
+  const join = parts => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+
+  // ---- .IMD files of ImageDisk, as in imd.py
+  const isImd = d => d[0] === 73 && d[1] === 77 && d[2] === 68 && d[3] === 32;
+  function tracks(d) {
+    const end = d.indexOf(0x1A), out = [];
+    if (!isImd(d) || end < 0) throw Error("not an ImageDisk file");
+    let pos = end + 1;
+    const take = n => {
+      if (pos + n > d.length) throw Error("damaged ImageDisk file: it ends too early");
+      pos += n;
+      return d.subarray(pos - n, pos);
+    };
+    while (pos < d.length) {
+      const [, cylinder, head, count, code] = take(5);
+      if (code > 6) throw Error("damaged ImageDisk file: impossible sector size");
+      const size = 128 << code, ids = take(count), sectors = new Map(), damaged = [];
+      let copies = 0;
+      if (head & 0x80) take(count);
+      if (head & 0x40) take(count);
+      for (const id of ids) {
+        const kind = take(1)[0];
+        if (kind > 8) throw Error("damaged ImageDisk file: unknown sector type");
+        const body = kind === 0 ? null : kind % 2 ? take(size) : new Uint8Array(size).fill(take(1)[0]);
+        if (kind === 0 || kind > 4) damaged.push(id);
+        if (sectors.has(id)) copies++;
+        if (!sectors.get(id)) sectors.set(id, body);
+      }
+      out.push({cylinder, head: head & 1, size, sectors, damaged, copies});
+    }
+    return out;
+  }
+  function decode(d) {                       // {img, notes}: the sectors, and what they cannot hold
+    const found = tracks(d), shapes = new Map(), good = new Map(), notes = [];
+    for (const t of found) if (t.sectors.size > 1) {
+      const key = [Math.min(...t.sectors.keys()), t.sectors.size, t.size].join();
+      shapes.set(key, (shapes.get(key) || 0) + 1);
+    }
+    if (!shapes.size) throw Error("this ImageDisk file holds no ordinary tracks");
+    let most = "";
+    for (const [key, n] of shapes) if (!most || n > shapes.get(most)) most = key;
+    const [first, count, size] = most.split(",").map(Number), wanted = range(count, i => first + i);
+    for (const t of found) {
+      const name = `cylinder ${t.cylinder} side ${t.head}`, key = t.cylinder * 2 + t.head;
+      if (good.has(key)) throw Error(`${name} is recorded twice`);
+      const usual = t.size === size ? wanted.filter(n => t.sectors.has(n)) : [];
+      if (usual.length < 2 && count > 1) {
+        if (t.sectors.size > 1)
+          throw Error(`${name} has ${t.sectors.size} sectors of ${t.size} bytes where the rest of the disk has ${count} of ${size}; a plain image cannot hold that`);
+        if (t.sectors.size) notes.push(`${name}: an odd single sector was left out`);
+        continue;
+      }
+      const extra = t.sectors.size - usual.length + t.copies, bad = t.damaged.filter(n => usual.includes(n));
+      if (extra) notes.push(`${name}: ${extra} extra sector(s) left out, probably copy protection`);
+      if (usual.length < count) notes.push(`${name}: ${count - usual.length} sector(s) missing, probably copy protection`);
+      if (bad.length) notes.push(`${name}: sector(s) ${bad.join(", ")} could not be read properly`);
+      good.set(key, t.sectors);
+    }
+    const last = Math.max(...good.keys()) >> 1, heads = 1 + Math.max(...Array.from(good.keys(), k => k & 1));
+    const cylinders = [40, 80].find(n => last < n) || last + 1;
+    const places = range(cylinders * heads, i => [Math.floor(i / heads), i % heads]), empty = places.filter(([c, h]) => !good.has(c * 2 + h));
+    if (empty.length) notes.push(`${empty.length} track(s) were not recorded, from cylinder ${empty[0][0]}`);
+    const none = new Uint8Array(size).fill(FILL);
+    return {img: join(places.flatMap(([c, h]) => wanted.map(n => (good.get(c * 2 + h) || new Map()).get(n) || none))), notes};
+  }
+  const two = n => String(n).padStart(2, "0");
+  const imdHeader = (comment, t) => Uint8Array.from(bytes(`IMD 1.18: ${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()} `
+    + `${two(t.getHours())}:${two(t.getMinutes())}:${two(t.getSeconds())}\r\n${comment}\r\n`));
+  function encode(img, header) {
+    if (!FORMATS[img.length]) throw Error(`${img.length} bytes is not the size of a DOS floppy`);
+    const [cylinders, heads, count, mode] = FORMATS[img.length], out = [header, [0x1A]];
+    let pos = 0;
+    for (let c = 0; c < cylinders; c++) for (let h = 0; h < heads; h++) {
+      out.push([mode, c, h, count, 2], range(count, i => i + 1));
+      for (let i = 0; i < count; i++, pos += SECTOR) {
+        const sector = img.subarray(pos, pos + SECTOR);
+        if (sector.every(b => b === sector[0])) out.push([2, sector[0]]); else out.push([1], sector);
+      }
+    }
+    return join(out);
+  }
+
+  // ---- names
+  function dosName(name) {                   // the 11 letters on the disk
+    const up = name.toUpperCase(), dot = up.lastIndexOf(".");
+    const [base, ext] = dot > 0 ? [up.slice(0, dot), up.slice(dot + 1)] : dot < 0 ? [up, ""] : [up.slice(1), ""];
+    if (!base || base.length > 8 || ext.length > 3 || Array.from(base + ext).some(c => !OK.includes(c)))
+      throw Error(`"${name}" is not a DOS name. Use up to 8 letters or digits, a dot and up to 3 more`);
+    return base.padEnd(8) + ext.padEnd(3);
+  }
+  const plain = raw => (raw.slice(0, 8).trimEnd() + "." + raw.slice(8).trimEnd()).replace(/\.$/, "");
+  function shorten(name, taken) {            // a DOS name for a file that has another one
+    try { return plain(dosName(name)); } catch (e) { /* needs a new name */ }
+    const dot = name.lastIndexOf("."), clean = t => Array.from(t.toUpperCase().replace(/[ .]/g, ""), c => OK.includes(c) ? c : "_").join("");
+    const base = clean(dot > 0 ? name.slice(0, dot) : name) || "FILE", ext = dot > 0 ? clean(name.slice(dot + 1)).slice(0, 3) : "";
+    for (let n = 0; ; n++) {
+      const tail = n ? "~" + n : "", got = base.slice(0, 8 - tail.length) + tail + (ext && "." + ext);
+      if (!taken.includes(got)) return got;
+    }
+  }
+
+  // ---- MS-DOS disks, as the class Disk in makedisk.py
+  function dosTime(t) {
+    const year = Math.min(127, Math.max(0, t.getFullYear() - 1980));
+    return [t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, year << 9 | t.getMonth() + 1 << 5 | t.getDate()];
+  }
+  class Disk {
+    constructor(img) {
+      this.ninth = null;
+      const media = img.length > SECTOR ? img[SECTOR] : 0;
+      if (img.length === SIZE && media === 0xFF || img.length === SIZE / 2 && media === 0xFE) {
+        // An early DOS format on tracks of 9 sectors: DOS uses only the first 8.
+        const track = 9 * SECTOR, starts = range(img.length / track, i => i * track);
+        this.ninth = starts.map(at => img.slice(at + 8 * SECTOR, at + track));
+        img = join(starts.map(at => img.subarray(at, at + 8 * SECTOR)));
+      }
+      this.img = img = img.slice();
+      if (img.length < 4 * SECTOR || img.length > 0x168000) throw Error("not a floppy disk image");
+      const size = word(img, 11);
+      let per = img[13], reserved = word(img, 14), fats = img[16], root = word(img, 17), total = word(img, 19), fat = word(img, 22);
+      if (!(size === SECTOR && [1, 2, 4, 8].includes(per) && reserved && (fats === 1 || fats === 2) && root && root % 16 === 0
+            && total * SECTOR === img.length && fat)) {
+        [per, root, total, fat] = OLD[media] || [0, 0, 0, 0];
+        reserved = 1; fats = 2;
+        if (total * SECTOR !== img.length || img[SECTOR + 1] !== 0xFF || img[SECTOR + 2] !== 0xFF) throw Error("no MS-DOS file system found on this disk");
+      }
+      Object.assign(this, {per: per * SECTOR, fats, fatLen: fat * SECTOR, fatAt: reserved * SECTOR, root});
+      this.rootAt = this.fatAt + fats * this.fatLen;
+      this.dataAt = this.rootAt + root * 32;
+      this.clusters = Math.floor((total * SECTOR - this.dataAt) / this.per);
+      if (this.dataAt >= img.length || (this.clusters + 2) * 3 > this.fatLen * 2 + 2) throw Error("damaged file system: the sizes on the disk do not add up");
+      this.fat = img.slice(this.fatAt, this.fatAt + this.fatLen);
+    }
+    image() {
+      if (!this.ninth) return this.img.slice();
+      return join(this.ninth.flatMap((last, i) => [this.img.subarray(i * 8 * SECTOR, (i + 1) * 8 * SECTOR), last]));
+    }
+    get(n) { const pair = word(this.fat, n * 3 >> 1); return n & 1 ? pair >> 4 : pair & 0xFFF; }
+    set(n, value) {
+      const i = n * 3 >> 1, f = this.fat;
+      if (n & 1) { f[i] = f[i] & 0x0F | value << 4 & 0xF0; f[i + 1] = value >> 4; }
+      else { f[i] = value; f[i + 1] = f[i + 1] & 0xF0 | value >> 8; }
+    }
+    where(cluster) { return this.dataAt + (cluster - 2) * this.per; }
+    chain(cluster, name) {                   // the clusters of a file or folder
+      const out = [];
+      while (cluster < 0xFF8) {
+        if (cluster < 2 || cluster >= this.clusters + 2 || out.length > this.clusters) throw Error(`${name} is damaged on the disk`);
+        out.push(cluster);
+        cluster = this.get(cluster);
+      }
+      return out;
+    }
+    slots(folder, name = "the folder") {     // positions of the entries of a folder; 0 is the main one
+      if (!folder) return range(this.root, i => this.rootAt + i * 32);
+      return this.chain(folder, name).flatMap(c => range(this.per / 32, i => this.where(c) + i * 32));
+    }
+    entries(folder = 0, name) {
+      const out = [], text = (at, n) => Array.from(this.img.subarray(at, at + n), b => b < 128 ? String.fromCharCode(b) : HIGH[b - 128]).join("").trimEnd();
+      for (const at of this.slots(folder, name)) {
+        const e = this.img.subarray(at, at + 32);
+        if (!e[0]) break;
+        if (e[0] === 0xE5 || e[0] === 0x2E || e[11] & 8) continue;     // deleted, . and .., disk name
+        const ext = text(at + 8, 3);
+        out.push({at, name: text(at, 8) + (ext && "." + ext), dir: !!(e[11] & 16), clock: word(e, 22), date: word(e, 24),
+                  cluster: word(e, 26), size: word(e, 28) + word(e, 30) * 65536});
+      }
+      return out;
+    }
+    read(e) {
+      const data = join((e.size ? this.chain(e.cluster, e.name) : []).map(c => this.img.subarray(this.where(c), this.where(c) + this.per)));
+      if (data.length < e.size) throw Error(`${e.name} is damaged on the disk`);
+      return data.slice(0, e.size);
+    }
+    walk(folder = 0, path = "", depth = 0, safe = "") {
+      // everything on the disk, with its folder in front of the name; `safe` has only harmless letters
+      return this.entries(folder, path || undefined).flatMap(e => {
+        const full = {...e, name: path + e.name, safe: safe + Array.from(e.name, c => OK.includes(c.toUpperCase()) || c === "." ? c : "_").join("")};
+        if (e.dir && depth > 16) throw Error(`${full.name} is damaged on the disk`);
+        return e.dir ? [full, ...this.walk(e.cluster, full.name + "/", depth + 1, full.safe + "/")] : [full];
+      });
+    }
+    label() {
+      const e = this.slots(0).map(at => this.img.subarray(at, at + 32));
+      const end = e.findIndex(x => !x[0]), found = (end < 0 ? e : e.slice(0, end)).find(x => x[0] !== 0xE5 && (x[11] & 0x1F) === 8);
+      return found ? Array.from(found.subarray(0, 11), b => b < 128 ? String.fromCharCode(b) : HIGH[b - 128]).join("").trimEnd() : "";
+    }
+    free() { return range(this.clusters, i => i + 2).filter(c => !this.get(c)); }
+    find(folder, name) { return this.entries(folder).find(e => e.name === name); }
+    link(clusters, previous) {
+      clusters.forEach((c, i) => this.set(c, i + 1 < clusters.length ? clusters[i + 1] : 0xFFF));
+      if (previous) this.set(previous, clusters[0]);
+    }
+    saveFat() { for (let i = 0; i < this.fats; i++) this.img.set(this.fat, this.fatAt + i * this.fatLen); }
+    add(name, data, time, folder = 0) {      // replaces a file of the same name
+      const raw = dosName(name), shown = plain(raw), old = this.find(folder, shown);
+      if (old && old.dir) throw Error(`${shown} is a folder on this disk`);
+      const room = this.free().length + (old && old.size ? this.chain(old.cluster, shown).length : 0);
+      let slot = old ? old.at : this.slots(folder).find(s => !this.img[s] || this.img[s] === 0xE5);
+      const need = Math.ceil(data.length / this.per);
+      if (slot === undefined && !folder) throw Error(`the main folder of this disk holds ${this.root} files`);
+      if (need + (slot === undefined ? 1 : 0) > room) throw Error(`${shown} does not fit; ${(room * this.per).toLocaleString("en")} bytes are free`);
+      if (old) this.remove(old);
+      if (slot === undefined) {              // give the folder another cluster
+        const more = this.free()[0], chain = this.chain(folder, "the folder");
+        this.link([more], chain[chain.length - 1]);
+        slot = this.where(more);
+        this.img.fill(0, slot, slot + this.per);
+      }
+      if (!this.img[slot]) {                 // keep the end of the list marked
+        const slots = this.slots(folder), after = slots[slots.indexOf(slot) + 1];
+        if (after) this.img[after] = 0;
+      }
+      const clusters = this.free().slice(0, need), [clock, date] = dosTime(time);
+      if (need) this.link(clusters);
+      clusters.forEach((c, i) => this.img.set(data.subarray(i * this.per, (i + 1) * this.per), this.where(c)));
+      const first = need ? clusters[0] : 0, two = n => [n & 255, n >> 8 & 255];
+      this.img.set([...bytes(raw), 0x20, ...new Array(10).fill(0), ...two(clock), ...two(date), ...two(first), ...two(data.length & 0xFFFF), ...two(data.length >>> 16)], slot);
+      this.saveFat();
+    }
+    remove(e) {
+      for (const c of e.size ? this.chain(e.cluster, e.name) : []) this.set(c, 0);
+      this.img[e.at] = 0xE5;
+      this.saveFat();
+    }
+    rename(e, name, folder = 0) {
+      const raw = dosName(name), other = this.find(folder, plain(raw));
+      if (other && other.at !== e.at) throw Error(`${plain(raw)} is on the disk already`);
+      this.img.set(bytes(raw), e.at);
+    }
+  }
+  function blank() {                         // an empty 360 KB disk; boot_sector in makedisk.py explains it
+    const img = new Uint8Array(SIZE).fill(FILL, 12 * SECTOR);
+    img.set([0xEB, 0x1C, 0x90, ...bytes("MINDSET "), 0, 2, 2, 1, 0, 2, 112, 0, 0xD0, 2, 0xFD, 2, 0, 9, 0, 2, 0, 0, 0]);
+    img.set([0x0E, 0x1F, 0xE8, 0, 0, 0x5E, 0x83, 0xC6, 0x17, 0xFC, 0xAC, 0x84, 0xC0, 0x74, 6, 0xB4, 0x0E, 0xCD, 0x10, 0xEB, 0xF5,
+             0x31, 0xC0, 0xCD, 0x16, 0xCD, 0x19, 0x90, ...bytes("Not a system disk. Insert MS-DOS and press a key.\r\n")], 0x1E);
+    img.set([0x55, 0xAA], 510);
+    img.set([0xFD, 0xFF, 0xFF], SECTOR);
+    img.set([0xFD, 0xFF, 0xFF], 3 * SECTOR);
+    return img;
+  }
+  function open(data) {                      // {img, notes, header} from an .IMG or .IMD file
+    if (!isImd(data)) return {img: data, notes: [], header: null};
+    return {...decode(data), header: data.slice(0, data.indexOf(0x1A))};
+  }
+
+  // ---- a .ZIP file without compression: [{name, data, clock, date}]
+  const CRC = range(256, n => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n >>> 0; });
+  function zip(files) {
+    const two = n => [n & 255, n >> 8 & 255], four = n => [...two(n & 0xFFFF), ...two(n >>> 16)], out = [], list = [];
+    let at = 0;
+    for (const f of files) {
+      const name = bytes(f.name), crc = (f.data.reduce((c, b) => CRC[(c ^ b) & 255] ^ c >>> 8, 0xFFFFFFFF) ^ 0xFFFFFFFF) >>> 0;
+      const info = [...two(20), ...two(0x800), 0, 0, ...two(f.clock), ...two(f.date || 33), ...four(crc), ...four(f.data.length), ...four(f.data.length), ...two(name.length), 0, 0];
+      out.push([0x50, 0x4B, 3, 4, ...info], name, f.data);
+      list.push([0x50, 0x4B, 1, 2, ...two(20), ...info, ...new Array(10).fill(0), ...four(at)], name);
+      at += 30 + name.length + f.data.length;
+    }
+    const size = list.reduce((n, p) => n + p.length, 0);
+    return join([...out, ...list, [0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...two(files.length), ...two(files.length), ...four(size), ...four(at), 0, 0]]);
+  }
+  return {FORMATS, Disk, blank, open, encode, imdHeader, dosName, shorten, zip};
+})();
+</script>
+<script id="core">
+"use strict";
+// The same as gameloader.py. tools/tests compares the disks.
+var Loader = (function () {
+  // examples/pcload.asm, assembled: 512 bytes, with settings at the end
+  const PROGRAM = "fce800005e83ee040e1f31c0fa8ed0bc007cfb8ec026ff0e1304cd12c1e0068ec031ffb90001f3a506682d00cb0e0731c08ed8fabe2000bf0002b91000f3a5be4c00a5a5be0800a5a50e1f8cc8be1002bf2802b90400f3a5bf1002c705e400894502c74504b100894506e8a400fb803efa01007415be9801ac84c07409b40ebb0700cd10ebf231c0cd16bf040031d28ec2bb007c8b0efc01b80102cd13730931c0cd134f75e7ebcd31d28edaea007c0000e85d002eff2e2c02e855005052ba28ffed0c80ef5a589c2eff1e20029cfa5052ba28ffed247fef5a589dca020053bb2402eb0453bb28025250ba28ffed2ea334020c91efba22ffb80c00ef585a9c2eff1ffa5250ba28ff2ea13402ef585a5bcf601e06fc0e1f31c08ec026c7060800de00268c0e0a0026c7064c00b900268c0e4e00be0802bf2800b90c00f3a5bf20008cc8268b550239c2741781fa00f0731192a33202b86601268705a3300226895502071f61c32e803ec8010075252efe06c8019c2eff1e3002fa2efe0ec8015052ba2cffeda8017407ba22ffb80800ef5a58cf2eff2e00020d0a507574207468652067616d65206469736b20696e206472697665204120616e642070726573732061206b65792e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100010055aa";
+  // the same as a cartridge, without the empty space behind it
+  const CARTRIDGE = "4144150004000000fce8d9001e078f063c00892638008c163a000e1fbe8202bf0001b90001bafeff8cc03d00087403ba0067f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab89d002687068000a33e008cc82687068200a34000b839012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8430031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb89e583c50431c08ec026a166008b5e088b4e068b56048b76028e46008d660c50ff760c8e1e3c00ca0200581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe9e3fee847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a00fce800005e83ee040e1f31c0fa8ed0bc007cfb8ec026ff0e1304cd12c1e0068ec031ffb90001f3a506682d00cb0e0731c08ed8fabe2000bf0002b91000f3a5be4c00a5a5be0800a5a50e1f8cc8be1002bf2802b90400f3a5bf1002c705e400894502c74504b100894506e8a400fb803efa01007415be9801ac84c07409b40ebb0700cd10ebf231c0cd16bf040031d28ec2bb007c8b0efc01b80102cd13730931c0cd134f75e7ebcd31d28edaea007c0000e85d002eff2e2c02e855005052ba28ffed0c80ef5a589c2eff1e20029cfa5052ba28ffed247fef5a589dca020053bb2402eb0453bb28025250ba28ffed2ea334020c91efba22ffb80c00ef585a9c2eff1ffa5250ba28ff2ea13402ef585a5bcf601e06fc0e1f31c08ec026c7060800de00268c0e0a0026c7064c00b900268c0e4e00be0802bf2800b90c00f3a5bf20008cc8268b550239c2741781fa00f0731192a33202b86601268705a3300226895502071f61c32e803ec8010075252efe06c8019c2eff1e3002fa2efe0ec8015052ba2cffeda8017407ba22ffb80800ef5a58cf2eff2e00020d0a507574207468652067616d65206469736b20696e206472697665204120616e642070726573732061206b65792e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100010055aa";
+  const ASK = 506, SECTOR = 508, KEPT = 77;  // KEPT: number of the extra sector that keeps the game's boot sector
+  const TRACK_BYTES = 6250 - 146, SECTOR_BYTES = 62;                 // room on a 360 KB drive's track, and what each sector needs besides its data
+  const range = (n, f) => Array.from({length: n}, (_, i) => f(i));
+  const isImd = d => d[0] === 73 && d[1] === 77 && d[2] === 68 && d[3] === 32;
+  const unhex = t => Uint8Array.from(t.match(/../g), h => parseInt(h, 16));
+  const join = parts => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+  function program(ask = true, sector = 1) {
+    const out = unhex(PROGRAM);
+    out[ASK] = +ask; out[SECTOR] = sector; out[SECTOR + 1] = 0;
+    return out;
+  }
+  function look(d) {                         // complains about damaged files; returns where the tracks begin
+    const start = d.indexOf(0x1A) + 1;
+    let pos = start;
+    if (!isImd(d) || !start) throw Error("not an ImageDisk file");
+    const take = n => {
+      if (pos + n > d.length) throw Error("damaged ImageDisk file: it ends too early");
+      pos += n;
+      return pos - n;
+    };
+    while (pos < d.length) {
+      const at = take(5), head = d[at + 2], count = d[at + 3];
+      if (d[at + 4] > 6) throw Error("damaged ImageDisk file: impossible sector size");
+      take(count * (1 + !!(head & 0x80) + !!(head & 0x40)));
+      for (let i = 0; i < count; i++) {
+        const kind = d[take(1)];
+        if (kind > 8) throw Error("damaged ImageDisk file: unknown sector type");
+        if (kind) take(kind % 2 ? 128 << d[at + 4] : 1);
+      }
+    }
+    if (start === d.length) throw Error("this ImageDisk file holds no tracks");
+    return start;
+  }
+  // An ImageDisk file whose first sector is the loader. The game's own first sector moves to
+  // an extra one on the same track; everything else stays as it is.
+  function patch(data, time) {
+    if (!isImd(data)) data = Mindset.encode(data, Mindset.imdHeader("PC game disk", time));
+    const start = look(data), [mode, cylinder, head, count, code] = data.subarray(start, start + 5);
+    if (cylinder || head & 0x3F) throw Error("the image does not begin with cylinder 0, side 0");
+    let pos = start + 5, boot = null;
+    const lists = [1, head & 0x80, head & 0x40].map(there => there ? data.subarray(pos, pos += count) : null), ids = lists[0], records = [];
+    if (ids.includes(KEPT)) throw Error("this disk already has the loader");
+    if (code !== 2 || !ids.includes(1)) throw Error("the first track has no ordinary boot sector, so a PC could not start it");
+    if (mode < 3 || (count + 1) * (512 + SECTOR_BYTES) > TRACK_BYTES) throw Error("the first track has no room for another sector");
+    for (const n of ids) {
+      let record = data.subarray(pos, pos += data[pos] === 0 ? 1 : data[pos] % 2 ? 513 : 2);
+      if (n === 1 && !boot) {
+        if (record[0] !== 1 && record[0] !== 2) throw Error("the boot sector could not be read when the image was made");
+        boot = record;
+        record = join([[1], program(false, KEPT)]);
+      }
+      records.push(record);
+    }
+    return join([data.subarray(0, start), [mode, cylinder, head, count + 1, code], ...lists.flatMap((l, i) => l ? [l, [i ? 0 : KEPT]] : []), ...records, boot, data.subarray(pos)]);
+  }
+  const disk = () => join([program(), new Uint8Array(368640 - 512).fill(0xF6)]);
+  function cartridge() {
+    const out = new Uint8Array(0x4000).fill(0xFF), code = unhex(CARTRIDGE);
+    out.set(code);
+    out.set([0x85, 0x9E], 0x3FFE);              // the checksum
+    return out;
+  }
+  // What a user should know about a disk before trying it
+  function hints(data) {
+    const out = [];
+    let img = null, notes = [];
+    try { ({img, notes} = Mindset.open(data)); } catch (e) { out.push("It has an unusual layout, perhaps a copy protection. The copy keeps it."); }
+    if (notes.length) out.push("Some tracks are unusual, perhaps because of a copy protection. The copy keeps them.");
+    if (img && img.length > 368640) out.push("It is too big: the Mindset's drives take 160 to 360 KB.");
+    if (img) {
+      let files = 0;
+      try { files = new Mindset.Disk(img).walk().length; } catch (e) { /* no MS-DOS disk */ }
+      if (files) out.push("It holds MS-DOS files. If the game is one of them, start MS-DOS and run it there, without the loader.");
+      if (img.subarray(0, 512).every(b => b === img[0])) out.push("Its first sector is empty, so it does not start by itself.");
+    }
+    return out;
+  }
+  return {program, patch, disk, cartridge, hints};
+})();
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let made = null;                             // {name, data}
+const upper = t => t[0].toUpperCase() + t.slice(1);
+const say = (words, bad) => { $("status").textContent = words; $("status").className = bad ? "bad" : "soft"; };
+function save(data, name) {
+  const url = URL.createObjectURL(new Blob([data])), a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  say(`Saved ${name}`);
+}
+async function open(file) {
+  try {
+    if (/\.(zip|7z|lzh|arc)$/i.test(file.name)) throw Error("Unpack the archive first, then open the disk image in it");
+    if (file.size > 0x400000) throw Error("This is too big for a floppy disk");
+    const data = new Uint8Array(await file.arrayBuffer());
+    made = {name: file.name.replace(/\.[^.]*$/, "") + "-mindset.imd", data: Loader.patch(data, new Date())};
+    $("name").textContent = file.name;
+    $("hints").replaceChildren(...Loader.hints(data).map(h => { const li = document.createElement("li"); li.textContent = h; return li; }));
+    $("done").hidden = false; $("drop").hidden = true;
+    say("The changed copy is ready");
+  } catch (e) {
+    made = null; $("done").hidden = true; $("drop").hidden = false;
+    say(`${file.name}: ${e.message}`, true);
+  }
+}
+// "Try it": emulator.html opens in its own tab and finds the disk in this browser's storage
+function tryIt({name, data}) {
+  let packed = "";
+  for (let i = 0; i < data.length; i += 0x3000) packed += btoa(String.fromCharCode(...data.subarray(i, i + 0x3000)));   // in parts of 3 bytes
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name, data: packed, at: Date.now(), disk: "start"}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the disk and open it in the Mindset Emulator yourself"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say("The disk is in drive A of the emulator, in the other tab");
+}
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => { const file = e.target.files[0]; e.target.value = ""; if (file) open(file); };
+$("save").onclick = () => { save(made.data, made.name); say(`Saved ${made.name}`); };
+$("try").onclick = () => { try { tryIt(made); } catch (e) { say(e.message, true); } };
+$("boot").onclick = () => { save(Loader.disk(), "loader.img"); say("Saved loader.img"); };
+$("cart").onclick = () => { save(Loader.cartridge(), "loader.bin"); say("Saved loader.bin"); };
+for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
+  e.preventDefault();
+  document.querySelector("main").classList.toggle("over", type === "dragover");
+  if (type === "drop" && e.dataTransfer.files[0]) open(e.dataTransfer.files[0]);
+});
+</script>
+</body>
+</html>

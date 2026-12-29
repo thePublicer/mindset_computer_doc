@@ -84,7 +84,7 @@ table { border-collapse: collapse; width: 100%; } td { padding: 5px 12px 5px 0; 
       <tr><td><span class="answer unsure">May not run</span></td><td>A serious problem, but in bytes that may not be code</td></tr>
       <tr><td><span class="answer bad-one">Probably does not run</span></td><td>A serious problem in the program's code</td></tr>
       <tr><td><span class="answer unsure">Cannot tell</span></td><td>It is packed, so most of the code is hidden</td></tr>
-      <tr><td><span class="answer unsure">Needs help</span></td><td>A disk that starts itself. The <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/guides/pc-programs.md#pc-game-loader" target="_blank">game loader</a> can help some of them</td></tr>
+      <tr><td><span class="answer unsure">Needs help</span></td><td>A disk that starts itself. The <a href="gameloader.html" target="_blank">game loader</a> can help some of them</td></tr>
       <tr><td><span class="answer good">Knows the Mindset</span></td><td>It calls the Mindset's own BIOS</td></tr>
     </table>
     <p class="soft" style="margin-top:8px"><b>Take the answer as a hint.</b> A program may never use the code that was found, or hide a problem that the page cannot see. Copy protection is not checked.
@@ -1054,7 +1054,7 @@ function fill(r, why) {
   if (r.error) return why.append(el("p", upper(r.error) + "."));
   if (r.own) {
     const p = el("p", "This disk starts itself, without MS-DOS. "), a = el("a", "The game loader");
-    a.href = "https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/guides/pc-programs.md#pc-game-loader"; a.target = "_blank";
+    a.href = "gameloader.html"; a.target = "_blank";
     p.append(a, r.scan.verdict(true).includes("cannot") ? " cannot solve everything below." : " may help.");
     why.append(p);
   }

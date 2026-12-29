@@ -213,3 +213,13 @@ For PC games that start from their own disk and then ignore the keyboard or hang
 - It takes 1 KB at the top of memory. A game that uses all the memory without asking would overwrite it.
 - It does not help with a joystick, EGA graphics or copy protection.
 - No game is included. The loader is [`examples/pcload.asm`](../examples/pcload.asm).
+
+### Game loader in the browser
+
+Open `gameloader.html` in a web browser, or choose it on the start page, `start.html`. It makes the same files as `gameloader.py`, and your game stays on your computer.
+
+1. Click `Open game disk` and choose the image, or drop it on the page.
+2. Read the notes, such as that the disk is too big for a Mindset.
+3. `Save disk` saves the changed copy as an `.imd` file. `Try it` starts it in the [browser emulator](../../docs/emulator-guide.md#in-the-browser).
+
+`Save start-up disk` and `Save cartridge` are for a game disk that you do not want to change.

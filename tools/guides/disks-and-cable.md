@@ -56,6 +56,18 @@ It makes the same disks as `makedisk.py`, with the same limits: it opens folders
 
 The images are never changed; `merge` writes a new one. It reads disks of 160 KB to 1.44 MB. For copy-protected disks without MS-DOS files it checks only the sectors. The [Floppy Preservation Guide](../../docs/floppy-preservation.md) shows how to use it.
 
+### Disk checker in the browser
+
+Open `diskchecker.html` in a web browser, or choose it on the start page, `start.html`. It needs no Python, gives the same reports as `diskcheck.py`, and your files stay on your computer.
+
+| Part | What it does |
+| :--- | :--- |
+| `Open images` | `.IMD` and `.IMG` files. You can also drop them on the page |
+| The map | Every sector of the disk, one column for each cylinder. Point at one to see what is wrong with it and which file it holds |
+| `Files that can be saved` | Saves files, deleted files and lost pieces, one by one or all in a `.ZIP` |
+| `Several copies of one disk` | Appears when two or more images are open. `Compare` works with two of them, `Make one good copy` with two or more |
+| `Copy report` | The text that `diskcheck.py check` would print |
+
 ## Mindset Commander
 
 `commander.py` does the work of `makedisk.py`, `diskcheck.py check` and `transfer.py` in a window, without typing commands:

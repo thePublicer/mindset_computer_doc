@@ -161,7 +161,7 @@ Other games fail for the same kind of reason. Those that start from their own di
 
 ### Making It Work
 
-[`gameloader.py`](../tools/guides/pc-programs.md#pc-game-loader) puts a small loader in front of the game. It stays at the top of memory and does four things:
+[`gameloader.py`](../tools/guides/pc-programs.md#pc-game-loader) puts a small loader in front of the game. The [PC Game Loader](https://thepublicer.github.io/mindset_computer_doc/tools/gameloader.html) does the same in your web browser. The loader stays at the top of memory and does four things:
 
 - puts the Mindset's own interrupt vectors back, once a frame and before every disk operation;
 - finishes the timer interrupt itself after the game's handler;

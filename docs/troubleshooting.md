@@ -61,7 +61,7 @@ Start with what you see. Each answer is short and leads to the page that knows m
 | A **copied program** does not start, the original does | Copy protection: [which disks](floppy-preservation.md#copy-protected-disks) |
 | A **cartridge** does not start | Knob turned? Contacts clean? Try the other slot. [More](repair-guide.md#other-problems) |
 | A **RAM cartridge** forgets | Its battery. Leave it in the computer with the cord in for 24 hours |
-| Files are **damaged or were deleted** | Do not write to the disk. Make an image and use [`diskcheck.py recover`](../tools/guides/disks-and-cable.md#disk-checker) |
+| Files are **damaged or were deleted** | Do not write to the disk. Make an image and use [`diskcheck.py recover`](../tools/guides/disks-and-cable.md#disk-checker) or the [Disk Checker](https://thepublicer.github.io/mindset_computer_doc/tools/diskchecker.html) in your browser |
 
 ---
 
@@ -123,7 +123,7 @@ For [`transfer.py`](../tools/guides/disks-and-cable.md#serial-file-transfer) and
 | **Settings** or `Reset` cannot be reached | [Which keys](emulator-guide.md#keys-that-your-keyboard-does-not-have). `F11` and `F12` may need `Fn` |
 | The **mouse** is caught in the window | `Ctrl`+`Shift`+`G` in Mindset_Rust, the right `Ctrl` key in the MiSTer simulator |
 | macOS or Windows **refuses to open** Mindset_Rust | It is not signed. On a Mac: *System Settings*, *Privacy & Security*, *Open Anyway* |
-| A disk image is **refused** or a program stops halfway | Check the image: [`diskcheck.py check`](../tools/guides/disks-and-cable.md#disk-checker) |
+| A disk image is **refused** or a program stops halfway | Check the image: [`diskcheck.py check`](../tools/guides/disks-and-cable.md#disk-checker) or the [Disk Checker](https://thepublicer.github.io/mindset_computer_doc/tools/diskchecker.html) in your browser |
 | **Wrong pictures** in MAME | [Known faults](emulator-guide.md#known-faults-2). Try Mindset_Rust |
 
 ---

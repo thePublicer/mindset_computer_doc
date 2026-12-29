@@ -3461,6 +3461,130 @@ class CheckerPage(unittest.TestCase):
         self.compare([("", game), ("", whole), ("", whole[:-300]), ("", bytes([0xF6]) * 163840)])
 
 
+class DiskCheckerPage(unittest.TestCase):
+    """diskchecker.html has its own copy of diskcheck.py; the reports and disks must be the same."""
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(TOOLS, "diskchecker.html"), encoding="utf-8") as f:
+            cls.disk = re.search(r'<script id="disk-core">(.*?)</script>', f.read(), re.S).group(1)
+        cls.core = cls.disk + page_core("diskchecker.html")
+
+    def compare(self, images, jobs):
+        """images: {name: contents}; jobs: [(command, names)]"""
+        def answer(what, names):
+            text, error, data = io.StringIO(), "", None
+            with contextlib.redirect_stdout(text):
+                try:
+                    if what == "merge":
+                        diskcheck.merge(names, "out.imd", True)
+                        with open("out.imd", "rb") as f:
+                            data = f.read().split(b"\r\n", 1)[1].hex()         # without the time
+                    elif what == "recover":
+                        diskcheck.recover(names[0], None)
+                    else:
+                        getattr(diskcheck, what)(*names)
+                except ToolError as e:
+                    error = str(e)
+            lines = text.getvalue().splitlines()
+            return [lines[:-1] if what == "recover" and not error else lines, error, data]
+        before = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            os.chdir(d)
+            try:
+                for name, data in images.items():
+                    with open(name, "wb") as f:
+                        f.write(data)
+                want = [answer(*job) for job in jobs]
+            finally:
+                os.chdir(before)
+        got = run_js(self, self.core + "\nconst D = %s;" % json.dumps({"images": {n: d.hex() for n, d in images.items()}, "jobs": jobs}), """
+            const c = {};
+            for (const n in D.images) c[n] = Uint8Array.from(D.images[n].match(/../g) || [], h => parseInt(h, 16));
+            return D.jobs.map(([what, names]) => { try {
+                const i = names.map(n => new Floppy.Image(c[n], n));
+                if (what === "merge") { const r = Floppy.merge(i, new Date(), "out.imd"); return [r.lines, "", Array.from(r.data.subarray(r.data.indexOf(10) + 1), b => b.toString(16).padStart(2, "0")).join("")]; }
+                return [(what === "check" ? Floppy.check(i[0]) : what === "recover" ? Floppy.recover(i[0]) : Floppy.compare(...i)).lines, "", null];
+            } catch (e) { return e.constructor === Error ? [e.lines || [], e.message, null] : ["crash: " + e]; } });""")
+        for job, page, tool in zip(jobs, got, want):
+            self.assertEqual(page, tool, job)
+
+    def test_same_disk_engine(self):
+        self.assertEqual(self.disk, page_core("diskbuilder.html"))
+
+    def test_same_reports(self):
+        dice, disk = random.Random(6), makedisk.Disk(DiskCheck.IMG)
+        disk.delete("A.COM")
+        disk.link(disk.free()[-3:])
+        disk.save_fat()
+        good, images, jobs = [DiskCheck.IMG, disk.image()], {}, []
+        good += [imd.encode(i, imd.header("x")) for i in good]
+        for i in range(70):
+            bad = bytearray(good[i % 4])
+            for _ in range((0, 1, 20, 200)[i // 4 % 4]):
+                bad[dice.randrange(dice.choice((60, 7000)))] = dice.randrange(256)
+            if i % 7 == 0:
+                bad[9216:9728] = b"-=[BAD SECTOR]=-" * 32
+            if i % 9 == 0:
+                bad = bad[:dice.randrange(1, len(bad))]
+            images["i%d" % i] = bytes(bad)
+            jobs += [("check", ["i%d" % i]), ("recover", ["i%d" % i])]
+            if i % 5 == 0 and i:
+                jobs += [("compare", ["i%d" % (i - 4), "i%d" % i]), ("merge", ["i%d" % (i - 4), "i%d" % i])]
+        images.update(empty=b"", other=b"SCP" + bytes(99), zeros=bytes(368640), short=DiskCheck.IMG[:200000])
+        jobs += [(what, [n]) for n in ("empty", "other", "zeros", "short") for what in ("check", "recover")]
+        self.compare(images, jobs)
+
+    def test_same_merged_disks(self):
+        dice, images = random.Random(7), {}
+        tracks = list(imd.records(imd.encode(DiskCheck.IMG, imd.header("x"))))
+        tracks.append(imd.Track(5, 40, 0, 512, [imd.Sector(144, 9, 1, 3, dice.randbytes(512))]))      # protection
+        for n in "abc":
+            images[n] = imd.header("x") + b"\x1A" + b"".join(
+                imd.pack(t._replace(sectors=[s._replace(kind=0, data=None) if dice.random() < .1 else s for s in t.sectors]))
+                for t in tracks if dice.random() < .9)
+        images["raw"], images["new"] = DiskCheck.IMG, DiskCheck.IMG[:9216] + b"?" + DiskCheck.IMG[9217:]
+        self.compare(images, [("merge", ["a", "b"]), ("merge", ["a", "b", "c"]), ("merge", ["c", "raw"]), ("merge", ["raw", "new"]),
+                              ("compare", ["a", "b"]), ("compare", ["raw", "new"]), ("compare", ["raw", "raw"])])
+
+    def test_zip(self):
+        got = run_js(self, self.core + "\nconst D = %s;" % json.dumps(DiskCheck.IMG.hex()), """
+            const r = Floppy.recover(new Floppy.Image(Uint8Array.from(D.match(/../g), h => parseInt(h, 16)), "x"));
+            return Array.from(Mindset.zip(r.ready));""")
+        with zipfile.ZipFile(io.BytesIO(bytes(got))) as z:
+            self.assertIsNone(z.testzip())
+            self.assertEqual({n: z.read(n) for n in z.namelist()}, {"files/" + n.upper(): d for n, d, _ in DiskCheck.FILES})
+
+
+class GameLoaderPage(unittest.TestCase):
+    """gameloader.html has its own copy of gameloader.py; the disks must be the same."""
+    def test_same_disks(self):
+        with open(os.path.join(TOOLS, "gameloader.html"), encoding="utf-8") as f:
+            engine = re.search(r'<script id="disk-core">(.*?)</script>', f.read(), re.S).group(1)
+        self.assertEqual(engine, page_core("diskbuilder.html"))
+        dice, when = random.Random(8), (2020, 1, 2, 3, 4, 5, 3, 2, 0)
+        image, disk = GameLoader().disk()
+        disks = [image, disk, gameloader.patch(disk), image[:163840], b"", b"IMD ", b"IMD x\x1A", image[:99], disk[:-1], image[:512] * 2400]
+        for _ in range(60):
+            bad = bytearray(disk)
+            for _ in range(dice.randrange(1, 4)):
+                bad[dice.randrange(dice.choice((60, len(bad))))] = dice.randrange(256)
+            disks.append(bytes(bad))
+
+        def patch(data):
+            try:
+                return zlib.crc32(gameloader.patch(data if imd.is_imd(data) else imd.encode(data, imd.header("PC game disk", when))))
+            except ToolError as e:
+                return str(e).split(" (160")[0]
+        got = run_js(self, engine + page_core("gameloader.html") + "\nconst D = %s;" % json.dumps([d.hex() for d in disks]), """
+            const T = Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n; });
+            const crc = d => { let c = -1; for (const b of d) c = T[(c ^ b) & 255] ^ c >>> 8; return ~c >>> 0; };
+            return [[Loader.disk(), Loader.cartridge()].map(crc), D.map(h => { const d = Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16));
+                Loader.hints(d);
+                try { return crc(Loader.patch(d, new Date(2020, 0, 2, 3, 4, 5))); } catch (e) { return e.constructor === Error ? e.message : "crash: " + e; } })];""")
+        self.assertEqual(got[0], [zlib.crc32(gameloader.program() + bytes([imd.FILL]) * (368640 - 512)), zlib.crc32(makecart.build(gameloader.program()))])
+        self.assertEqual(got[1], [patch(d) for d in disks])
+
+
 class BasicGame(unittest.TestCase):
     """The steps of docs/basic-game.md, one after the other, are tools/examples/wallball.txt."""
     def test_steps(self):

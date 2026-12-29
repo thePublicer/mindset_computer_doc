@@ -89,7 +89,7 @@ Tracks without sectors at the end, or on the whole second side, can be normal: s
 
 ## 3. Check the Copy
 
-[`diskcheck.py`](../tools/guides/disks-and-cable.md#disk-checker) from this project tells you whether anything is missing:
+[`diskcheck.py`](../tools/guides/disks-and-cable.md#disk-checker) from this project tells you whether anything is missing. The [Disk Checker](https://thepublicer.github.io/mindset_computer_doc/tools/diskchecker.html) does the same in your web browser, and also shows a map of the disk. On the command line:
 
 ```bash
 tools/diskcheck.py check label.imd
@@ -156,6 +156,8 @@ tools/diskcheck.py merge label.imd label-track33.imd second.imd -o best.imd
 ```
 
 It takes each sector from the first copy that has it without errors, and says which came from where and what is still missing. It also takes a recording of a single track. If two copies disagree about a sector that both could read, they are different versions, or somebody wrote on one of the disks. Then it writes nothing, because a mixture would be worse than a gap.
+
+The [Disk Checker](https://thepublicer.github.io/mindset_computer_doc/tools/diskchecker.html) in the browser can compare and merge too.
 
 If a sector stays bad, save the rest. This also finds deleted files:
 

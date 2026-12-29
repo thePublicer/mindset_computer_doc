@@ -73,6 +73,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`diskbuilder.html`](diskbuilder.html) | Put files on floppy images and take them out in a web browser |
 | [`makedisk.py`](makedisk.py) | Make floppy images, copy files in and out, and convert between `.IMD` and `.IMG` |
 | [`diskcheck.py`](diskcheck.py) | Check floppy images for bad sectors and damaged files, compare copies, make one good copy from several damaged ones, and save deleted or lost files |
+| [`diskchecker.html`](diskchecker.html) | The same in a web browser, with a map of all sectors ([how](guides/disks-and-cable.md#disk-checker-in-the-browser)) |
 | [`commander.py`](commander.py) | A file manager window: drag files between your computer, floppy images and a Mindset on a serial cable |
 | [`transfer.py`](transfer.py) | Send files to and from a Mindset over a serial cable |
 
@@ -114,6 +115,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`pcchecker.html`](pcchecker.html) | The same check in a web browser, without Python ([how](guides/pc-programs.md#checker-in-the-browser)) |
 | [`hangfind.py`](hangfind.py) | Run a program in an emulator and show where it hangs and what it waits for |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
+| [`gameloader.html`](gameloader.html) | The same in a web browser, without Python ([how](guides/pc-programs.md#game-loader-in-the-browser)) |
 | [`unpack.py`](unpack.py) | Undo EXEPACK and LZEXE, which many PC programs are packed with |
 | [`mouse.asm`](examples/mouse.asm) | A driver that lets PC programs use the Mindset's mouse |
 | [`gemdrv.asm`](examples/gemdrv.asm) | A screen and mouse driver for GEM 1.2, with up to 16 colors or 400 lines |
