@@ -88,7 +88,7 @@ The program is [`examples/setnvram.asm`](../examples/setnvram.asm). Assembled as
 ./testdisk.py test.img
 ```
 
-One 360 KB floppy image for owners of a real Mindset, also [ready to download](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-5/test.img). It starts by itself from drive A, without MS-DOS. `TEST` on it shows a menu, runs the hardware tester, the accuracy test, the graphics speed test, a mouse test and four small programs, and writes what they show to `RESULT.TXT` on the disk. [Testing on a Real Mindset](../../docs/real-mindset-testing.md) shows every step.
+One 360 KB floppy image for owners of a real Mindset, also [ready to download](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-6/test.img). It starts by itself from drive A, without MS-DOS. `TEST` on it shows a menu, runs the hardware tester, the accuracy test, the graphics speed test, a mouse test and four small programs, and writes what they show to `RESULT.TXT` on the disk. [Testing on a Real Mindset](../../docs/real-mindset-testing.md) shows every step.
 
 [`results.html`](https://thepublicer.github.io/mindset_computer_doc/tools/results.html), the Result Reader, explains such a file: which open questions it answers, what failed, and how each value compares with three emulators. It also takes the image of the whole disk, and saves a report. It works offline, from your copy of this folder.
 
@@ -132,6 +132,6 @@ For modules you build yourself, see [`examples/modtest.asm`](../examples/modtest
 ./accuracy.py accuracy.com        # or accuracy.bin for a cartridge
 ```
 
-This program checks 80 things about the processor, timers, interrupts, DMA, graphics chip, display, sound chip, keyboard, clock and disk controller, nearly all promised by a manual. It measures 67 more that no manual says. 43 of these are on two pages of their own, for undocumented behavior of the graphics chip, display chip, processor, memory and ports. Those pages can stop the machine, so they run only when you ask for them. It is meant for people who write emulators or FPGA cores. To find a broken chip, use the [hardware tester](#hardware-tester) instead. The [Accuracy Test](../../docs/accuracy-test.md) page explains every test. Results from a real Mindset would be very welcome.
+This program checks 95 things about the processor, timers, interrupts, DMA, graphics chip, display, sound chip, keyboard, clock, disk controller and BIOS calls. Most answers are promised by a manual. It measures 74 more that no manual says. 43 of these are on two pages of their own, for undocumented behavior of the graphics chip, display chip, processor, memory and ports. Those pages can stop the machine, so they run only when you ask for them. It is meant for people who write emulators or FPGA cores. To find a broken chip, use the [hardware tester](#hardware-tester) instead. The [Accuracy Test](../../docs/accuracy-test.md) page explains every test. Results from a real Mindset would be very welcome.
 
 The program is [`examples/accuracy.asm`](../examples/accuracy.asm).

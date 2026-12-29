@@ -7,9 +7,11 @@ A small C library for Mindset games, with an example game to change into your ow
 | File | What it is |
 | :--- | :--- |
 | [`mindset.h`](../examples/c-starter/mindset.h) | Everything you can call |
-| [`mindset.c`](../examples/c-starter/mindset.c) | The library, about 220 lines of C |
+| [`mindset.c`](../examples/c-starter/mindset.c) | The library, about 240 lines of C |
 | [`bricks.c`](../examples/c-starter/bricks.c) | Brick Break, the example game |
 | [`start.S`](../examples/c-starter/start.S), [`com.ld`](../examples/c-starter/com.ld), [`Makefile`](../examples/c-starter/Makefile) | Turn it all into a `.COM` program |
+
+**Short programs to start from:** the [C Cookbook](c-cookbook.md) has 16, one for each thing: a box, a circle, a sprite, the mouse, sound and more.
 
 New to the Mindset? [Your First Game](first-game.md) explains frames, sprites and sound step by step, in assembly. The ideas are the same here.
 
@@ -78,8 +80,18 @@ int main(void)
 | `ms_joystick()` | `MS_UP`, `MS_DOWN`, `MS_LEFT`, `MS_RIGHT`, `MS_BUTTON1` and `MS_BUTTON2`, added up |
 | `ms_key()` | The next key, or 0 if there is none. Never waits |
 | `ms_play(voice, hz, volume, frames)` | Play a note on voice 1 to 4, volume 0 to 255, up to 4999 Hz |
+| `ms_wait_key()` | Wait for a key and give it |
+| `ms_colors` | The 16 colors that the machine starts with, for `ms_palette` |
 | `ms_random(below)` | A number from 0 to `below - 1` |
 | `ms_end()` | Silence and back to text. Happens by itself when `main` ends |
+
+For everything else, call the BIOS yourself. [Calling the BIOS](c-cookbook.md#calling-the-bios) shows how:
+
+| Call | What it does |
+| :--- | :--- |
+| `ms_bios(number, &registers)` | Any BIOS call. `ms_regs` holds the registers before and after |
+| `ms_segment()` | The segment of your variables, for calls that want an address |
+| `ms_wait_chip()` | Wait until the graphics chip has finished drawing |
 
 ### Things to know
 
@@ -114,6 +126,7 @@ To draw a sprite dot by dot, use the [sprite editor](../tools/guides/graphics.md
 
 - Built with `ia16-elf-gcc` 6.3.0 on a Mac. No other version or system was tried.
 - Brick Break was run in Mindset_Rust on BIOS 1.07 and 2.10, from a disk and as a cartridge, with keyboard and joystick. A copy that plays by itself went through several levels. Leaving it gave back the DOS prompt, without sound left on.
+- The 16 programs of the C Cookbook ran on both BIOS versions, as cartridges and from MS-DOS. This found a mistake: after `ms_sprites`, a box in color 0 drew nothing. If you copied `mindset.c` on or before 29 December 2026, take the new one.
 - `ms_box`, `ms_sprites` and `ms_text` were looked at in all seven screen modes, on 1.07.
 - **Nothing was run on a real Mindset.**
 
@@ -121,6 +134,7 @@ To draw a sprite dot by dot, use the [sprite editor](../tools/guides/graphics.md
 
 ## See Also
 
+- [C Cookbook](c-cookbook.md): 16 short programs
 - [Programming Guide](programming-guide.md): the BIOS calls behind the library
 - [Your Second Game](second-game.md): levels, walls and enemies
 - [Your Third Game](third-game.md): scrolling, music and effects together

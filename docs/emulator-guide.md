@@ -233,13 +233,13 @@ Hold `Alt` first, then press the other key. If macOS or Windows takes `F11` or `
 
 ## How Exact Are They?
 
-The [accuracy test](accuracy-test.md) asks each of them the same 80 questions:
+The [accuracy test](accuracy-test.md) asks each of them the same 95 questions:
 
 | | Passed | Failed |
 | :--- | ---: | ---: |
-| Mindset_Rust, built from the source, December 2026 | 80 | 0 |
-| MiSTer core, in its simulator | 80 | 0 |
-| MAME 0.289 | 66 | 14 |
+| Mindset_Rust, built from the source, December 2026 | 95 | 0 |
+| MiSTer core, in its simulator | 95 | 0 |
+| MAME 0.289 | 80 | 15 |
 
 A perfect score does not mean a perfect Mindset. The two that pass everything were repaired with the help of this test. They still disagree about speed:
 

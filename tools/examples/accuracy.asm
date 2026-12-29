@@ -99,9 +99,11 @@ menu:   call    text_screen
         cmp     al,'s'
         je      summary
         sub     al,'1'|20h
-        cmp     al,7
+        cmp     al,8
         jae     .key
         mov     [page],al
+        cmp     al,7
+        je      .run
         cmp     al,5
         jb      .run
         mov     dx,warning_text
@@ -125,6 +127,8 @@ all:    mov     byte [page],0
         inc     byte [page]
         cmp     byte [page],5
         jb      .next
+        mov     byte [page],7           ; and page 8
+        call    run_page
 summary:
         call    text_screen
         mov     dx,summary_text
@@ -132,7 +136,7 @@ summary:
         mov     byte [page],0
 .page:  call    page_code
         inc     byte [page]
-        cmp     byte [page],7
+        cmp     byte [page],8
         jb      .page
         call    totals
         call    wait_key
@@ -140,7 +144,7 @@ summary:
 
 ; ---------------------------------------------------------------- running the tests
 
-; Pages 3 and 4 need the screen, and show their lines at the end. The others write each line as they go.
+; Pages 3, 4 and 8 need the screen, and show their lines at the end. The others write each line as they go.
 run_page:
         call    page_start
         mov     dx,running_text
@@ -177,9 +181,13 @@ run_page:
         jmp     .show
 .done:  ret
 
-needs_screen:                           ; carry = page 3 or 4
+needs_screen:                           ; carry = page 3, 4 or 8
         push    ax
         mov     al,[page]
+        cmp     al,7
+        jne     .low
+        mov     al,2
+.low:
         sub     al,2
         cmp     al,2
         pop     ax
@@ -2437,14 +2445,12 @@ g_save: mov     al,2
         gfx     6
         mov     al,0
         gfx     1Ch                     ; how much room?
-        push    cx
-        cmp     cx,copy_end-copy_from
+        cmp     ax,copy_end-copy_from
         sbb     ax,ax
         is      ax,-1                   ; 1: it fits
         mov     al,1
         mov     bx,copy_from
         gfx     1Ch
-        pop     cx
         xor     bx,bx
         gfx     2
         gfx     6
@@ -5185,6 +5191,575 @@ u_echo: xor     bp,bp
         pop     ax
         ret
 
+; ---------------------------------------------------------------- page 8: BIOS calls
+
+; What the BIOS answers. The expected values come from reading and trying BIOS 1.07 and 2.10.
+
+OUR_SEGMENT equ 0FFF2h                  ; in a table: whatever our segment is
+
+b_return:
+        retf
+
+b_set:  mov     al,2
+        call    graphics
+        mov     bx,030Ch                ; collisions
+        mov     al,1
+        gfx     12h
+        mov     al,1
+        gfx     22h                     ; linked lists
+        mov     bx,b_return
+        gfx     0Fh                     ; every frame
+        mov     bx,b_return
+        mov     al,6
+        gfx     16h                     ; collision and end
+        mov     bx,b_font
+        gfx     1Fh
+        mov     si,2                    ; clip: left, right, top, bottom
+        mov     di,29
+        mov     cx,1
+        mov     dx,6
+        gfx     14h
+        gfx     13h
+        xor     ah,ah
+        push    ax
+        push    bx
+        gfx     23h
+        xor     ah,ah
+        push    ax
+        gfx     10h
+        push    es
+        push    bx
+        gfx     17h
+        xor     ah,ah
+        push    ax
+        push    es
+        push    bx
+        gfx     20h
+        push    es
+        push    bx
+        gfx     15h
+        push    si
+        push    di
+        push    cx
+        push    dx
+        gfx     5
+        push    es
+        push    bx
+        push    cx
+        push    dx
+        xor     bx,bx                   ; nothing may stay behind, also if a check fails
+        mov     es,bx
+        gfx     0Fh
+        xor     bx,bx
+        mov     al,1
+        gfx     16h
+        mov     al,0
+        gfx     22h
+        push    cs
+        pop     es
+        mov     di,spare                ; the answers, last one first
+        mov     cx,18
+.pop:   pop     ax
+        stosw
+        loop    .pop
+        mov     cx,18
+        mov     si,spare
+        mov     di,.wanted
+.check: mov     ax,[di]
+        cmp     ax,OUR_SEGMENT
+        jne     .number
+        mov     ax,cs
+.number:
+        is      [si],ax                 ; 1 to 18
+        inc     si
+        inc     si
+        inc     di
+        inc     di
+        loop    .check
+        ret
+.wanted dw      LINES,ROW,drawn,OUR_SEGMENT     ; destination
+        dw      6,1,29,2                        ; clip rectangle
+        dw      b_font,OUR_SEGMENT
+        dw      b_return,OUR_SEGMENT,6          ; collisions and end
+        dw      b_return,OUR_SEGMENT            ; every frame
+        dw      1                               ; linked lists
+        dw      030Ch,1                         ; the color of collisions
+
+b_colors:
+        mov     al,2
+        call    graphics
+        mov     cx,16
+        xor     dx,dx
+        mov     bx,spare
+        gfx     0Bh                     ; Get Palette
+        is      [spare],0               ; 1: black
+        mov     si,spare+2
+        mov     cx,15
+.next:  code    2                       ; 2: all others white, on an RGB monitor
+        lodsw
+        and     ax,0F000h
+        is      ax,0F000h
+        loop    .next
+        ret
+
+b_state:
+        mov     al,2
+        call    graphics
+        mov     al,0
+        mov     cx,1234h
+        gfx     1Ch
+        is      ax,72                   ; 1: bytes
+        is      cx,1234h
+        ret
+
+b_limits:
+        mov     al,2
+        call    graphics
+        gfx     26h
+        xor     ah,ah
+        is      ax,0                    ; 1: not all of the memory
+        is      si,0                    ; 2, 3: first and last segment
+        is      di,0FFFFh
+        call    wait_gcp
+        gfx     24h
+        and     bx,3
+        is      bx,3                    ; 4: idle
+        ret
+
+b_letters:
+        mov     al,2
+        call    graphics
+        gfx     25h
+        mov     bx,[es:si+65*8]         ; A
+        mov     cx,[es:si+65*8+4]
+        mov     dx,[es:di]              ; C with a cedilla
+        mov     ax,[es:di+6]
+        push    cs
+        pop     es
+        is      bx,7830h
+        is      cx,0CCFCh
+        is      dx,663Ch
+        is      ax,1C04h
+        ret
+
+b_clear:                                ; the small picture gets color 0
+        push    bx
+        xor     bx,bx
+        gfx     1Eh
+        call    wait_gcp
+        pop     bx
+        ret
+
+b_lines:
+        mov     al,2
+        call    graphics
+        call    b_clear
+        mov     bx,.point
+        mov     cx,1
+        mov     dx,0AA55h               ; the color is in dh
+        xor     si,si
+        xor     di,di
+        gfx     0Ch
+        mov     bx,.ends
+        mov     cx,4
+        mov     dx,3301h                ; dl = 1: two lines
+        xor     si,si
+        xor     di,di
+        gfx     0Dh
+        mov     bx,.ends
+        mov     cx,4
+        mov     dx,3300h                ; dl = 0: joined
+        xor     si,si
+        mov     di,2
+        gfx     0Dh
+        call    wait_gcp
+        is      [drawn+2*ROW+2],000Ah   ; 1: the point
+        is      [drawn+4*ROW],3333h     ; 2 to 4: two lines with a gap
+        is      [drawn+4*ROW+2],0
+        is      [drawn+4*ROW+4],3333h
+        is      [drawn+6*ROW+2],3333h   ; 5: no gap
+        ret
+.point  dw      5,2
+.ends   dw      0,4, 3,4, 8,4, 11,4
+
+b_shapes:
+        mov     al,2
+        call    graphics
+        call    b_clear
+        mov     bx,.corners
+        mov     cx,4
+        mov     dx,0201h                ; dl: x + y is odd, dh: even. Not 2211
+        xor     si,si
+        xor     di,di
+        gfx     19h                     ; BLT Polygon
+        call    wait_gcp
+        is      [drawn+3*ROW+4],1212h   ; 1: inside
+        is      [drawn+4*ROW+4],2121h
+        is      [drawn+3*ROW+12],0      ; 3: outside
+        call    b_clear
+        mov     bx,.round
+        mov     cx,1
+        mov     dx,5555h
+        xor     si,si
+        xor     di,di
+        gfx     1Ah                     ; BLT Filled Ellipses
+        call    wait_gcp
+        is      [drawn+4*ROW+8],5555h   ; 4: the middle
+        is      [drawn+1*ROW+4],0       ; 5: the corner
+        call    b_clear
+        mov     bx,.round
+        mov     cx,1
+        mov     dx,6600h
+        xor     si,si
+        xor     di,di
+        gfx     1Bh                     ; BLT Hollow Ellipses
+        call    wait_gcp
+        is      [drawn+4*ROW+8],0       ; 6: only the outline
+        mov     ax,[drawn+1*ROW+8]
+        is      ax,6666h                ; 7: its top
+        ret
+.corners dw     2,1, 24,1, 13,6, 2,6
+.round  dw      16,4, 8,3, 0,0, 0,0
+
+b_screen:                               ; mode 2, draw on the real screen
+        mov     al,2
+        call    graphics
+        gfx     0Eh
+        mov     [spare+60],bx
+        push    es
+        mov     es,bx
+        xor     bx,bx
+        mov     cx,160
+        mov     dx,200
+        gfx     4
+        pop     es
+        jmp     b_clear
+
+b_dot:                                  ; ax = 1 if the dot si, di of the screen has a color
+        push    es
+        mov     es,[spare+60]
+        push    di
+        imul    di,di,160
+        mov     ax,si
+        shr     ax,1
+        add     di,ax
+        mov     al,[es:di]
+        pop     di
+        pop     es
+        cmp     al,1
+        sbb     ax,ax
+        inc     ax
+        ret
+
+b_around:                               ; bp = bits for the four dots at bx
+        xor     bp,bp
+        mov     cx,4
+.next:  mov     si,[bx]
+        mov     di,[bx+2]
+        add     bx,4
+        call    b_dot
+        shr     ax,1
+        rcr     bp,1
+        loop    .next
+        shr     bp,12
+        ret
+
+b_sector:
+        call    b_screen
+        mov     bx,.part
+        mov     cx,1
+        mov     dx,0EEEEh
+        xor     si,si
+        xor     di,di
+        gfx     1Ah
+        call    wait_gcp
+        mov     bx,.dots
+        call    b_around
+        is      bp,1110b                ; 1: all but the upper right
+        ret
+.part   dw      100,100, 50,40, 50,0, 0,-40
+.dots   dw      116,88, 84,88, 84,112, 116,112
+
+b_text: call    b_screen
+        mov     [b_font+10],cs
+        mov     [.words+8],cs
+        mov     bx,b_font
+        gfx     1Fh
+        xor     dx,dx                   ; the direction
+.next:  push    dx
+        call    b_clear
+        pop     dx
+        push    dx
+        mov     dh,dl
+        mov     dl,0EEh
+        mov     bx,.words
+        mov     cx,0100h                ; one string
+        xor     si,si
+        xor     di,di
+        gfx     21h                     ; BLT String
+        call    wait_gcp
+        mov     bx,.dots
+        call    b_around
+        pop     cx
+        push    cx
+        mov     ax,1
+        shl     ax,cl
+        is      bp,ax                   ; 1 to 4: right, left, down, up
+        pop     dx
+        inc     dx
+        cmp     dx,4
+        jb      .next
+        ret
+        align   2
+.words  dw      100,100, 2, .two, 0
+.two    db      'AA'
+.dots   dw      112,104, 96,104, 104,112, 104,96
+b_font  db      0,0
+        dw      8,8, 4, b_block, 0
+        db      'AA'
+b_block times 32 db 0FFh
+        db      'XY'
+
+b_noise:                                ; the small picture on itself: ax = to x, bx = to y, cx, dx = size
+        push    ax
+        push    bx
+        push    cx
+        push    dx
+        mov     al,2
+        call    graphics
+        call    noise
+        pop     word [block.high]
+        pop     word [block.wide]
+        pop     word [block.to_y]
+        pop     word [block.to_x]
+        mov     word [block],drawn
+        mov     word [block.x],0
+        mov     word [block.y],0
+        ret
+b_copy: mov     bx,block                ; dx = the direction
+        mov     cx,1
+        xor     si,si
+        xor     di,di
+        gfx     8
+        jmp     wait_gcp
+
+b_move: xor     ax,ax                   ; up
+        xor     bx,bx
+        mov     cx,32
+        mov     dx,LINES-1
+        call    b_noise
+        mov     word [block.y],1
+        xor     dx,dx
+        call    b_copy
+        mov     si,drawn
+        mov     di,wanted+ROW
+        mov     cx,(LINES-1)*ROW/2
+        call    b_same
+        is      ax,0                    ; 1: up
+        xor     ax,ax
+        mov     bx,1
+        mov     cx,32
+        mov     dx,LINES-1
+        call    b_noise
+        mov     dx,3
+        call    b_copy
+        mov     si,drawn+ROW
+        mov     di,wanted
+        mov     cx,(LINES-1)*ROW/2
+        call    b_same
+        is      ax,0                    ; 2: down
+        mov     ax,4
+        xor     bx,bx
+        mov     cx,28
+        mov     dx,LINES
+        call    b_noise
+        mov     dx,0Ch
+        call    b_copy
+        mov     bx,LINES
+        mov     si,drawn+2
+        mov     di,wanted
+.line:  mov     cx,ROW/2-1
+        call    b_same
+        code    3
+        is      ax,0                    ; 3: to the right
+        add     si,ROW
+        add     di,ROW
+        dec     bx
+        jnz     .line
+        ret
+
+b_same:                                 ; ax = 0 if cx words at si and di are the same
+        push    si
+        push    di
+        repe    cmpsw
+        mov     ax,0
+        je      .end
+        inc     ax
+.end:   pop     di
+        pop     si
+        ret
+
+m_backwards:
+        mov     ax,4
+        mov     bx,1
+        mov     cx,28
+        mov     dx,LINES-1
+        call    b_noise
+        mov     dx,0Fh
+        call    b_copy
+        xor     bp,bp
+        mov     bx,LINES-1
+        mov     si,drawn+ROW+2
+        mov     di,wanted
+.line:  mov     cx,ROW/2-1
+        call    b_same
+        add     bp,ax
+        add     si,ROW
+        add     di,ROW
+        dec     bx
+        jnz     .line
+        mov     ax,bp
+        jmp     measured
+
+b_attribute:
+        call    text_screen
+        mov     bx,[entry]
+        call    name_only
+        call    .home
+        mov     ax,0920h                ; four spaces with attribute 70
+        mov     bx,0070h
+        mov     cx,4
+        int     10h
+        mov     si,b_block+32
+        mov     cx,2
+        mov     bx,0007h
+        sys     00h                     ; Write TTY String
+        mov     ah,3
+        mov     bh,0
+        int     10h
+        is      dx,0A02h                ; 1: the cursor
+        call    .read
+        is      ax,7058h                ; 2: an X, and the old attribute
+        call    .home
+        mov     si,b_block+32
+        mov     cx,2
+        mov     bx,0007h
+        sys     01h                     ; Write TTY String with Attributes
+        call    .read
+        is      ax,0758h                ; 3: the new one
+        ret
+.home:  mov     ah,2
+        mov     bh,0
+        mov     dx,0A00h
+        int     10h
+        ret
+.read:  call    .home
+        mov     ah,8
+        mov     bh,0
+        int     10h
+        ret
+
+b_modules:
+        call    b_name
+        sys     20h
+        push    cs
+        pop     es
+        is      ax,8282h                ; 1: the sound chip
+        is      cx,6                    ; 2: slots
+        is      dx,8080h                ; 3: the first slot
+        ret
+
+b_name: mov     bx,[entry]              ; for tests that do not draw
+        jmp     name_only
+
+b_rate: call    b_name
+        mov     dx,T0_COUNT+2
+        in      ax,dx
+        push    ax
+        mov     cx,10
+        sys     34h
+        mov     dx,T0_COUNT+2
+        in      ax,dx
+        mov     [spare],ax
+        xor     cx,cx
+        sys     35h
+        mov     [spare+2],cx
+        pop     ax
+        mov     dx,T0_COUNT+2
+        out     dx,ax
+        is      [spare],1630            ; 1: 163 counts of the timer for each 2.5 ms
+        is      [spare+2],10
+        ret
+
+b_beeper:
+        call    b_name
+        sys     37h
+        push    ax
+        mov     al,1
+        sys     36h
+        sys     37h
+        xor     ah,ah
+        mov     [spare],ax
+        mov     al,0
+        sys     36h
+        sys     37h
+        xor     ah,ah
+        mov     [spare+2],ax
+        pop     ax
+        sys     36h                     ; as it was
+        is      [spare],1
+        is      [spare+2],0
+        ret
+
+b_position:
+        call    b_name
+        sys     04h
+        push    ax
+        mov     al,54h
+        sys     03h
+        mov     al,0
+        sys     04h
+        xor     ah,ah
+        mov     [spare],ax
+        pop     ax
+        sys     03h
+        is      [spare],54h
+        ret
+
+m_version:
+        call    b_name
+        xor     al,al
+        sys     40h
+        jmp     measured
+m_second:
+        call    b_name
+        gfx     0Eh
+        mov     ax,dx
+        jmp     measured
+m_mode_flags:
+        mov     al,2
+        call    graphics
+        gfx     1
+        mov     ax,bx
+        jmp     measured
+m_slots:
+        xor     si,si
+        jmp     short b_slots
+m_slots_2:
+        mov     si,2
+b_slots:
+        push    si
+        call    b_name
+        sys     20h
+        pop     si
+        mov     ax,[es:bx+si]
+        jmp     measured
+m_serial:
+        call    b_name
+        xor     ax,ax
+        sys     30h
+        jmp     measured
+
 ; ---------------------------------------------------------------- text
 
 text_screen:
@@ -5303,6 +5878,8 @@ page_code:
         mov     al,[page]
         cmp     al,5
         jb      .shown
+        cmp     al,7
+        je      .shown
         mov     bx,results+120*RESULT
         je      .asked
         mov     bx,results+144*RESULT
@@ -5397,8 +5974,9 @@ menu_text   db  'MINDSET ACCURACY TEST',13,10,10
             db  '4  Display',13,10
             db  '5  Sound, keyboard, clock and disk',13,10
             db  '6  Undocumented: graphics chip. Only measures, and can stop the machine',13,10
-            db  '7  Undocumented: processor, memory and ports. The same',13,10,10
-            db  'A  Pages 1 to 5',13,10
+            db  '7  Undocumented: processor, memory and ports. The same',13,10
+            db  '8  BIOS calls',13,10,10
+            db  'A  Pages 1 to 5, and 8',13,10
             db  'S  Summary to send in',13,10
             db  'Esc  End',13,10,10,'$'
 running_text db 'The picture changes for some seconds.',13,10,'$'
@@ -5421,16 +5999,17 @@ title4      db  '4  DISPLAY',13,10,'$'
 title5      db  '5  SOUND, KEYBOARD, CLOCK AND DISK',13,10,'$'
 title6      db  '6  UNDOCUMENTED',13,10,'$'
 title7      db  '7  UNDOCUMENTED: PROCESSOR, MEMORY, PORTS',13,10,'$'
+title8      db  '8  BIOS CALLS',13,10,'$'
 warning_text db 13,10,'This page does things that no document explains.',13,10
             db  'If the machine stops, note the last line on the screen, then switch it off.',13,10
             db  'Take the disks out first. Press Y to start.',13,10,'$'
 space_text  db  'Hold the space bar for two seconds, then let go.$'
 
-pages       dw  page1, page2, page3, page4, page5, page6, page7
+pages       dw  page1, page2, page3, page4, page5, page6, page7, page8
 titles      dw  title1, results, title2, results+24*RESULT
             dw  title3, results+48*RESULT, title4, results+72*RESULT
             dw  title5, results+96*RESULT, title6, results+120*RESULT
-            dw  title7, results+144*RESULT
+            dw  title7, results+144*RESULT, title8, results+168*RESULT
 
 page1:  test_   t_opcodes,'Opcodes that do not exist'
         test_   t_bound,'BOUND'
@@ -5586,6 +6165,29 @@ page7:  test_   u_rep,'REP before DIV, IDIV, MUL, IMUL'
         test_   u_ports_2,'Ports 82C0 and 8380'
         test_   u_echo,'Address lines that port 8322 ignores'
         dw      0
+page8:  test_   b_set,'What was set comes back'
+        test_   b_colors,'Colors after a new mode'
+        test_   b_state,'Size of the saved state'
+        test_   b_limits,'Memory for drawing, chip is idle'
+        test_   b_letters,'Letters in the ROM'
+        test_   b_lines,'Points and lines'
+        test_   b_shapes,'Polygon and ellipses'
+        test_   b_sector,'Part of an ellipse'
+        test_   b_text,'Four directions of text'
+        test_   b_move,'Moving a picture up, down, right'
+        test_   b_attribute,'Text with and without attribute'
+        test_   b_modules,'Table of the modules'
+        test_   b_rate,'Rate of the clock interrupt'
+        test_   b_beeper,'Beeper switch'
+        test_   b_position,'Screen position'
+        test_   m_version,'Call 40, the version on BIOS 2'
+        test_   m_second,'Segment of the second picture'
+        test_   m_mode_flags,'Flags of screen mode 2'
+        test_   m_backwards,'Copy with direction 0F: wrong lines'
+        test_   m_slots,'Modules in slots 1 and 0'
+        test_   m_slots_2,'Modules in slots 3 and 2'
+        test_   m_serial,'Serial ports and modems'
+        dw      0
 silence:        times 52 db 0
         align   2
 end:                                    ; what follows is not part of the file
@@ -5593,7 +6195,7 @@ end:                                    ; what follows is not part of the file
         absolute end
         alignb  2
 bss:
-results:        resb 168*RESULT
+results:        resb 192*RESULT
 results_end:
 vectors:        resw 40h
                 resw STATE              ; must follow the vectors

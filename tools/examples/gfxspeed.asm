@@ -307,7 +307,7 @@ t_points:
         mov     cx,64
 points_: origin
         mov     bx,points
-        mov     dl,1
+        mov     dh,0FFh                 ; the color
         gfx     0Ch                     ; BLT Polypoint
         ret
 t_across:
@@ -319,7 +319,7 @@ t_slanted:
         mov     bx,slanted
 line:   origin
         mov     cx,2
-        mov     dx,1
+        mov     dx,0FF01h               ; dh = the color, dl = 1: one line for two points
         gfx     0Dh                     ; BLT Polyline
         ret
 t_box:  mov     bx,box

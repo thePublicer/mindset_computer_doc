@@ -16,7 +16,7 @@ You need no knowledge of programming. The disk asks the questions and writes dow
 
 ## Five Steps
 
-1. **Download [`test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-5/test.img).** This is the whole disk in one file.
+1. **Download [`test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-6/test.img).** This is the whole disk in one file.
 2. **Write it to the floppy.** With a Greaseweazle:
 
    ```bash
@@ -30,7 +30,7 @@ You need no knowledge of programming. The disk asks the questions and writes dow
    | Press | What happens | Time |
    | :--- | :--- | :--- |
    | `5` | You type one line: your model, and your monitor or TV | 1 minute |
-   | `1` | Automatic tests. The screen flickers. Hold the space bar for two seconds when it asks you to | 4 minutes |
+   | `1` | Automatic tests. The screen flickers and may jump. Hold the space bar for two seconds when it asks you to | 4 minutes |
    | `2` | You look, listen and press keys, and say whether all was right | 5 minutes |
    | `3` | The same with a test picture, a tune and a small game | 5 minutes |
    | `6` | Only if you have a mouse: you move it as the screen tells you | 3 minutes |
@@ -44,7 +44,7 @@ Curious? The [Result Reader](https://thepublicer.github.io/mindset_computer_doc/
 ## Is It Safe?
 
 - The disk writes only to itself, and only the file `RESULT.TXT`.
-- One automatic test sets the clock for a moment and puts it back. If you switch off in the middle, the clock may be wrong afterwards. No other setting is changed.
+- One automatic test sets the clock for a moment and puts it back. If you switch off in the middle, the clock may be wrong afterwards. Another changes the position of the picture and the beeper switch, for much less than a second.
 - Leave no other disk in the drives. The test does not write to them, but an old original is safer in its box.
 - Choice `4` gives the chips orders that no program is known to give. We expect nothing worse than a machine that stops until you switch it off. Nobody can promise that, so leave it out if you prefer.
 - If the machine has not run for years, read [Safety First](repair-guide.md#safety-first) in the Repair Guide before you switch it on.

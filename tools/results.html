@@ -89,7 +89,7 @@ summary { cursor: pointer; font-weight: 600; }
 </main>
 <!-- What Mindset_Rust 0.1.4 gave on BIOS 1.07. Its numbers are also the ones that files are compared with. -->
 <script id="sample" type="text/plain">
-==== Mindset test disk, version 5 ====
+==== Mindset test disk, version 6 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -99,7 +99,7 @@ Port 201: F0  Port 3DA: 09 00 09 00
 
 **** Note
 Emulator with a note
-==== Mindset test disk, version 5 ====
+==== Mindset test disk, version 6 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -204,7 +204,7 @@ Processor in the screen memory                pass
 Masked dots: left out 0, drawn 1              0000 = 0
 Write mask FF00                               F00F = 61455
 Source mask FF00                              000F = 15
-Box 160 x 100, microseconds                   24E3 = 9443
+Box 160 x 100, microseconds                   24E4 = 9444
   until the call returns                      0110 = 272
 Press a key.
 
@@ -220,9 +220,9 @@ Switching buffers                             pass
 Palette                                       pass
 Interrupt priorities                          pass
 Display control register                      pass
-Frame, in 2/3 microseconds                    61C0 = 25024
-  interlaced                                  61C0 = 25024
-Line 199 to flyback                           0805 = 2053
+Frame, in 2/3 microseconds                    61C1 = 25025
+  interlaced                                  61C1 = 25025
+Line 199 to flyback                           0803 = 2051
 Line 0 to line 199                            4A1B = 18971
 Display register 5                            0080 = 128
 Press a key.
@@ -244,12 +244,37 @@ Read a sector                                 pass
 Read two sectors                              pass
 Missing sector                                pass
 End of the track                              pass
-Sound chip takes 10 bytes, microseconds       00CD = 205
+Sound chip takes 10 bytes, microseconds       00C3 = 195
 First repeat of a key, ms                     not run
 Ten more repeats, ms                          not run
 Year after 99                                 0064 = 100
-Ten turns of the disk, ms                     07C8 = 1992
+Ten turns of the disk, ms                     07CF = 1999
 Seek over 20 tracks, ms                       00A0 = 160
+Press a key.
+
+8  BIOS CALLS
+What was set comes back                       pass
+Colors after a new mode                       pass
+Size of the saved state                       pass
+Memory for drawing, chip is idle              pass
+Letters in the ROM                            pass
+Points and lines                              pass
+Polygon and ellipses                          pass
+Part of an ellipse                            pass
+Four directions of text                       pass
+Moving a picture up, down, right              pass
+Text with and without attribute               pass
+Table of the modules                          pass
+Rate of the clock interrupt                   pass
+Beeper switch                                 pass
+Screen position                               pass
+Call 40, the version on BIOS 2                4000 = 16384
+Segment of the second picture                 BBE8 = 48104
+Flags of screen mode 2                        4001 = 16385
+Copy with direction 0F: wrong lines           0007 = 7
+Modules in slots 1 and 0                      0000 = 0
+Modules in slots 3 and 2                      0000 = 0
+Serial ports and modems                       0000 = 0
 Press a key.
 
 MINDSET ACCURACY TEST
@@ -258,10 +283,11 @@ MINDSET ACCURACY TEST
 
 1 ................ 0002 0000 FFFE 0000 0000 0000
 2 .................... 013C 037C
-3 ................. 0000 F00F 000F 24E3 0110
-4 ........... 61C0 61C0 0805 4A1B 0080
-5 ...?............?? 00CD 0064 07C8 00A0
-79 passed, 0 failed, 22 measured
+3 ................. 0000 F00F 000F 24E4 0110
+4 ........... 61C1 61C1 0803 4A1B 0080
+5 ...?............?? 00C3 0064 07CF 00A0
+8 ............... 4000 BBE8 4001 0007 0000 0000 0000
+94 passed, 0 failed, 29 measured
 Press a key.
 
 
@@ -272,53 +298,53 @@ A call that does nothing      43     43     43     43     43     43     43
 Point                        233    233    234    233    234    233    233
   64 in a call, each         121    121    121    121    121    121    121
 Line 100 across              327    307    297    327    307    307    327
-Line 100 down                396    384    385    405    396    384    405
-Line 100 x 60               8388   8370   8356   8388   8360   8376   8388
-Box 16 x 16                  263    264    280    264    264    264    264
-Box 160 x 100               2192   4362   9044   2244   4583   4363   2245
-Whole screen                6268  12775  26824  12756  26775  25367  25470
-Sprite 16 x 16               454    489    570    454    494    490    454
-  transparent                454    490    570    454    493    490    454
-  odd position               489    526    607    490    530    527    490
+Line 100 down                397    384    385    405    395    384    405
+Line 100 x 60               8390   8366   8354   8393   8375   8367   8388
+Box 16 x 16                  263    264    280    264    265    264    264
+Box 160 x 100               2193   4368   9053   2248   4578   4360   2246
+Whole screen                6270  12755  26723  12766  26756  25468  25345
+Sprite 16 x 16               454    490    570    454    494    490    454
+  transparent                454    489    571    454    494    490    454
+  odd position               489    526    607    490    530    526    490
   32 in a call, each         317    331    357    317    331    331    317
-  by the processor           133    157    207    133    158    157    133
-Picture 160 x 100           2618   4899   9728   2661   5062   4904   2658
-  fast mode                 1841   3311   6377   1863   3400   3314   1864
-  from the screen           2721   5160  10421   2787   5453   5163   2785
-  by the processor          2072   3575   6767   2084   3658   3574   2084
-Triangle 60 x 50           15825  15817  15849  15832  15821  17161  17193
-  small clip rectangle     14809  14795  14837  14802  14821  14782  14801
-Filled ellipse 40 x 40     13515  13521  13534  13513  13531  13515  13518
+  by the processor           132    157    207    133    158    157    133
+Picture 160 x 100           2613   4902   9705   2664   5065   4899   2661
+  fast mode                 1843   3313   6379   1864   3400   3305   1865
+  from the screen           2718   5161  10412   2785   5445   5165   2787
+  by the processor          2071   3573   6771   2083   3658   3573   2084
+Triangle 60 x 50           15810  15805  15855  15827  15824  17184  17185
+  small clip rectangle     14805  14801  14829  14809  14821  14797  14807
+Filled ellipse 40 x 40     13501  13504  13512  13524  13518  13521  13521
 20 characters, each          266    264    270    266    265    264    266
 Any key: the other table. Esc: end
 
 ... until it returns           0      1      2      3      4      5      6
-A call that does nothing      46     37     35     37     37     38     37
-Point                        228    230    231    229    230    229    230
+A call that does nothing      43     36     41     39     37     37     36
+Point                        229    229    231    229    230    230    228
   64 in a call, each         121    121    121    121    121    121    121
-Line 100 across              327    299    297    327    303    301    329
-Line 100 down                328    310    296    329    309    311    329
-Line 100 x 60               8384   8355   8361   8379   8370   8359   8381
-Box 16 x 16                  253    257    264    253    262    262    255
-Box 160 x 100                264    258    258    262    259    271    261
-Whole screen                6270  12756  26710  12766  26780  25448  25352
-Sprite 16 x 16               451    494    567    450    496    494    451
-  transparent                450    494    567    454    497    493    455
-  odd position               490    528    609    492    536    527    490
+Line 100 across              328    303    297    328    302    300    327
+Line 100 down                328    310    297    328    309    309    329
+Line 100 x 60               8373   8369   8358   8379   8356   8364   8375
+Box 16 x 16                  252    257    264    258    261    258    256
+Box 160 x 100                261    265    262    262    274    264    266
+Whole screen                6267  12765  26813  12770  26745  25383  25457
+Sprite 16 x 16               454    495    567    455    496    493    453
+  transparent                451    494    571    454    496    493    451
+  odd position               490    527    607    492    535    526    491
   32 in a call, each         317    330    357    317    331    330    317
-  by the processor           133    158    209    134    156    158    134
-Picture 160 x 100           2611   4890   9711   2654   5069   4899   2654
-  fast mode                 1842   3315   6381   1858   3391   3311   1857
-  from the screen           2719   5165  10406   2791   5376   5156   2788
-  by the processor          2072   3572   6759   2078   3656   3572   2079
-Triangle 60 x 50           15784  15788  15834  15801  15813  17155  17161
-  small clip rectangle     14775  14783  14809  14764  14793  14783  14779
-Filled ellipse 40 x 40     13488  13486  13495  13500  13496  13495  13500
-20 characters, each          266    263    269    265    264    264    266
+  by the processor           135    158    209    134    159    157    135
+Picture 160 x 100           2608   4895   9720   2656   5067   4901   2655
+  fast mode                 1842   3310   6368   1856   3392   3314   1858
+  from the screen           2723   5159  10421   2786   5392   5164   2788
+  by the processor          2071   3568   6756   2082   3651   3568   2082
+Triangle 60 x 50           15814  15811  15820  15800  15817  17155  17170
+  small clip rectangle     14780  14768  14808  14790  14794  14789  14787
+Filled ellipse 40 x 40     13503  13502  13522  13496  13493  13490  13488
+20 characters, each          265    263    269    266    264    263    266
 Any key: the other table. Esc: end
 
 
-==== Mindset test disk, version 5 ====
+==== Mindset test disk, version 6 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -363,9 +389,9 @@ Undefined flags after DIV                     00D7 = 215
   after AAM                                   0417 = 1047
   after DAA                                   0093 = 147
   after SHL by 4                              0414 = 1044
-Drawing outside the picture, 2/3 us           0AF5 = 2805
-  inside, 40 bytes in a row                   0AA2 = 2722
-  inside, 160 bytes in a row                  0BCB = 3019
+Drawing outside the picture, 2/3 us           0AE7 = 2791
+  inside, 40 bytes in a row                   0A9F = 2719
+  inside, 160 bytes in a row                  0BC7 = 3015
 Display register 5: bits that change          0000 = 0
   interlaced                                  0000 = 0
 Word at A0000                                 FFFF = 65535
@@ -377,7 +403,7 @@ Address lines that port 8322 ignores          0000 = 0
 Press a key.
 
 
-==== Mindset test disk, version 5 ====
+==== Mindset test disk, version 6 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -435,7 +461,7 @@ var MindsetResults = (function () {
       if (section && section.title === "Note" && line.trim()) r.notes.push(line.trim());
       if (section && (m = /^Seen: (right|not sure|WRONG)\.? ?(.*)$/.exec(line))) r.seen.push({title: section.title.split(/[.:]/)[0], answer: m[1], text: m[2]});
       if ((!section || section.title === "Hardware") && /FAIL|^  Bad:|SOMETHING FAILED/.test(line) && !/ {2}FAIL \w/.test(line)) r.hardware.push(line.trim());
-      if ((m = /^([1-7]) {2}[A-Z]/.exec(line))) { page = +m[1]; table = null; continue; }
+      if ((m = /^([1-8]) {2}[A-Z]/.exec(line))) { page = +m[1]; table = null; continue; }
       if (page && (m = /^ *(\S.*?) {2,}(pass|not run|FAIL \w.*)$/.exec(line))) { set("tests", m[1], m[2]); continue; }
       if (page && (m = /^ *(\S.*?) {2,}([0-9A-F]{4}) = \d+$/.exec(line))) { set("values", m[1], parseInt(m[2], 16)); continue; }
       if (/^(Microseconds, mode:|\.\.\. until it returns) +0 +1 /.test(line)) {
@@ -497,7 +523,9 @@ var MindsetResults = (function () {
     "7:Word at A0000": [null, 0], "7:Word at B0000": [null, 0], "7:Word at E0000": [null, 0]
   };
   const KEYS = {"5:First repeat of a key, ms": 507, "5:Ten more repeats, ms": 512};             // the sample has no held key
-  const TWO = {"4:Display register 5": 0x0880, "7:Word at A0000": 0, "7:Word at B0000": 0};     // Mindset_Rust on BIOS 2.10
+  const TWO = {"4:Display register 5": 0x0880, "7:Word at A0000": 0, "7:Word at B0000": 0,         // Mindset_Rust on BIOS 2.10
+    "8:Call 40, the version on BIOS 2": 0x0A02, "8:Segment of the second picture": 0xB000, "8:Flags of screen mode 2": 0x4189, "8:Copy with direction 0F: wrong lines": 0};
+  const PLUGGED = /^8:(Modules|Serial)/;                       // depends on what is plugged in: nothing to compare
   const TIMES = /^2:Clocks|^3:(Box|until)|^4:(Frame|interlaced|Line)|^5:(Sound|First|Ten|Seek)|^7:(Drawing|inside)/;
   // An interrupt can lengthen "until the call returns", and drives differ
   const slack = key => /^5:Seek/.test(key) ? .4 : /^3:until/.test(key) ? .35 : .12;
@@ -507,7 +535,7 @@ var MindsetResults = (function () {
   function compare(r, sample) {
     return Object.keys(sample.values).filter(k => r.values[k] !== undefined).concat(Object.keys(r.values).filter(k => !(k in sample.values))).sort((a, b) => a[0] - b[0]).map(key => {
       const value = r.values[key], base = r.two && key in TWO ? TWO[key] : key in KEYS ? KEYS[key] : sample.values[key], o = OTHER[key] || [null, null];
-      const others = base === undefined ? [null, null, null] : [base, o[0] === null ? base : o[0], r.two ? null : o[1] === null ? base : o[1]];
+      const others = base === undefined || PLUGGED.test(key) ? [null, null, null] : [base, o[0] === null ? base : o[0], r.two ? null : o[1] === null ? base : o[1]];
       return {key, page: +key[0], name: key.slice(2).replace(/^(?=[a-z])/, "… "), value, others, same: others.map(v => v !== null && near(key, value, v))};
     });
   }
@@ -551,7 +579,7 @@ var MindsetResults = (function () {
       const screen = time("Whole screen", 2), picture = time("Picture 160 x 100", 2);
       return "A box of 160 × 100 takes " + number(us) + " µs" + (screen ? ", the whole screen " + number(screen) + " µs" : "") + (picture ? ", a picture of 160 × 100 " + number(picture) + " µs" : "") + (screen || picture ? " (mode 2)" : "");
     });
-    const results = Object.keys(r.tests).filter(k => k[0] < 6 && !(k in sample.values)), bad = results.filter(k => /^FAIL/.test(r.tests[k]) && !falseAlarm(r, k));
+    const results = Object.keys(r.tests).filter(k => k[0] !== "6" && k[0] !== "7" && !(k in sample.values)), bad = results.filter(k => /^FAIL/.test(r.tests[k]) && !falseAlarm(r, k));
     other("Are the expected answers of the accuracy test right?", 1, results.length &&
       results.filter(k => r.tests[k] === "pass").length + " passed, " + bad.length + " failed" + (bad.length ? ": " + list(bad.map(k => k.slice(2) + " (" + r.tests[k].replace(/ {2,}/, ", ") + ")")) : ""),
       bad.length ? [] : NAMES.slice(0, 2));

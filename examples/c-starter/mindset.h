@@ -13,6 +13,8 @@ extern volatile unsigned ms_frames;     /* counts them */
 #define MS_COLOR(irgb, r, g, b) ((unsigned)(irgb) << 12 | (b) << 6 | (g) << 3 | (r))
 void ms_palette(const unsigned *colors, int first, int count);  /* color 0 is the border too */
 
+extern const unsigned ms_colors[16];     /* 16 good colors: ms_palette(ms_colors, 0, 16) */
+
 void ms_clear(int color);
 void ms_box(int x, int y, int width, int height, int color);
 void ms_text(int column, int row, const char *text);            /* in color 15 or the highest */
@@ -46,6 +48,8 @@ enum { MS_KEY_ESC = 27, MS_KEY_UP = 0x148, MS_KEY_DOWN = 0x150,
        MS_KEY_LEFT = 0x14B, MS_KEY_RIGHT = 0x14D };
 int ms_key(void);                       /* next key: ASCII, 256 + scan code, or 0 for none */
 
+int ms_wait_key(void);                  /* the same, but waits for one */
+
 /* ---- Sound: four voices, 1 to 4 */
 
 void ms_play(int voice, unsigned hz, int volume, int frames);   /* ms_frame ends the note */
@@ -53,5 +57,12 @@ void ms_play(int voice, unsigned hz, int volume, int frames);   /* ms_frame ends
 /* ---- Other */
 
 unsigned ms_random(unsigned below);     /* 0 to below - 1 */
+
+/* ---- Any other BIOS call. docs/bios-reference.md lists them. */
+
+typedef struct { unsigned ax, bx, cx, dx, si, di, es; } ms_regs;
+void ms_bios(int number, ms_regs *r);   /* 0xEF graphics, 0xEE general. The answers are in r. */
+unsigned ms_segment(void);              /* for es, when bx or si holds the address of your data */
+void ms_wait_chip(void);                /* until the graphics chip has finished drawing */
 
 #endif

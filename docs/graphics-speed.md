@@ -144,7 +144,7 @@ It takes about a minute, while test pictures flash over the screen. Then it show
 
 ## How It Was Measured
 
-- `gfxspeed` repeats each call for a sixth of a second, times it with the 80186's timer, and takes off the time that measuring needs. The timer's steps are 15 µs.
+- `gfxspeed` repeats each call for a sixth of a second, times it with the 80186's timer, and takes off the time that measuring needs. The timer's steps are 15 µs. Until test disk 5 it drew the points and lines in black, so they could not be seen. The times are the same.
 - It was run in Mindset_Rust on BIOS 1.07 and 2.10 from a cartridge, on 1.07 from MS-DOS, and with 32 KB of memory. The results were within about 1% of each other.
 - According to [Mindset_Rust's notes](https://github.com/thePublicer/Mindset_Rust/blob/main/docs/ACCURACY.md), 128 sprites of 16×16 in 16 colors were compared with a video of a real Mindset, and the speed was right within about 10%. For the graphics chip itself it assumes 4 processor clocks for each word, from a second video.
 - That `BLT COPY` waits and `BLT COPY WORD` does not, and what the BIOS does with the clip rectangle, was also checked in the disassembled BIOS 1.07.

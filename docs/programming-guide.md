@@ -15,7 +15,7 @@ Modern software development for the 1984 Mindset Personal Computer typically tar
 
 ### Without a Library: the C Starter Kit
 
-The [C Starter Kit](c-starter-kit.md) is a small game library with an example game. It uses `ia16-elf-gcc` and needs no C library.
+The [C Starter Kit](c-starter-kit.md) is a small game library with an example game. It uses `ia16-elf-gcc` and needs no C library. The [C Cookbook](c-cookbook.md) has 16 short programs for it.
 
 > **Assembly with Yasm or NASM:** `cpu 186` does not stop Yasm from turning a conditional jump to a distant label into a 386 instruction (`0F 8x`), which hangs an 80186. Jump around a plain `jmp` instead, and look for `0F8` in a listing (`-l`).
 

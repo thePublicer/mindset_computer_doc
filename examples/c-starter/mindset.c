@@ -26,6 +26,14 @@ static unsigned mindset(unsigned ax, unsigned bx, unsigned cx, unsigned dx, unsi
     return ax;
 }
 
+unsigned ms_segment(void)
+{
+    unsigned segment;
+
+    __asm__("mov %%ds, %0" : "=r"(segment));
+    return segment;
+}
+
 static unsigned video(unsigned ax, unsigned bx, unsigned cx, unsigned dx)
 {
     unsigned si = 0, di = 0;
@@ -76,7 +84,11 @@ void ms_palette(const unsigned *colors, int first, int count)
     graphics(0x0A00, (unsigned)colors, count, first, 0, 0);
 }
 
-static void wait_for_chip(void)
+const unsigned ms_colors[16] = {        /* black, dark blue, green, cyan, red, magenta, yellow, gray */
+    0x0000, 0x10C0, 0x2018, 0x30D8, 0x4003, 0x50C3, 0x601B, 0x70DB,
+    0x8049, 0x91C0, 0xA038, 0xB1F8, 0xC007, 0xD1C7, 0xE03F, 0xF1FF };   /* the same, light */
+
+void ms_wait_chip(void)
 {
     graphics(0x1800, 0, 0, 0, 0, 0);
 }
@@ -84,7 +96,7 @@ static void wait_for_chip(void)
 void ms_clear(int color)
 {
     graphics(0x1E00, color * fill, 0, 0, 0, 0);
-    wait_for_chip();
+    ms_wait_chip();
 }
 
 void ms_box(int x, int y, int width, int height, int color)
@@ -95,22 +107,22 @@ void ms_box(int x, int y, int width, int height, int color)
     if (width <= 0 || height <= 0)
         return;
     graphics(0x0900, (unsigned)&box, 1, 0, 0, 0);
-    wait_for_chip();
+    ms_wait_chip();
 }
 
 void ms_sprites(ms_sprite *list, int count)
 {
-    unsigned segment;
+    unsigned segment = ms_segment();
     int i;
 
     if (count <= 0)
         return;
-    __asm__("mov %%ds, %0" : "=r"(segment));
     for (i = 0; i < count; i++)
         list[i].segment = segment;
     graphics(0x0200, 0x0100, 0, 0, 0, 0);       /* color 0 is transparent, plain copy */
     graphics(0x0800, (unsigned)list, count, 0, 0, 0);
-    wait_for_chip();
+    ms_wait_chip();
+    graphics(0x0200, 0x0000, 0, 0, 0, 0);       /* or a box in color 0 would draw nothing */
 }
 
 void ms_text(int column, int row, const char *text)
@@ -160,6 +172,15 @@ int ms_key(void)
                      "1: xor %%ah, %%ah; int $0x16; 2:"
                      : "=a"(key) : : "bx", "cx", "dx", "cc", "memory");
     return key & 0xFF ? key & 0xFF : key ? 0x100 | key >> 8 : 0;
+}
+
+int ms_wait_key(void)
+{
+    int key;
+
+    while (!(key = ms_key()))
+        ;
+    return key;
 }
 
 /* ---------------------------------------------------------------- sound */

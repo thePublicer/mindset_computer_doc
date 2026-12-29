@@ -449,7 +449,7 @@ class ResultReader(unittest.TestCase):
         with open(os.path.join(TOOLS, "examples", "accuracy.asm")) as f:
             lines = len(re.findall(r"^(?:page\d:)? +test_ ", f.read(), re.M))
         self.assertEqual(got["tests"] + got["values"], lines)
-        self.assertEqual(got["like"], {"name": "Mindset_Rust", "same": got["values"], "of": got["values"]})
+        self.assertEqual(got["like"], {"name": "Mindset_Rust", "same": got["values"] - 3, "of": got["values"] - 3})
         self.assertEqual((got["open"], got["problems"]), (1, []))                   # nobody held the space bar
         self.assertEqual(len({n for n, _ in got["speeds"]}), 22)
         self.assertEqual({p for _, p in got["speeds"]}, {100})
@@ -458,7 +458,7 @@ class ResultReader(unittest.TestCase):
 
     def test_faults(self):
         text = self.sample
-        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 5", "disk, version 3"), ("0340 = 832", "0045 = 69"),
+        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 6", "disk, version 3"), ("0340 = 832", "0045 = 69"),
                      ("String instructions                           pass", "String instructions                           FAIL 10  found 0002 not 0000"),
                      ("Count above the maximum, maximum 0            pass", "Count above the maximum, maximum 0            FAIL 1  found 0020 not 0000"),
                      ("Directions                                    pass", "Directions                                    FAIL 3  found 1111 not 1122")):
@@ -471,7 +471,7 @@ class ResultReader(unittest.TestCase):
         self.assertEqual(len(got[0]), 6)
         by = {q["question"]: q for q in got[1]}
         self.assertEqual(by["How does the graphics chip copy from right to left?"]["same"], ["MAME 0.289"])
-        self.assertIn("76 passed, 1 failed: Directions", by["Are the expected answers of the accuracy test right?"]["answer"])
+        self.assertIn("91 passed, 1 failed: Directions", by["Are the expected answers of the accuracy test right?"]["answer"])
         self.assertIn("| 6 | Right to left: words written | 0045 | 0340 | 0340 | 0045 |", got[2])
 
     def test_disk(self):
@@ -778,6 +778,37 @@ class Cookbook(unittest.TestCase):
                     self.assertEqual((p.returncode, p.stderr), (0, ""))
                     with open(os.path.join(d, "a.lst")) as f:       # a 386 jump hangs an 80186
                         self.assertNotRegex(f.read(), r"(?m)^ *\d+ +[0-9A-F]{8} 0F8[0-9A-F]")
+
+
+class CCookbook(unittest.TestCase):
+    """Every example in docs/c-cookbook.md is a whole program for the C Starter Kit."""
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(TOOLS, "..", "docs", "c-cookbook.md"), encoding="utf-8") as f:
+            cls.page = f.read()
+        cls.examples = [c for c in re.findall(r"```c\n(.*?)```", cls.page, re.S) if "int main(void)" in c]
+
+    def test_contents(self):
+        """The same examples as in the assembly cookbook, each named once in the table."""
+        with open(os.path.join(TOOLS, "..", "docs", "bios-cookbook.md"), encoding="utf-8") as f:
+            other = f.read()
+        links = [sorted(re.findall(r"\]\(#([^)]+)\)", page[:page.index("\n---\n")])) for page in (self.page, other)]
+        self.assertEqual(links[0], links[1])
+        self.assertEqual(len(links[0]), len(self.examples))
+
+    @unittest.skipUnless(shutil.which("ia16-elf-gcc") and shutil.which("make"), "needs ia16-elf-gcc and make")
+    def test_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            kit = os.path.join(d, "kit")
+            shutil.copytree(os.path.join(TOOLS, "..", "examples", "c-starter"), kit,
+                            ignore=shutil.ignore_patterns("*.o", "*.com", "*.bin", "*.img"))
+            for number, example in enumerate(self.examples):
+                with self.subTest(example=number + 1):
+                    with open(os.path.join(kit, "mine%d.c" % number), "w") as f:
+                        f.write(example)
+                    p = subprocess.run(["make", "-C", kit, "GAME=mine%d" % number, "CC=ia16-elf-gcc -Werror"],
+                                       capture_output=True, text=True)
+                    self.assertEqual(p.returncode, 0, p.stderr)
 
 
 class StartPage(unittest.TestCase):

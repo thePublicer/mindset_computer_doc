@@ -137,8 +137,8 @@ Select function in register `AH`:
 | `16h` | 22 | **Set Collision/Clip/Done Detect** | `AL` = enable flags (bit 0=clip, 1=collision, 2=GCP-done), `ES:BX` = `FAR` ISR (`0:0` for polling via `18h`). The ISR receives `AL`=ID, `CX`=group number (from 1), `AH` bit 3=clip, 4=collision, 6=done, and returns with `RETF`. A clip gives a call of its own, before the one for done |
 | `17h` | 23 | **Get Collision/Clip/Done Detect** | Out: `AL` = flags, `ES:BX` = ISR pointer |
 | `18h` | 24 | **GCP Wait** | Blocks until GCP idle; Out: `AL` = BLT ID, `BX` = 16-bit collision mask, `CX` = 16-bit clip mask (1 bit per group for `N ≤ 16`) |
-| `19h` | 25 | **BLT Polygon** | `AL` = BLT ID, `CX` = vertex count, `DL` = even color, `DH` = odd color (`(x+y)` dithering), `SI`/`DI` = origin, `ES:BX` → `{x, y}` vertices |
-| `1Ah` | 26 | **BLT Filled Ellipses** | `AL` = BLT ID, `CX` = count, `DL`/`DH` = even/odd colors, `SI`/`DI` = origin, `ES:BX` → 16-byte ellipse/sector blocks |
+| `19h` | 25 | **BLT Polygon** | `AL` = BLT ID, `CX` = vertex count, `DL` = color of the dots where `x+y` is odd, `DH` = where it is even. For two different colors give each as one digit, `0Eh` and not `EEh`: the BIOS mixes the upper digits, `SI`/`DI` = origin, `ES:BX` → `{x, y}` vertices |
+| `1Ah` | 26 | **BLT Filled Ellipses** | `AL` = BLT ID, `CX` = count, `DL`/`DH` = colors, as for `19h`, `SI`/`DI` = origin, `ES:BX` → 16-byte ellipse/sector blocks |
 | `1Bh` | 27 | **BLT Hollow Ellipses** | Same as `1Ah` for outlines/arcs (`DH` = color, `DL` ignored) |
 | `1Ch` | 28 | **Save GCP** | `AL` = `1` to save state to `ES:BX`, `0` to query required byte size; Out: `AX` = state size in bytes (72). `CX` does not change |
 | `1Dh` | 29 | **Restore GCP** | `ES:BX` = saved GCP state buffer |
@@ -178,7 +178,7 @@ Every call in this table was tried in Mindset_Rust on BIOS 1.07 and 2.10, on 29 
 - `1Ch`: The size is in `AX`, not `CX`
 - `26h`: The segments are in `SI` and `DI`, not `BX` and `DX`
 
-Short programs to copy: [BIOS Cookbook](bios-cookbook.md).
+Short programs to copy: [BIOS Cookbook](bios-cookbook.md) in assembly, [C Cookbook](c-cookbook.md) in C.
 
 A short version to print: [Quick Reference Card](https://thepublicer.github.io/mindset_computer_doc/docs/quick-reference.html).
 

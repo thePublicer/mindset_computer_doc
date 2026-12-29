@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 80 things, nearly all of them promised by a manual, and measures 67 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
+Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 95 things, most of them promised by a manual, and measures 74 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
 
 > **Nobody has run it on a real Mindset yet.** The expected answers come from the manuals. If a real Mindset fails a test, the test or the manual is wrong, and we would like to know. [Send us your results](#send-in-your-results).
 
@@ -26,11 +26,12 @@ tools/accuracy.py accuracy.bin        # or from a cartridge
 | `5` | Sound, keyboard, clock and disk |
 | `6` | Undocumented, graphics chip: 21 more measured values. Read [the warning](#6-undocumented-the-graphics-chip) first |
 | `7` | Undocumented, processor, memory and ports: 22 more. The same warning |
-| `A` | Pages 1 to 5, then the summary |
+| `8` | BIOS calls |
+| `A` | Pages 1 to 5 and 8, then the summary |
 | `S` | The summary: all results in short lines |
 | `Esc` | End |
 
-On pages 3 and 4 the screen flickers and shows test pictures. The results come afterwards.
+On pages 3, 4 and 8 the screen flickers and shows test pictures. The results come afterwards.
 
 Page 5 takes about a minute and needs two things from you:
 
@@ -56,6 +57,7 @@ To see what check 3 was, find the test in [`accuracy.asm`](../tools/examples/acc
 3 .....3........... 0000 F00F 000F 2450 0112
 4 ........... 61C0 61C1 0804 4A1C 0080
 5 ................ 00C8 01F6 0200 0064 07D1 00A6
+8 ............... 4000 BBE8 4001 0007 0000 0000 0000
 ```
 
 One line for each page. A dot is a pass, a number or letter is the code of the failed check (`A` is 10), and `?` was not run. The measured values follow. The order is that of the tables below.
@@ -258,6 +260,37 @@ The [warning of page 6](#6-undocumented-the-graphics-chip) counts here too. In r
 | Ports 8000 and 8240, 82C0 and 8380 | Two digits for each, the lower byte. No document gives them a use, but BIOS 2.10 reads `82C0` again and again |
 | Address lines that port 8322 ignores | The display chip's port is tried with one address line changed. A 1 means that the chip answered there too: bit 2 is address line 2, up to bit 14. `0000` = only at its own address. Lines 5 and 9 are not tried, because other parts are there |
 
+## 8. BIOS Calls
+
+Do the calls of `INT EFh` and `INT EEh` answer as the [BIOS Reference](bios-reference.md) says? No warning is needed: these are the calls that normal programs use. The expected answers come from the machine code of BIOS 1.07 and 2.10. So on a real Mindset with one of these, a failure points at the machine, the test or the emulator that we checked it with. **With another BIOS version**, it may only mean that this version is different.
+
+| Test | What must happen | Source |
+| :--- | :--- | :--- |
+| What was set comes back | Destination, clip rectangle, letters, collision color, linked lists and both routines: each "Get" call gives what "Set" was told | BIOS |
+| Colors after a new mode | Color 0 is black. All others are white on an RGB monitor, until the program sets its own | BIOS |
+| Size of the saved state | `EFh/1Ch` gives 72 bytes in `AX` and leaves `CX` alone | BIOS |
+| Memory for drawing, chip is idle | `EFh/26h` allows all of the first megabyte. `24h` says that the chip has finished | BIOS |
+| Letters in the ROM | The shapes of "A" and of "Ç" | BIOS |
+| Points and lines | The color is in `DH`. With `DL` = 1 every two points are a line of their own, with 0 all are joined | BIOS |
+| Polygon and ellipses | `DL` colors the dots where x + y is odd, `DH` the others. Nothing outside the shape | BIOS |
+| Part of an ellipse | From one point to another **against the clock**. Here three quarters are filled | BIOS |
+| Four directions of text | `EFh/21h` writes to the right, left, down and up | BIOS |
+| Moving a picture up, down, right | Onto a place that overlaps the old one, with the direction bits that this needs | 4-38 |
+| Text with and without attribute | `EEh/00h` keeps the colors that are on the screen, `01h` sets new ones | BIOS |
+| Table of the modules | `EEh/20h`: the sound chip's number, 6 slots, and the first slot's port | BIOS |
+| Rate of the clock interrupt | `EEh/34h` with 10 makes 25 ms, and `35h` gives the 10 back | BIOS |
+| Beeper switch | `EEh/36h` sets it, `37h` reads it | BIOS |
+| Screen position | `EEh/03h` sets it, `04h` reads it | BIOS |
+
+| Measured | How to read it |
+| :--- | :--- |
+| Call 40, the version on BIOS 2 | `0A02` = 2.10. BIOS 1.07 does not know the call and leaves `AX` as it was, `4000` |
+| Segment of the second picture | From `EFh/0Eh`. `BBE8` on 1.07, `B000` on 2.10, which has more screen memory |
+| Flags of screen mode 2 | From `EFh/01h`. `4001` on 1.07, `4189` on 2.10 |
+| Copy with direction 0F: wrong lines | How many of 7 lines are damaged when a picture moves down and right at once. All 7 on 1.07, none on 2.10 |
+| Modules in slots 1 and 0, 3 and 2 | The number of each module, two digits. `73` is the RS-232 module, `13` the stereo module, `00` nothing |
+| Serial ports and modems | From `EEh/30h`: serial ports in the first two digits, modems in the last two |
+
 ---
 
 ## Where the Answers Come From
@@ -274,7 +307,7 @@ The [warning of page 6](#6-undocumented-the-graphics-chip) counts here too. In r
 | common | The usual definition for every 8086 processor. We did not look these up in a Mindset or 80186 document |
 | – | Follows from the rest: data must come back as it was |
 
-Things that the documents do not cover, such as `AAM` with a number other than 10, are not in pages 1 to 5. Some are on [page 6](#6-undocumented-the-graphics-chip) and [page 7](#7-undocumented-processor-memory-and-ports).
+Things that the documents do not cover, such as `AAM` with a number other than 10, are not in the tests that can fail. Some are on [page 6](#6-undocumented-the-graphics-chip) and [page 7](#7-undocumented-processor-memory-and-ports).
 
 ---
 
@@ -282,16 +315,16 @@ Things that the documents do not cover, such as `AAM` with a number other than 1
 
 | | Passed | Failed |
 | :--- | :--- | :--- |
-| [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust), BIOS 1.07 and 2.10 | 80 | 0 |
-| [MiSTer core](https://github.com/thePublicer/Mindset_MiSTer) in its simulator, BIOS 1.07 and 2.10 | 80 | 0 |
-| MAME 0.289, BIOS 1.07 | 66 | 14 |
+| [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust), BIOS 1.07 and 2.10 | 95 | 0 |
+| [MiSTer core](https://github.com/thePublicer/Mindset_MiSTer) in its simulator, BIOS 1.07 and 2.10 | 95 | 0 |
+| MAME 0.289, BIOS 1.07 | 80 | 15 |
 | Real Mindset | – | – |
 
 Mindset_Rust failed four tests at first. They were repaired in [e8f3303](https://github.com/thePublicer/Mindset_Rust/commit/e8f3303fb29f2363dfd8b1d6d5fbc2fcf14fdcb2). Older versions still fail those four.
 
 The MiSTer core failed five tests at first, in its version `de1e647`. The next version, `fa71fcc`, had already repaired "Collisions" and "Interrupt after drawing". We repaired the other three in [82563c8](https://github.com/thePublicer/Mindset_MiSTer/commit/82563c8401e383228f0d69372d9aa1ba45df3ad9), so expect three failures on `fa71fcc` itself. We ran only pages 1 and 3 on it.
 
-All the failures were on pages 1 to 3 of the test, and one more in MAME on page 4. All three pass the whole of page 5. This is less of a surprise than it sounds: they run the original programs of the sound chip, system controller and keyboard, so most of what page 5 asks is answered by Mindset's own code.
+All the failures were on pages 1 to 3 of the test, and in MAME one more on page 4 and one on page 8. All three pass the whole of page 5. This is less of a surprise than it sounds: they run the original programs of the sound chip, system controller and keyboard, so most of what page 5 asks is answered by Mindset's own code.
 
 For "Directions" both repairs are our own guess at how the chip works.
 
@@ -302,7 +335,7 @@ For "Directions" both repairs are our own guess at how the chip works.
 | String instructions, `FAIL 10  found 0002` | 3 of 60 runs | The interrupt came right after the last byte of a copy, so it returned to the next instruction |
 | Count above the maximum, `FAIL 1  found 0020` | 2 of 75 runs | In text mode, the BIOS's flyback interrupt can take 11 ms. Meanwhile the timer reached its maximum |
 
-From version 5 on, the test disk has neither. The [Result Reader](https://thepublicer.github.io/mindset_computer_doc/tools/results.html) knows both.
+From version 5 on, the test disk has neither. Page 8 is new in version 6. The [Result Reader](https://thepublicer.github.io/mindset_computer_doc/tools/results.html) knows both.
 
 | Failed test | Mindset_Rust before the repair | MiSTer core `de1e647` | What happened |
 | :--- | :--- | :--- | :--- |
@@ -370,11 +403,13 @@ Page 7, where the three differ:
 
 In the other lines all three gave the same. No bit of display register 5 changed, all the unknown ports gave 0, and port `8322` answered only at its own address. That is what their authors wrote, and says nothing about a real Mindset.
 
+The measured values of page 8 are the same in all three, apart from the modules that are plugged in.
+
 The emulators share much of their knowledge, so agreement between them proves little.
 
 ### MAME 0.289
 
-This is MAME as it comes, without any change. It has no cartridge slots for the Mindset and no BIOS 2.10, so the test ran from an MS-DOS disk on BIOS 1.07. The same 14 tests failed in every run: three with the first four pages, and one more after page 5 was added. The reasons come from reading MAME's source code.
+This is MAME as it comes, without any change. It has no cartridge slots for the Mindset and no BIOS 2.10, so the test ran from an MS-DOS disk on BIOS 1.07. The same 14 tests on pages 1 to 5 failed in every run, and one on page 8. The reasons come from reading MAME's source code.
 
 | Failed test | Result | Why |
 | :--- | :--- | :--- |
@@ -389,13 +424,14 @@ This is MAME as it comes, without any change. It has no cartridge slots for the 
 | Linked lists, no size | FAIL 1 | The same |
 | On the screen | FAIL 1 | The same |
 | Directions | FAIL 3 | Right to left is not implemented. MAME's source says so |
+| Moving a picture up, down, right | FAIL 3 | The same |
 | Collisions | FAIL 1 | Not implemented. MAME's source says so |
 | Interrupt after drawing | FAIL 1 | Not implemented. MAME's source says so |
 | Line of the display interrupt | FAIL 1 | It always comes at the last line, whatever line the program asks for. MAME's source says so |
 
 **The shift register.** MAME moves the picture through a variable of 32 bits. If the shift goes to the left and the picture is wider than one word, it needs up to 47, and the highest bits are lost. We calculated all 256 pairs of source and destination positions with MAME's formula: 105 give a wrong picture. They are exactly those where the destination shift is larger than the source shift and smaller than 15.
 
-**Page 1 crashes.** All 16 tests give a result, but the machine stops during the measured values. The reason is `63h` again: the test jumps to a wrong place. With `0Fh` there instead, the page runs to its end. For the same reason, do not press `A` in MAME. Press `2`, `3`, `4` and `5`, and `1` last.
+**Page 1 crashes.** All 16 tests give a result, but the machine stops during the measured values. The reason is `63h` again: the test jumps to a wrong place. With `0Fh` there instead, the page runs to its end. For the same reason, do not press `A` in MAME. Press `2`, `3`, `4`, `5` and `8`, and `1` last.
 
 To repeat it:
 
@@ -411,7 +447,7 @@ To repeat it:
 **With a real Mindset, the easiest way is the [test disk](real-mindset-testing.md).** It runs this test and others, and writes every screen to a file. The [Result Reader](https://thepublicer.github.io/mindset_computer_doc/tools/results.html) then compares it with the emulators.
 
 1. Press `A` and wait for the summary.
-2. Take a photo of the screen, or copy the five lines.
+2. Take a photo of the screen, or copy the six lines.
 3. If you like, run pages 6 and 7 afterwards, one at a time, and take a photo of each. Read [the warning](#6-undocumented-the-graphics-chip) first.
 4. Open an [issue](https://github.com/thePublicer/mindset_computer_doc/issues) with the lines, the BIOS version, the memory size and the modules in the machine.
 
@@ -419,7 +455,7 @@ Please run it twice. Values that change between runs are interesting too.
 
 ### Is it safe?
 
-It writes to no disk and changes no saved setting.
+It writes to no disk. Page 8 changes two saved settings, the position of the picture and the beeper switch, and puts them back within a few milliseconds.
 
 **Page 5 sets the clock.** It keeps the date, time and alarm, tries others, and puts them back with the seconds that have passed. If you switch off or restart in the middle of the page, the clock stays wrong. Set it again in the System Configuration screen. To be safe, the clock tests do not start in the last minute before midnight.
 
@@ -447,6 +483,8 @@ Run it from a cartridge or from plain MS-DOS, without programs that stay in memo
 | **Page 6 in changed emulators** | 17 changes to a copy of Mindset_Rust, one at a time, such as a chip that never finishes or one that keeps its settings with bit 15. All showed up in the line meant for them |
 | **Page 7** | In Mindset_Rust on BIOS 1.07 and 2.10, also from the test disk, in the simulator of the MiSTer core on both, and in MAME 0.289 on 1.07. In the last two, a copy of the program that starts the page without a key |
 | **Page 7 in changed emulators** | 13 changes to a copy of Mindset_Rust, one at a time, such as a `REP` that changes the sign, or a display port that answers at more addresses. All showed up in the line meant for them |
+| **Page 8** | In Mindset_Rust on BIOS 1.07 and 2.10: from a cartridge, from the test disk, and 60 times started at random moments. Every run gave the same. Also once each in the simulator of the MiSTer core on both, and in MAME 0.289 on 1.07 |
+| **Page 8 with mistakes built in** | 21 changes to a copy of the page, one at a time, such as a call left out or a wrong expected value. Each gave a `FAIL` in the test meant for it, and in no other |
 | **In MAME 0.289** | Pages 1 to 4 four times, page 5 three times, on BIOS 1.07 from an MS-DOS disk. Page 1 crashes after its tests |
 | **Not tested** | A real Mindset |
 

@@ -660,7 +660,7 @@ program_list:
 no_keys         db 0
 hw_keys         db '1', KEEP|ESC_, ESC_, 0
 accuracy_keys   db '1', KEEP|' ', '2', KEEP|' ', '3', KEEP|' ', '4', KEEP|' ', '5', KEEP|' '
-                db 's', KEEP|' ', ESC_, 0
+                db '8', KEEP|' ', 's', KEEP|' ', ESC_, 0
 danger_keys     db '6', 'y', KEEP|' ', '7', 'y', KEEP|' ', ESC_, 0
 speed_keys      db KEEP|' ', KEEP|ESC_, 0
 
@@ -728,7 +728,7 @@ missing_text    db 'The program did not start. Is the test disk still in its dri
                 db 'Any key: go on$'
 bye_text        db 'Your results are in RESULT.TXT on this disk. Thank you!',13,10,'$'
 
-head_text       db '==== Mindset test disk, version 5 ====',13,10,'$'
+head_text       db '==== Mindset test disk, version 6 ====',13,10,'$'
 star_text       db 13,10,'**** $'
 note_title      db 13,10,'**** Note',13,10,'$'
 yes_text        db 'Seen: right',13,10,'$'

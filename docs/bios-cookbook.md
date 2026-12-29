@@ -762,6 +762,7 @@ Format only once. After that, `14h` returns `AX` = 1, and you can use the files 
 
 - [BIOS Reference](bios-reference.md): all calls with their registers
 - [Quick Reference Card](https://thepublicer.github.io/mindset_computer_doc/docs/quick-reference.html): the most used ones on two pages
-- [Programming Guide](programming-guide.md): the same ideas in C
+- [C Cookbook](c-cookbook.md): the same 16 examples in C
+- [Programming Guide](programming-guide.md)
 - [Graphics Speed Guide](graphics-speed.md): how much fits into one picture
 - [How to tell a Mindset from a PC](pc-compatibility.md#writing-for-both)
