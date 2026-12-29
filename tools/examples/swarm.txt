@@ -2,7 +2,7 @@
 20 ' Joystick, or arrow keys and space bar. Esc ends the game.
 30 DEFINT A-Z:N=10
 40 KEY OFF:SCREEN 4:CLS:RANDOMIZE TIMER
-50 DIM S(2144),T(5,N)
+50 DIM S(3982),T(5,N)
 60 DEF SEG:BLOAD "SWARM.SPR",VARPTR(S(0))
 200 ' ----- The stars -----
 210 FOR I=1 TO 60:PSET (RND*319,10+RND*189),7+8*(I MOD 2):NEXT

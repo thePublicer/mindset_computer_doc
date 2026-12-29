@@ -1246,11 +1246,19 @@ class SpriteEditor(unittest.TestCase):
             self.assertEqual((data[:5], size, size % 2), (b"\xfd\0\0\0\0", len(data) - 7, 0))
             self.assertNotIn(26, divmod(size, 256))                 # BLOAD would hang
             body = data[7:]
-            self.assertEqual((body[:4], body[74:len(code)]), (code[:4], code[74:]))
+            self.assertEqual((body[:4], body[78:len(code)]), (code[:4], code[78:]))
             sw, sh, bpp = MODES[mode]
             self.assertEqual(struct.unpack_from("<5H", body, 4), (mode, count, frames, w, h))
             self.assertEqual(struct.unpack_from("<2H", body, 18), (sw, sh))
             self.assertEqual(list(struct.unpack_from("<%dH" % len(words), body, 42)), words)
+            slots, order, groups, blocks, under, images, moved = struct.unpack_from("<7H", body, 26)
+            piece, room = struct.unpack_from("<2H", body, 74)
+            keep = struct.unpack_from("<H", body, 24)[0]
+            self.assertEqual((order - slots, groups - order, blocks - groups, under - blocks, piece - under),
+                             (38 * count, 4 * count, 16 * count + 16, 20 * count, keep * count))
+            self.assertEqual((slots >= len(code), images % 2, piece % 2, images - piece - room), (True, 0, 0, 2))
+            self.assertGreaterEqual(room, 2 * keep)                 # one sprite that moves by less than its size
+            self.assertLessEqual(images + moved + 1, size)
             self.assertIn(f"DIM S({size // 2 - 1}),T(5,N)", text)
             self.assertIn(f"N={count}:P={frames}", text)
             self.assertEqual(basic.to_program(text.encode())[1], [])
@@ -3954,6 +3962,22 @@ class BasicGame(unittest.TestCase):
 
 
 class BasicCookbook(unittest.TestCase):
+    def test_games(self):
+        files = dict(cookdisk.game_files())
+        self.assertEqual(sorted(files), ["CATCH.BAS", "DRAGON.BAS", "GAMES.TXT", "MENU.BAS", "SWARM.BAS", "SWARM.SPR", "WALLBALL.BAS"])
+        listing = lambda name: b"\n".join(basic.to_text(files[name])).decode()
+        self.assertIn("MINDSET BASIC GAMES", listing("MENU.BAS"))
+        self.assertIn("1010 DATA 4\n", listing("MENU.BAS"))
+        for name in ("CATCH", "WALLBALL", "DRAGON", "SWARM"):
+            self.assertIn(f"DATA {name},", listing("MENU.BAS"))
+            text = listing(name + ".BAS")
+            self.assertTrue(text.rstrip().endswith('RUN "MENU"'), name)
+            self.assertNotRegex(re.sub(r'"[^"\n]*"?|\'.*', "", text), r"\bEND\b", name)
+        self.assertIn(f"S({(len(files['SWARM.SPR']) - 7) // 2 - 1})", listing("SWARM.BAS"))
+        self.assertTrue(all(len(line) < 80 for line in cookdisk.GAMES_README.splitlines()))
+        disk = {e[0]: e[3] for e in makedisk.Disk(bytearray(cookdisk.basic_image(list(files.items())))).walk()}
+        self.assertEqual(disk, files)
+
     def test_disk(self):
         with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
             path = os.path.join(d, "b.img")

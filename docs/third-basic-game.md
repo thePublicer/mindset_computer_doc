@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-A swarm of green bugs flies down on your ship, and you shoot back. This tutorial builds a fast game in the Mindset's own BASIC: ten sprites move at once, about 30 times a second. It has about 80 lines in six steps.
+A swarm of green bugs flies down on your ship, and you shoot back. This tutorial builds a fast game in the Mindset's own BASIC: ten sprites move at once, more than 25 times a second. It has about 80 lines in six steps.
 
 ![Swarm: one of the bugs explodes above the ship](images/third-basic-game.png)
 
@@ -45,7 +45,7 @@ BASIC must look at the drive with this disk. If you see `File not found`, leave 
 20 ' Joystick, or arrow keys and space bar. Esc ends the game.
 30 DEFINT A-Z:N=10
 40 KEY OFF:SCREEN 4:CLS:RANDOMIZE TIMER
-50 DIM S(2144),T(5,N)
+50 DIM S(3982),T(5,N)
 60 DEF SEG:BLOAD "SWARM.SPR",VARPTR(S(0))
 200 ' ----- The stars -----
 210 FOR I=1 TO 60:PSET (RND*319,10+RND*189),7+8*(I MOD 2):NEXT
@@ -138,7 +138,7 @@ Seven bugs flutter down, zigzag, and start again at the top.
 
 Line 730 lets the first three bugs fall twice as fast. Expressions such as `I<4` are -1 if they are true and 0 if not, so `1-(I<4)` is 2 or 1.
 
-> **Why spread them out?** The Mindset sends the screen to the monitor from the top down, 60 times a second. A sprite must be drawn before its lines are sent. With many sprites next to each other near the top, there is too little time, and they flicker. [How many fit](basic-guide.md#how-fast).
+> **Why spread them out?** The Mindset sends the screen to the monitor from the top down, 60 times a second. A sprite must be drawn before its lines are sent. With many sprites next to each other near the top, there is too little time to draw them directly. The machine program then prepares them in memory, which takes longer. So a swarm that is spread out is faster. [More about this](basic-guide.md#how-fast).
 
 ---
 
@@ -258,7 +258,7 @@ The BASIC Editor finds some of these mistakes while you type. Look at the list o
 
 ## What Has Been Tested
 
-Every step and the finished game were run in Mindset_Rust with Mindset GW-BASIC 2.01, the game on BIOS 1.07 and 2.10. A copy that steers itself played for more than two minutes on each, over several games. The loop ran 30 times a second on 1.07 and 27 times on 2.10, with all ten sprites in use or ready. We looked at 240 pictures in a row while the swarm came down: a sprite was incomplete in 2 of them on 1.07 and in 5 on 2.10. Best score, `Y` to play again, joystick and keys were tried. **Nobody has run it on a real Mindset yet.**
+Every step and the finished game were run in Mindset_Rust with Mindset GW-BASIC 2.01, the game on BIOS 1.07 and 2.10. A copy that steers itself played for more than two minutes on each, over several games. The loop ran 28 times a second on 1.07 and 26 times on 2.10, with all ten sprites in use or ready. In 240 pictures in a row while the swarm came down, no sprite was incomplete, on both. Best score, `Y` to play again, joystick and keys were tried. **Nobody has run it on a real Mindset yet.**
 
 ---
 

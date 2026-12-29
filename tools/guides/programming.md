@@ -181,6 +181,25 @@ This floppy has the 14 programs of the [BASIC Cookbook](../../docs/basic-cookboo
 
 The programs are those of the cookbook page, with one difference: where they would end, they jump to line 9999, which goes back to the menu. Do not write-protect the disk, because two of them save a file.
 
+### The BASIC games disk
+
+**[Download `basicgames.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/basic-games-1.0/basicgames.img)**, or build it yourself:
+
+```bash
+./cookdisk.py --games basicgames.img
+```
+
+This floppy has the four BASIC games and the same menu. Start it like the cookbook disk above: BASIC first, then this disk in the same drive, then `RUN "MENU"`.
+
+| Game | What to do | How it is made |
+| :--- | :--- | :--- |
+| **Catch** | Catch the apples in a basket | [Source](../examples/catch.txt) |
+| **Wallball** | A ball flies back from a wall. Hit it with your paddle | [First tutorial](../../docs/basic-game.md) |
+| **Dragon** | Spit fire at the bats | [Second tutorial](../../docs/second-basic-game.md) |
+| **Swarm** | Shoot a swarm of bugs | [Third tutorial](../../docs/third-basic-game.md) |
+
+Play with a joystick or the arrow keys. The space bar fires, and `Esc` ends a game. Dragon and Swarm save the best score, so do not write-protect the disk. In the browser emulator, click `Save` at the drive to keep it.
+
 ## Disassembler
 
 ```bash

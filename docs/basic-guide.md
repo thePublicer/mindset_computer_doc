@@ -267,24 +267,20 @@ Main loops per second in the emulator, in `SCREEN 4` with sprites of 16x16 dots.
 
 | Sprites | This way | `PUT` with `XOR` |
 | :---: | :---: | :---: |
-| 1 | 52 | 45 |
-| 4 | 27 | 19 |
-| 8 | 29 | 11 |
-| 16 | 19 | 6 |
+| 1 | 55 | 45 |
+| 4 | 29 | 19 |
+| 8 | 27 | 11 |
+| 16 | 14 | 6 |
 
-The two are not equal: `PUT` drew in one color and spoiled the background. BIOS 2.10 was about as fast (56, 28 and 18 with 1, 8 and 16 sprites).
+The two are not equal: `PUT` drew in one color and spoiled the background. BIOS 2.10 was about as fast (53, 26 and 14 with 1, 8 and 16 sprites).
 
-The call waits for the end of a picture and then draws from the top down, ahead of the lines that go to the monitor. So sprites near the top have the least time. If there are too many at the same height, some are missing for a moment: they flicker. These numbers of 16x16 sprites were complete in at least 39 of 40 pictures, on BIOS 1.07:
+The call waits for the end of a picture and then draws from the top down, ahead of the lines that go to the monitor. It works out before which sprites would be late. Those it puts together in memory, so that only the finished piece has to be copied. That takes longer, but nothing flickers:
 
-| Where the sprites are | How many |
-| :--- | :---: |
-| Spread over the whole screen | 10 |
-| All at the same height, from line 150 down | 10 |
-| from line 90 | 8 |
-| from line 60 | 6 |
-| from line 20 | 4 |
+- Rows of 4 to 16 sprites of 16x16 dots, at different heights from the top of the screen down to line 150, were complete in all of 40 pictures in a row. So were 12 that overlapped.
+- Sprites that touch are drawn together. **A long chain of them does not fit in the memory for this, and flickers**: 16 sprites in a slanting line across the whole screen were incomplete in 6 of 40 pictures.
+- Crowds near the top cost speed. Let your sprites start at different heights if you need every bit of it.
 
-With 12 sprites, about a quarter of the pictures were incomplete everywhere. BIOS 2.10 is a little slower. Large sprites count for more. So let your sprites start at different heights and keep crowds away from the top.
+These are numbers from the emulator. A real Mindset may be a little faster or slower.
 
 How it works is explained in its source, [`basicsprite.asm`](../tools/examples/basicsprite.asm).
 
@@ -386,7 +382,7 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 - All programs on this page were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. The game was also tried by a copy that plays by itself.
 - We also checked in the emulator, on BIOS 1.07: all `SCREEN` modes, 16 objects, eight pictures, stopping and starting, arrivals, edges and collisions, four voices, both joysticks, and the mouse.
 - `BLOAD` was tried in all seven modes. Why it hangs without the `POKE` comes from a trace of BASIC 2.01 in the emulator and from its code. The bad lengths were found by trying files of about 20 lengths.
-- *Many Sprites at Once*: tried in all seven modes on BIOS 1.07, and in `SCREEN 4` and `7` on 2.10, with 1 to 16 sprites. We checked all edges, touching, the background, and drawing with BASIC afterwards. The joystick example moved a sprite left and right, and what it touched disappeared.
+- *Many Sprites at Once*: tried in all seven modes on BIOS 1.07, and in `SCREEN 4` and `7` on 2.10, with 1 to 16 sprites. We checked all edges, touching, the background, and drawing with BASIC afterwards. In all seven modes, 60 random moves with jumps and overlaps left exactly the same picture as an older, simpler version of the machine program. The joystick example moved a sprite left and right, and what it touched disappeared.
 - **Nothing was run on a real Mindset.** The rule about odd colors fits BASIC's own code and the chip's description, but we only saw it in the emulator.
 
 ---
@@ -397,6 +393,7 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 - [Your First BASIC Game](basic-game.md): Wallball, built step by step
 - [Your Second BASIC Game](second-basic-game.md): Dragon, with music and a best score
 - [Your Third BASIC Game](third-basic-game.md): Swarm, with ten fast sprites
+- [The BASIC games disk](../tools/guides/programming.md#the-basic-games-disk): all four games with a menu
 - [BASIC Cookbook](basic-cookbook.md): short programs to copy into your own
 - [Your First Game](first-game.md): the next step, in assembly
 - [C Starter Kit](c-starter-kit.md)

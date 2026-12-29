@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Make a floppy that shows the examples of the BIOS Cookbook, or those of the BASIC Cookbook.
+"""Make a floppy that shows the examples of the BIOS Cookbook, those of the BASIC Cookbook, or the BASIC games.
 
   cookdisk.py cookbook.img                the BIOS Cookbook, one 360 KB disk
   cookdisk.py --basic basicbook.img       the BASIC Cookbook
+  cookdisk.py --games basicgames.img      the four BASIC games
 
 The first one starts by itself in drive A, without MS-DOS. The menu runs each example and
 shows its source, in assembly and in C. The sources are on the disk as files, too.
 It needs yasm or nasm. The programs come from the cookbook pages in docs.
 
-The second one needs the Mindset's own BASIC, which is not included and runs from its own disk
-only. Start BASIC, put this disk in the same drive in its place, and type RUN "MENU".
+The other two need the Mindset's own BASIC, which is not included and runs from its own disk
+only. Start BASIC, put the new disk in the same drive in its place, and type RUN "MENU".
 """
 import argparse
+import base64
 import os
 import re
 import struct
@@ -115,6 +117,44 @@ Nobody has run them on a real Mindset yet. If you do, please tell us:
 https://github.com/thePublicer/mindset_computer_doc/issues
 """ % (len(BASIC_EXAMPLES), BACK)
 
+# The BASIC games. title in the menu: file, other files that it needs
+GAMES = {
+    "CATCH - APPLES IN A BASKET": ("CATCH", []),
+    "WALLBALL - KEEP THE BALL GOING": ("WALLBALL", []),
+    "DRAGON - FIRE AGAINST BATS": ("DRAGON", []),
+    "SWARM - SHOOT THE BUGS": ("SWARM", ["SWARM.SPR"]),
+}
+GAMES_README = """MINDSET BASIC GAMES
+
+CATCH      Catch the apples in a basket.
+WALLBALL   A ball flies back from a wall. Hit it with your paddle.
+DRAGON     A dragon spits fire at bats. It keeps the best score.
+SWARM      Shoot a swarm of bugs. It keeps the best score.
+
+They need the Mindset's own GW-BASIC, which is not on this disk.
+
+1. Start BASIC from its own disk.
+2. Take that disk out and put this one in the same drive.
+3. Type  RUN "MENU"
+
+BASIC stays in memory, so you do not need its disk again.
+
+Play with a joystick in port A, or with the arrow keys. The space bar
+fires. Esc ends a game.
+
+All games are BASIC programs that you can read and change. The BASIC Guide
+and three tutorials explain how they work. There is one difference: on this
+disk, line %d goes back to the menu.
+https://github.com/thePublicer/mindset_computer_doc
+
+DRAGON.BAS and SWARM.BAS save the best score, so do not write-protect the
+disk.
+
+They were tried in the emulator Mindset_Rust with BIOS 1.07 and 2.10.
+Nobody has run them on a real Mindset yet. If you do, please tell us:
+https://github.com/thePublicer/mindset_computer_doc/issues
+""" % BACK
+
 
 def page(name):
     with open(os.path.join(DOCS, name), encoding="utf-8") as f:
@@ -214,28 +254,64 @@ def with_way_back(text, waits):
     return "\n".join(lines) + f'\n{BACK} {ask}RUN "MENU"\n'
 
 
-def basic_files():
-    """[(name, bytes)] for the disk of the BASIC Cookbook"""
-    found = {title: re.findall("```basic\n(.*?)```", text, re.S) for title, text in page("basic-cookbook.md").items()}
-    if [t for t in found if found[t]] != list(BASIC_EXAMPLES) or any(len(p) > 1 for p in found.values()):
-        raise ToolError("the cookbook has other examples than this tool")
-    with open(os.path.join(HERE, "examples", "basicmenu.txt"), encoding="ascii") as f:
-        texts = {"MENU": f.read() + f"1010 DATA {len(found := {t: found[t][0] for t in BASIC_EXAMPLES})}\n"
-                 + "".join(f'{1020 + i * 10} DATA {BASIC_EXAMPLES[t][0]},"{t.upper()}"\n' for i, t in enumerate(found))}
-    for title, text in found.items():
-        name, waits = BASIC_EXAMPLES[title]
-        texts[name] = with_way_back(text, waits)
+def example(name):
+    with open(os.path.join(HERE, "examples", name), encoding="ascii") as f:
+        return f.read()
+
+
+def basic_menu(rows):
+    """The menu for [(file, title)]"""
+    return (example("basicmenu.txt") + f"1010 DATA {len(rows)}\n"
+            + "".join(f'{1020 + i * 10} DATA {name},"{title.upper()}"\n' for i, (name, title) in enumerate(rows)))
+
+
+def programs(texts):
     out = []
     for name, text in texts.items():
         program, mistakes = basic.to_program(text.encode("ascii"))
         if mistakes:
             raise ToolError(f"{name}: {mistakes[0]}")
         out.append((name + ".BAS", program))
-    return out + [("COOKBOOK.TXT", BASIC_README.replace("\n", "\r\n").encode("ascii"))]
+    return out
 
 
-def basic_image():
-    return makedisk.create([(name, data, DATE) for name, data in basic_files()])
+def basic_files():
+    """[(name, bytes)] for the disk of the BASIC Cookbook"""
+    found = {title: re.findall("```basic\n(.*?)```", text, re.S) for title, text in page("basic-cookbook.md").items()}
+    if [t for t in found if found[t]] != list(BASIC_EXAMPLES) or any(len(p) > 1 for p in found.values()):
+        raise ToolError("the cookbook has other examples than this tool")
+    texts = {"MENU": basic_menu([(name, title) for title, (name, _) in BASIC_EXAMPLES.items()])}
+    for title, (name, waits) in BASIC_EXAMPLES.items():
+        texts[name] = with_way_back(found[title][0], waits)
+    return programs(texts) + [("COOKBOOK.TXT", BASIC_README.replace("\n", "\r\n").encode("ascii"))]
+
+
+def game_files():
+    """[(name, bytes)] for the disk of the BASIC games"""
+    menu = basic_menu([(name, title) for title, (name, _) in GAMES.items()])
+    for old, new in (("OF THE BASIC COOKBOOK DISK", "OF THE BASIC GAMES DISK"), ("1,10,0:PRINT \"MINDSET BASIC COOKBOOK\"", "1,11,0:PRINT \"MINDSET BASIC GAMES\""),
+                     ("(72,10)-(247,10)", "(80,10)-(231,10)")):
+        if old not in menu:
+            raise ToolError("examples/basicmenu.txt has changed: " + old)
+        menu = menu.replace(old, new)
+    texts, more = {"MENU": menu}, []
+    for name, needs in GAMES.values():
+        texts[name] = with_way_back(example(name.lower() + ".txt"), True)
+        more += [(n, needed(n)) for n in needs]
+    return programs(texts) + more + [("GAMES.TXT", GAMES_README.replace("\n", "\r\n").encode("ascii"))]
+
+
+def needed(name):
+    """A file that the BASIC editor has for its example"""
+    with open(os.path.join(HERE, "basiceditor.html"), encoding="utf-8") as f:
+        found = re.search(r'id="%s">([^<]*)<' % re.escape(name), f.read())
+    if not found:
+        raise ToolError(f"basiceditor.html has no {name}")
+    return base64.b64decode(found.group(1))
+
+
+def basic_image(files):
+    return makedisk.create([(name, data, DATE) for name, data in files])
 
 
 def main():
@@ -243,10 +319,12 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", help="the new .img or .imd file")
     p.add_argument("--force", action="store_true", help="replace an existing image")
-    p.add_argument("--basic", action="store_true", help="the BASIC Cookbook")
+    which = p.add_mutually_exclusive_group()
+    which.add_argument("--basic", action="store_true", help="the BASIC Cookbook")
+    which.add_argument("--games", action="store_true", help="the four BASIC games")
     a = p.parse_args()
-    if a.basic:
-        makedisk.store(a.image, basic_image(), a.force)
+    if a.basic or a.games:
+        makedisk.store(a.image, basic_image(game_files() if a.games else basic_files()), a.force)
         print(f"wrote {a.image}. Start BASIC from its own disk, put this one in the same drive and type RUN \"MENU\".")
         return
     makedisk.store(a.image, image(), a.force)
