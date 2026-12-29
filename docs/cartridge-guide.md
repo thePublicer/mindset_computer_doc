@@ -236,6 +236,8 @@ This formats 64 KB in slot 1 for up to 4 files:
         int     0EEh
 ```
 
+The registers of the other calls are in the [BIOS Reference](bios-reference.md#files-on-a-ram-cartridge), and there is [a complete example](bios-cookbook.md#a-file-on-a-ram-cartridge) that writes a file and reads it back.
+
 - Function `19h` takes the address of the data in `ES:SI`. The *Developers Guide* says `ES:BX`, but `BL` is already the block number, and the BIOS uses `SI`.
 - For 64 KB of unformatted RAM, function `14h` reports a size of 0: its counter is 16 bits wide and starts again from zero.
 

@@ -183,7 +183,7 @@ Rules for the handler:
 - `AX`, `DX` and `DS` are already saved. Save everything else that you use. `DS` points to the BIOS data, so load your own.
 - Be quick. The *Developers Guide* plans 0.1 ms for module interrupts. The clock and the display wait meanwhile.
 
-There is room for only one handler. To be polite to other programs, read the old one, call it at the end of yours, and put it back when you leave. BIOS 1.07 has no call to read it, but both BIOSes keep it at `BBE8:3F61`, as offset and segment. We found that by disassembly.
+There is room for only one handler. To be polite to other programs, read the old one, call it at the end of yours, and put it back when you leave. BIOS 2.10 returns it in `ES:BX` with `INT EEh`, `AH=39h`. BIOS 1.07 has no call to read it, but both BIOSes keep it at `BBE8:3F61`, as offset and segment. We found that by disassembly.
 
 On the module:
 

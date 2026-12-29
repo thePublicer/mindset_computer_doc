@@ -730,6 +730,11 @@ class ReferenceCard(unittest.TestCase):
             self.assertIn("<code>%s</code> color" % register, row)
             self.assertIn("`%s` = color" % register, re.search(r"\| `%sh` \| \d+ \|.*" % call, self.bios).group(0))
 
+    def test_answers(self):
+        """Registers that this reference once had wrong."""
+        for call, words in (("1C", "Out: `AX` = state size"), ("26", "`SI` = first segment, `DI` = last segment"), ("12", "`AL` = `0`")):
+            self.assertIn(words, re.search(r"\| `%sh` \| \d+ \|.*" % call, self.bios).group(0))
+
     @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
     def test_program(self):
         source = html.unescape(re.search(r'<pre id="program">(.*?)</pre>', self.page, re.S).group(1))
@@ -739,6 +744,40 @@ class ReferenceCard(unittest.TestCase):
             subprocess.run([ASSEMBLER, "-f", "bin", "box.asm", "-o", "box.com"], cwd=d, check=True)
             with open(os.path.join(d, "box.com"), "rb") as f:
                 self.assertEqual(f.read()[-12:], struct.pack("<6H", 0xE03F, 0xEEEE, 110, 50, 100, 100))
+
+
+class Cookbook(unittest.TestCase):
+    """Every example in docs/bios-cookbook.md must build inside the frame at its start."""
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(TOOLS, "..", "docs", "bios-cookbook.md"), encoding="utf-8") as f:
+            cls.page = f.read()
+        cls.frame, *cls.examples = re.findall(r"```asm\n(.*?)```", cls.page, re.S)
+
+    def test_contents(self):
+        """The table at the top names each example once."""
+        titles = re.findall(r"^## (.*)$", self.page.split("## The Frame")[1].split("## What Has Been Tested")[0], re.M)
+        self.assertEqual(len(titles), len(self.examples))
+        top = self.page[:self.page.index("## The Frame")]
+        self.assertEqual(sorted(n.lower() for n in re.findall(r"\[([^]]+)\]\(#", top)), sorted(n.lower() for n in titles))
+
+    def test_palette(self):
+        words = re.findall(r"0([0-9A-F]{4})h", self.frame[self.frame.index("colors  dw"):])
+        self.assertEqual([int(w, 16) for w in words], list(makeimage.DEFAULT_PALETTE))
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            for number, example in enumerate(self.examples):
+                with self.subTest(example=number + 1):
+                    code, mark, data = example.partition("; data\n")
+                    source = self.frame.replace("; --- code goes here ---", code).replace("; --- data goes here ---", data)
+                    with open(os.path.join(d, "a.asm"), "w") as f:
+                        f.write("        cpu 186\n" + source)
+                    p = subprocess.run([ASSEMBLER, "-f", "bin", "a.asm", "-o", "a.com", "-l", "a.lst"], cwd=d, capture_output=True, text=True)
+                    self.assertEqual((p.returncode, p.stderr), (0, ""))
+                    with open(os.path.join(d, "a.lst")) as f:       # a 386 jump hangs an 80186
+                        self.assertNotRegex(f.read(), r"(?m)^ *\d+ +[0-9A-F]{8} 0F8[0-9A-F]")
 
 
 class StartPage(unittest.TestCase):

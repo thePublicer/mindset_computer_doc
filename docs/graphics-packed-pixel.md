@@ -113,7 +113,7 @@ Although the M1001 VDP outputs 1, 2, or 4 bpp, the **GCP hardware blitter** alre
 - **Mindset Native Linear Modes (`0–6`)** (scanlines stored sequentially `0..199` or `0..399`):
   $$\text{byte offset}(x, y) = y \times \text{stride} + \left\lfloor \frac{x \times \text{bpp}}{8} \right\rfloor$$
   $$\text{bit shift from LSB} = 8 - \text{bpp} - \bigl((x \times \text{bpp}) \bmod 8\bigr)$$
-  In double-buffered modes (`0`, `1`, `3`), Frame Buffer 2 begins at `+16,000` bytes (`0xBBE8:0000`, `dispctrl[14] = 1`).
+  In double-buffered modes (`0`, `1`, `3`), Frame Buffer 2 begins at `+16,000` bytes (`0xBBE8:0000`, `dispctrl[14] = 1`). On a Mindset II it is at `0xB000:0000`.
 
 - **IBM CGA Compatible Modes** (`dispctrl[13] = 1`, even/odd scanline banks):
   $$\text{byte offset}(x, y) = (y \bmod 2) \times \texttt{0x2000} + \left\lfloor \frac{y}{2} \right\rfloor \times 80 + \left\lfloor \frac{x \times \text{bpp}}{8} \right\rfloor$$

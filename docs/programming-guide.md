@@ -19,6 +19,8 @@ The [C Starter Kit](c-starter-kit.md) is a small game library with an example ga
 
 > **Assembly with Yasm or NASM:** `cpu 186` does not stop Yasm from turning a conditional jump to a distant label into a 386 instruction (`0F 8x`), which hangs an 80186. Jump around a plain `jmp` instead, and look for `0F8` in a listing (`-l`).
 
+> **In assembly:** the [BIOS Cookbook](bios-cookbook.md) has 16 short, tested examples for drawing, text, sprites, movement, mouse, joystick, sound and more.
+
 ### `mindset-c` Libraries
 
 | Library | Header | Coverage |
@@ -150,7 +152,7 @@ void __far vblank_handler(void) {
 /* mindset_gfx_set_display_int_address(0); */
 ```
 
-> **Graphics modes only:** The BIOS never calls this handler in character modes, so a DOS program waiting on it from the text screen hangs. For a 60 Hz tick in any mode, hook the late VBLANK vector (`INT 0Dh`) with DOS `AH=35h`/`25h`, count, and jump to the old handler ([`tools/mindset.py`](../tools/mindset.py) does this).
+> **Graphics modes only:** BIOS 1.07 never calls this handler in character modes (BIOS 2.10 does), so a DOS program waiting on it from the text screen hangs. For a 60 Hz tick in any mode, hook the late VBLANK vector (`INT 0Dh`) with DOS `AH=35h`/`25h`, count, and jump to the old handler ([`tools/mindset.py`](../tools/mindset.py) does this).
 
 > **Timing Tip:** By default, the Display Interrupt fires on scanline `199` (early VBlank), giving ~1 ms before Late VBlank (`INT1`), which is when the BIOS commits `SET PALETTE` and `SWITCH ACTIVE BUFFER` updates flicker-free.
 

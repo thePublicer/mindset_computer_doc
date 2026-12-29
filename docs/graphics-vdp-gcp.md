@@ -27,7 +27,7 @@ All native Mindset modes store scanlines **linearly** from top (row `0`) to bott
 | **`5`** | `320 × 400` | 2 bpp | 4 | 80 B | 32,000 B | Single only | Yes |
 | **`6`** | `640 × 400` | 1 bpp | 2 | 80 B | 32,000 B | Single only | Yes |
 
-> **Double Buffering:** In modes `0`, `1`, and `3`, each frame buffer uses ≤ 16,000 bytes, so the 32 KB VRAM (`0xB8000–0xBFFFF`) splits into **Frame Buffer 1** (`0xB800:0000`, offset `0`) and **Frame Buffer 2** (`+16,000` bytes / `+8,000` words, segment `0xBBE8:0000`). Use `INT EFh / AH=0Eh` (`GET BUFFER INFO`) to query exact buffer segments and `INT EFh / AH=11h` (`SWITCH ACTIVE BUFFER`) to flip cleanly at late VBlank.
+> **Double Buffering:** In modes `0`, `1`, and `3`, each frame buffer uses ≤ 16,000 bytes, so the 32 KB VRAM (`0xB8000–0xBFFFF`) splits into **Frame Buffer 1** (`0xB800:0000`, offset `0`) and **Frame Buffer 2** (`+16,000` bytes / `+8,000` words, segment `0xBBE8:0000`). On a Mindset II, BIOS 2.10 puts the second one at `0xB000:0000`, so do not use a fixed address. Use `INT EFh / AH=0Eh` (`GET BUFFER INFO`) to query exact buffer segments and `INT EFh / AH=11h` (`SWITCH ACTIVE BUFFER`) to flip cleanly at late VBlank.
 
 > **Mindset II (`M1500`) Note:** With 128 KB VRAM, Mindset II adds a primary `640 × 400` 4-color **double-buffered** mode.
 

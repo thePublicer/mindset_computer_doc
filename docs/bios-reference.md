@@ -120,39 +120,65 @@ Select function in register `AH`:
 | `05h` | 5 | **Get Destination Buffer** | Out: `CX` = width, `DX` = height, `ES:BX` = buffer ptr |
 | `06h` | 6 | **Set Write Mask** | `BX` = 16-bit write mask (`1` = allow dest bit write, `0` = protect) |
 | `07h` | 7 | **Get Write Mask** | Out: `BX` = current 16-bit write mask |
-| `08h` | 8 | **BLT Copy** | `AL` = BLT ID, `CX` = count `N`, `DX` = flags (bit 0=src B→T, 1=dst B→T, 2&3=R→L, 4=Fast BLT), `SI` = X-origin, `DI` = Y-origin, `ES:BX` → array/list of 20-byte (or 22-byte linked) parameter blocks |
+| `08h` | 8 | **BLT Copy** | `AL` = BLT ID, `CX` = count `N`, `DX` = [direction](#direction-of-a-copy), bit 4 = fast BLT, `SI` = X-origin, `DI` = Y-origin, `ES:BX` → array of 20-byte parameter blocks (linked list: 22 bytes) |
 | `09h` | 9 | **BLT Copy Word** | `AL` = BLT ID, `CX` = count `N`, `SI` = X-origin, `DI` = Y-origin, `ES:BX` → 10-byte blocks `{pattern, x, y, width, height}` |
 | `0Ah` | 10 | **Set Palette** | `AL` = border color index (`0–15`), `CX` = count (`0–16`), `DX` = start index (`0–15`), `ES:BX` → 16-bit dual Monitor/TV palette words |
 | `0Bh` | 11 | **Get Palette** | `CX` = count, `DX` = start index, `ES:BX` → output buffer; Out: `AL` = border index |
 | `0Ch` | 12 | **BLT Polypoint** | `AL` = BLT ID, `CX` = count `N`, `DH` = color, `SI`/`DI` = origin, `ES:BX` → 4-byte `{x, y}` points |
 | `0Dh` | 13 | **BLT Polyline** | `AL` = BLT ID, `CX` = count `N`, `DH` = color, `DL` = `0` joins all points, `1` draws a line for each pair, `SI`/`DI` = origin, `ES:BX` → 4-byte `{x, y}` coordinates |
-| `0Eh` | 14 | **Get Buffer Info** | Out: `BX` = FB1 segment, `DX` = FB2 segment, `CX` = size in bytes of each buffer (single-buffer modes use `2 × CX` at `BX:0`) |
-| `0Fh` | 15 | **Set Display Int Address** | `ES:BX` = `FAR` ISR pointer (`0:0` to disable). Must return with `RETF`. **Only called in graphics modes**, never in character modes |
+| `0Eh` | 14 | **Get Buffer Info** | Out: `BX` = FB1 segment, `DX` = FB2 segment, `CX` = size in bytes of each buffer. BIOS 1.07: `B800h`, `BBE8h`, `3E80h` (single-buffer modes use `2 × CX` at `BX:0`). BIOS 2.10: `B800h`, `B000h`, `7D00h`. The answer is the same in all modes |
+| `0Fh` | 15 | **Set Display Int Address** | `ES:BX` = `FAR` ISR pointer (`0:0` to disable). Must return with `RETF`. Called 60 times a second. BIOS 1.07 **only calls it in graphics modes**, BIOS 2.10 in character modes too |
 | `10h` | 16 | **Get Display Int Address** | Out: `ES:BX` = current display ISR pointer |
 | `11h` | 17 | **Switch Active Buffer** | Flips displayed/hidden frame buffers on next late VBlank (double-buffered modes only) |
-| `12h` | 18 | **Set Collision Pattern** | `BL` = pixel pattern, `BH` = don't-care bitmask (`0` = ignore bit) |
-| `13h` | 19 | **Get Collision Pattern** | Out: `BL` = pattern, `BH` = mask |
+| `12h` | 18 | **Set Collision Pattern** | `AL` = `0`: a collision is a pixel **with** this color; any other value: a pixel with **another** color. `BL` = pixel pattern, `BH` = the bits that count (`0` = ignore bit) |
+| `13h` | 19 | **Get Collision Pattern** | Out: `AL` = `0` or `1`, `BL` = pattern, `BH` = mask |
 | `14h` | 20 | **Set Clip Rectangle** | `SI` = X-left, `DI` = X-right, `CX` = Y-top, `DX` = Y-bottom (inclusive pixels) |
 | `15h` | 21 | **Get Clip Rectangle** | Out: `SI` = left, `DI` = right, `CX` = top, `DX` = bottom |
-| `16h` | 22 | **Set Collision/Clip/Done Detect** | `AL` = enable flags (bit 0=clip, 1=collision, 2=GCP-done), `ES:BX` = `FAR` ISR (`0:0` for polling via `18h`). ISR receives `AL`=ID, `CX`=group #, `AH` bit 3=clip, 4=collision, 6=done |
+| `16h` | 22 | **Set Collision/Clip/Done Detect** | `AL` = enable flags (bit 0=clip, 1=collision, 2=GCP-done), `ES:BX` = `FAR` ISR (`0:0` for polling via `18h`). The ISR receives `AL`=ID, `CX`=group number (from 1), `AH` bit 3=clip, 4=collision, 6=done, and returns with `RETF`. A clip gives a call of its own, before the one for done |
 | `17h` | 23 | **Get Collision/Clip/Done Detect** | Out: `AL` = flags, `ES:BX` = ISR pointer |
 | `18h` | 24 | **GCP Wait** | Blocks until GCP idle; Out: `AL` = BLT ID, `BX` = 16-bit collision mask, `CX` = 16-bit clip mask (1 bit per group for `N ≤ 16`) |
 | `19h` | 25 | **BLT Polygon** | `AL` = BLT ID, `CX` = vertex count, `DL` = even color, `DH` = odd color (`(x+y)` dithering), `SI`/`DI` = origin, `ES:BX` → `{x, y}` vertices |
 | `1Ah` | 26 | **BLT Filled Ellipses** | `AL` = BLT ID, `CX` = count, `DL`/`DH` = even/odd colors, `SI`/`DI` = origin, `ES:BX` → 16-byte ellipse/sector blocks |
 | `1Bh` | 27 | **BLT Hollow Ellipses** | Same as `1Ah` for outlines/arcs (`DH` = color, `DL` ignored) |
-| `1Ch` | 28 | **Save GCP** | `AL` = `1` to save state to `ES:BX`, `0` to query required byte size; Out: `CX` = state size in bytes |
+| `1Ch` | 28 | **Save GCP** | `AL` = `1` to save state to `ES:BX`, `0` to query required byte size; Out: `AX` = state size in bytes (72). `CX` does not change |
 | `1Dh` | 29 | **Restore GCP** | `ES:BX` = saved GCP state buffer |
 | `1Eh` | 30 | **Fill Dest Buffer** | `BX` = 16-bit fill word (fills entire dest buffer fast, ignoring transfer mode & clip rect) |
 | `1Fh` | 31 | **Set Font Pointer** | `ES:BX` → [Font descriptor](graphics-vdp-gcp.md#font-descriptor) (fixed or proportional, nominal W/H, bitmap width/ptr, first/last ASCII) |
 | `20h` | 32 | **Get Font Pointer** | Out: `ES:BX` → current font descriptor |
-| `21h` | 33 | **BLT String** | Set a font first (`1Fh`), or nothing appears. `AL` = BLT ID, `CH` = string count, `CL` = characters to skip at the start of each string, `DL` = color (repeated through the byte, e.g. `0xEE`), `DH` = direction (`0` L→R, `1` R→L, `2` T→B, `3` B→T), `SI`/`DI` = origin, `ES:BX` → 10-byte string descriptor blocks |
-| `22h` | 34 | **Set Param Block Mode** | `AL` = `0` contiguous array, `1` linked list (terminated by `0xFFFF` next-offset word) |
+| `21h` | 33 | **BLT String** | Set a font first (`1Fh`), or nothing appears. `AL` = BLT ID, `CH` = string count, `CL` = characters to skip at the start of each string, `DL` = color (repeated through the byte, e.g. `0xEE`), `DH` = direction (`0` L→R, `1` R→L, `2` T→B, `3` B→T; x and y are where the first character goes), `SI`/`DI` = origin, `ES:BX` → 10-byte string descriptor blocks |
+| `22h` | 34 | **Set Param Block Mode** | `AL` = `0` contiguous array, `1` linked list: after each block comes a word with the offset of the next one, `0xFFFF` = the last |
 | `23h` | 35 | **Get Param Block Mode** | Out: `AL` = `0` contiguous, `1` linked list |
 | `24h` | 36 | **Get GCP Status** | Out: `BX` = status (bit 0=GCP idle, bit 1=system, bit 2=collision detected) |
 | `25h` | 37 | **Get Char Bitmap Address** | Out: `ES` = segment, `SI` = offset of ASCII `0–127`, `DI` = offset of ASCII `128–255` |
-| `26h` | 38 | **Get BLT Memory Bounds** | Out: `AL` = all-memory flag, `BX` = first segment, `DX` = last segment available to GCP |
+| `26h` | 38 | **Get BLT Memory Bounds** | Out: `AL` = all-memory flag, `SI` = first segment, `DI` = last segment available to GCP. Always `0`, `0000h` and `FFFFh` |
 
-The registers of `00h` (colors), `02h`, `06h`, `08h`, `09h`, `0Ah`–`0Dh`, `14h`, `19h`–`1Bh`, `1Fh` and `21h` were tried in Mindset_Rust on BIOS 1.07 and 2.10. Until 29 December 2026, this table had `DH` and `DL` the wrong way round for points and lines.
+### Direction of a Copy
+
+For `08h`, when the picture and its new place overlap in the same buffer. Moving up or to the left needs nothing special.
+
+| `DX` | Copies | Use it to move |
+| :---: | :--- | :--- |
+| `0` | From the top left | Up, left, and all copies that do not overlap |
+| `3` | From the bottom | Down |
+| `0Ch` (12) | From the right | To the right |
+
+- Add `10h` for a fast BLT.
+- Bit 0 is the direction for the picture, bit 1 for the screen. One of them alone (`1` or `2`) turns the picture upside down.
+- Bits 2 and 3 alone (`4`, `8`) do not mirror a picture. They leave the pixels inside each word as they are, and the BIOS versions differ.
+- **Do not use `0Fh`:** BIOS 1.07 copies the wrong lines. BIOS 2.10 does it right. To move down and to the right, `3` is enough.
+
+### What Was Tried
+
+Every call in this table was tried in Mindset_Rust on BIOS 1.07 and 2.10, on 29 December 2026. Nothing was tried on a real Mindset. Mistakes that were in this table until then:
+
+- `0Ch`, `0Dh`: `DH` and `DL` were the wrong way round
+- `0Eh`: The other address on a Mindset II was missing
+- `0Fh`: BIOS 2.10 calls the routine in character modes too
+- `12h`: `AL` was missing
+- `1Ch`: The size is in `AX`, not `CX`
+- `26h`: The segments are in `SI` and `DI`, not `BX` and `DX`
+
+Short programs to copy: [BIOS Cookbook](bios-cookbook.md).
 
 A short version to print: [Quick Reference Card](https://thepublicer.github.io/mindset_computer_doc/docs/quick-reference.html).
 
@@ -164,15 +190,15 @@ Select function in register `AH`:
 
 | `AH` (Hex) | Category | Command | Summary |
 | :---: | :--- | :--- | :--- |
-| `00h` | Display / TTY | **Write TTY String** | Write `CX` chars at `ES:SI` to page `BH` (color/XOR in `BL`) |
-| `01h` | Display / TTY | **Write TTY String w/ Attributes** | Write `CX` chars at `ES:SI` to page `BH` with attribute/color `BL` |
+| `00h` | Display / TTY | **Write TTY String** | Write `CX` chars at `ES:SI` from the cursor on, page `BH`. Control characters work. In character modes the text keeps the attribute that is on the screen; `BL` is the color in graphics modes |
+| `01h` | Display / TTY | **Write TTY String w/ Attributes** | The same, with the attribute `BL` in character modes too (`70h` = reverse) |
 | `02h` | Display | **Set Display Device** | `AL` bit 0: `0`=TV, `1`=Monitor; bit 1: `0`=Color TV, `1`=B&W TV; reloads palette |
 | `03h` | Display | **Set Screen Position** | `AL` = `{Y[3:0], X[3:0]}` position within border (`0x00` top-left .. `0xFF` bottom-right) |
 | `04h` | Display | **Get Screen Position** | Out: `AL` = `{Y[3:0], X[3:0]}` |
 | `05h` | Display | **Set Cursor Shape** | `ES:SI` → 8-byte `8×8` bitmap XORed onto text cell (~4 Hz blink) |
 | `06h` | Display | **Set Display Sync Features** | `AL` bit 0=Genlock enable, bit 2=Interlaced sync (200 lines doubled to 400), bit 3=Fixed phase |
 | `07h` | Display | **Set Display Interrupt** | `AL` = scanline (`0–199`, default `199`); `BL` = diagnostic marker line enable |
-| `08h` | RTC | **RT Clock Enable Wake-up/Alarm** | `AL` bit 1=wake-up enable, bit 2=alarm IRQ enable |
+| `08h` | RTC | **RT Clock Enable Wake-up/Alarm** | `AL` bit 1=wake-up enable (not tried), bit 2=alarm IRQ enable |
 | `09h` | RTC | **RT Clock Get Wake-up/Alarm Status** | Out: `AL` = wake-up/alarm enable flags |
 | `0Ah` | RTC | **RT Clock Set Status** | `AL` = `0` valid, `1` invalid |
 | `0Bh` | RTC | **RT Clock Get Status** | Out: `AH` = `0` valid, `1` invalid (was unplugged / power fail) |
@@ -182,42 +208,81 @@ Select function in register `AH`:
 | `0Fh` | RTC | **RT Clock Set Date** | In: `BL`=dow, `BH`=day, `CL`=month, `CH`=year |
 | `10h` | RTC | **RT Clock Read Alarm** | Out: `BL`=sec, `BH`=min, `CL`=hour |
 | `11h` | RTC | **RT Clock Set Alarm** | In: `BL`=sec, `BH`=min, `CL`=hour |
-| `12h` | RTC | **RT Clock Set Int** | `ES:BX` = `FAR` alarm ISR (`0:0` disables; return via `RETF`) |
-| `14h` | Cartridge | **ROM/RAM Cart Status** | Returns cartridge operational info & configures hardware wait states (call before use!) |
-| `15h` | Cartridge | **RAM Cart Format** | Formats a battery-backed RAM cartridge directory (128/256/512-byte blocks) |
-| `16h` | Cartridge | **RAM Cart Get Entry** | Reads a 20-byte file directory entry |
-| `17h` | Cartridge | **RAM Cart Put Entry** | Writes a 20-byte file directory entry (bytes `0–17`) |
-| `18h` | Cartridge | **RAM Cart Read** | Reads blocks from a RAM cartridge file |
-| `19h` | Cartridge | **RAM Cart Write** | Writes/allocates blocks in a RAM cartridge file |
-| `1Ah` | Cartridge | **RAM Cart Delete Block** | Frees blocks from a RAM cartridge file |
+| `12h` | RTC | **RT Clock Set Int** | `ES:BX` = `FAR` alarm ISR (`0:0` disables; return via `RETF`). Set the time with `11h` and switch it on with `08h`, `AL` = `4` |
+| `14h` | Cartridge | **ROM/RAM Cart Status** | `AL` = slot (`0` = 1, left; `1` = 2, right). Configures the hardware wait states: call it before you use a cartridge. Out: `ES` = segment, `AX` = `1` if the cartridge has a header (`CX` = flags, `SI` = size), `0` if not (`SI` = size found). [More](#files-on-a-ram-cartridge) |
+| `15h` | Cartridge | **RAM Cart Format** | `AL` = slot, `BL` = blocks − 1, `BH` = files, `CX` = flags, `DX` = block size (128, 256 or 512), `SI` = size in 4 KB steps. **Erases the directory** |
+| `16h` | Cartridge | **RAM Cart Get Entry** | `AL` = slot, `BH` = file (from 0), `ES:SI` → room for 20 bytes. Out: `AX` = `0`, or `1` if there is no such entry |
+| `17h` | Cartridge | **RAM Cart Put Entry** | The same, writes bytes `0–17` from `ES:SI` |
+| `18h` | Cartridge | **RAM Cart Read** | `AL` = slot, `BH` = file, `BL` = first block, `CL` = blocks, `ES:SI` → room. Out: `CX` = blocks read, `AX` = `0`, `1` no such file, `2` end of file |
+| `19h` | Cartridge | **RAM Cart Write** | The same, writes from `ES:SI` and makes the file longer. Out: `CX` = blocks written, `AX` = `0`, `1` no such file, `3` cartridge full |
+| `1Ah` | Cartridge | **RAM Cart Delete Block** | `AL` = slot, `BH` = file, `BL` = first block, `CL` = blocks (`0` = to the end). Later blocks move up. Out: `CX` = blocks deleted, `AX` as for `18h` |
 | `1Fh` | Input | **Joystick / Mouse I/O** | Out: `AL`/`AH` = Port A/B active-low switches (`0`..`5`: U/D/L/R/B1/B2); `BX`/`CX` = Port A `dX`/`dY`; `DX`/`SI` = Port B `dX`/`dY`. With a mouse in the port, bits `0`–`3` carry its movement and are all `0` at rest, so do not read them as directions |
-| `20h` | System | **Get Module ID Table** | Out: `AX` = on-board CSP I/O addr, `CX` = slot count, `DX` = Slot 0 I/O base (`0x8080`), `ES:BX` → Module ID byte table |
+| `20h` | System | **Get Module ID Table** | Out: `AX` = on-board CSP I/O addr (`0x8282`), `CX` = number of slots (always 6), `DX` = Slot 0 I/O base (`0x8080`), `ES:BX` → one byte for each slot, `0` = empty |
 | `21h` | System | **Set Power Off** | Powers down the Mindset system (keeps RTC trickle charge active) |
 | `22h` | System | **Set LEDs** | `AL` bit 0=Green LED, bit 1=Yellow LED (`1`=on, `0`=off) |
-| `23h` | Printer | **Print String** | `CX` = length, `DX` = printer module (`0–2`), `ES:SI` → string; Out: `AH` = status |
+| `23h` | Printer | **Print String** | `CX` = length, `DX` = printer module (`0–2`), `ES:SI` → string; Out: `AH` = status, as from `INT 17h`. Without a printer: `C8h` |
 | `24h` | Sound | **Set Sound Mode** | `AL` = CSP (`1`=on-board, `2`=stereo, `3`=both), `BL` = mode (`1`,`2`,`4`,`8`) |
 | `25h` | Sound | **Set Sound Registers** | `AL` = CSP, `BX`/`CX` = update bitmasks, `ES:SI` → 26- or 52-byte register table |
 | `26h` | Sound | **Sound Data** | Mode 4 direct DAC output: `AL` = CSP, `BL` = on-board byte, `BH` = stereo byte |
-| `27h` | Sound | **Stereo Module Check** | Out: `AL = 2` if Stereo Sound Module installed, `0` otherwise |
+| `27h` | Sound | **Stereo Module Check** | Out: `AL` = `2` if Stereo Sound Module installed, `0` otherwise. `AH` changes too |
 | `28h` | RS-232 | **Send Character** | `DX` = port, `AL` = char (waits if output buffer full) |
-| `29h` | RS-232 | **Get Character** | `DX` = port; Out: `AL` = char, `AH` = line status |
+| `29h` | RS-232 | **Get Character** | `DX` = port; **waits** until there is one. Out: `AL` = char, `AH` = line status |
 | `2Ah` | RS-232 | **Send String** | `DX` = port, `CX` = length, `ES:BX` → string |
-| `2Bh` | RS-232 | **Get Buffer Status** | `DX` = port; Out: `AH` = status flags, `BX` = empty input space, `CX` = empty output space |
-| `2Ch` | RS-232 | **Set Input Buffer** | `DX` = port, `CX` = size, `ES:BX` → word buffer (data + status per char) |
-| `2Dh` | RS-232 | **Set Output Buffer** | `DX` = port, `CX` = size, `ES:BX` → byte buffer |
+| `2Bh` | RS-232 | **Get Buffer Status** | `DX` = port; Out: `AH` bit 0 = input buffer empty, bit 1 = output buffer full, `BX` = empty input space, `CX` = empty output space |
+| `2Ch` | RS-232 | **Set Input Buffer** | `DX` = port, `CX` = size in words, `ES:BX` → word buffer (data + status per char). It holds one character less than its size |
+| `2Dh` | RS-232 | **Set Output Buffer** | `DX` = port, `CX` = size in bytes, `ES:BX` → byte buffer |
 | `2Eh` | RS-232 | **Set Comm Control** | `DX` = port, `AL` = DTR/RTS flags, `BL` = RX/TX interrupt enables |
 | `2Fh` | RS-232 | **Get Comm Control** | `DX` = port; Out: `AL` = DTR/RTS, `BL` = RX/TX enables |
-| `30h` | RS-232 | **Get Modem Status** | Out: `AL` = installed 300/1200-baud modem presence & port indices |
+| `30h` | RS-232 | **Get Modem Status** | Out: `AH` = number of serial ports; `AL` bit 2 = module `5Fh` is there, its port in bits 3–4; bit 5 = module `3Fh`, its port in bits 6–7 |
 | `31h` | RS-232 | **Set Comm Break** | `DX` = port, `AL` = break enable (`1` on, `0` off) |
 | `32h` | System | **Set Auxiliary Output Port** | `AL` = `1` on / `0` off (external device control line) |
 | `33h` | System | **Set Module Int** | `ES:BX` = `FAR` ISR for expansion module IRQs (`0:0` disables; `RETF`) |
-| `34h` | Timer | **Set System Timer Rate** | `CX` = number of 2.5 ms ticks per timer interrupt |
-| `35h` | Timer | **Get System Timer Rate** | Out: `CX` = current 2.5 ms tick multiplier |
+| `34h` | Timer | **Set System Timer Rate** | `CX` = number of 2.5 ms ticks per timer interrupt. The start value (18.2 a second) is close to 22 |
+| `35h` | Timer | **Get System Timer Rate** | Out: `CX` = current 2.5 ms tick multiplier, rounded down: `21` before any change |
 | `36h` | Beeper | **Enable/Disable Beeper** | `AL` = `1` enable, `0` disable |
-| `37h` | Beeper | **Check Beeper Enable** | Out: `AL` = `1` enabled, `0` disabled |
+| `37h` | Beeper | **Check Beeper Enable** | Out: `AL` = `1` enabled, `0` disabled. This is a setting of the user, so it can be `0` |
 | `38h` | Beeper | **Set Beeper** | `AL` = `1` on, `0` off (if enabled) |
 
-BIOS v2.10 (Mindset II) accepts functions up to `42h`. Of the new ones, `39h` returns the module interrupt handler in `ES:BX` (the counterpart of `33h`), and `3Ch`/`3Dh` appear to return the RS-232 input and output buffers. These functions were found by disassembly and have not been tried.
+### Files on a RAM Cartridge
+
+`15h` makes a header, a list of blocks and a directory. `16h` to `1Ah` then work with files, by number.
+
+| `CX` for `15h` | Meaning |
+| :---: | :--- |
+| Bit 1 | RAM |
+| Bit 5 | One wait state |
+| Bit 8 | With files. Without it, only the first 8 bytes are written |
+
+A directory entry has 20 bytes. Bytes 0 to 17 are yours: name, date and size as on an MS-DOS disk. The BIOS keeps the number of blocks in byte 18 and the first block in byte 19, and `17h` does not change them.
+
+- The block number is in `BL` and the data in `ES:SI`. The *Developers Guide* says `ES:BX`.
+- `14h` finds the size of a cartridge without a header by writing to it and putting the old contents back.
+- A complete example: [BIOS Cookbook](bios-cookbook.md#a-file-on-a-ram-cartridge).
+
+### Calls of BIOS 2.10 Only
+
+BIOS 2.10 (Mindset II) accepts functions up to `42h`.
+
+- `39h`: `ES:BX` = the module interrupt handler, the counterpart of `33h`
+- `3Ch`: `ES:BX` = the RS-232 input buffer of port `DX`, `CX` = its size
+- `3Dh`: the same for the output buffer
+- `40h`: `AX` = `0A02h`, probably the BIOS version, 2.10. BIOS 1.07 leaves `AX` alone
+
+These four were tried. `41h` and `42h` change the display. We have only read a part of their code.
+
+### What Was Tried
+
+In Mindset_Rust, on BIOS 1.07 and 2.10, on 29 December 2026. Nothing was tried on a real Mindset.
+
+| Calls | Tried |
+| :--- | :--- |
+| `00h`–`04h`, `06h`, `08h`–`12h`, `14h`–`1Ah`, `1Fh`–`21h`, `24h`–`2Fh`, `34h`–`38h` | Yes. The serial calls with a plug that sends everything back |
+| `05h`, `07h`, `22h`, `32h` | Only read in the code of BIOS 1.07. We did not look at their effect |
+| `23h`, `30h`, `31h`, `33h` | Only a part. Printer, modem and interrupts of modules are not in the emulator |
+| `13h`, `1Eh` | They do nothing |
+| `1Bh`, `1Ch` | Not tried. They take their input from the stack, and seem to be for the BIOS itself |
+
+Mistakes that were in this table until then: `30h` answers in `AH` too, `35h` starts at 21, and the registers of `14h` to `1Ah` were missing.
 
 ---
 

@@ -62,7 +62,7 @@ i { display: inline-block; width: 1.5em; height: .85em; margin-right: .4em; bord
 <tr><td><code>6</code></td><td>640×400</td><td>2</td><td>1</td><td>80</td><td>1, flickers</td></tr>
 </tbody></table>
 <p>Start with <code>AX</code> = <code>0002h</code> for mode 2, <code>INT EFh</code>. Back to text: <code>AX</code> = <code>0003h</code>, <code>INT 10h</code>.</p>
-<p>A dot is in the byte at <code>B800:0000</code> + y × bytes a line + x × bits ÷ 8. The left dot is in the highest bits. The second picture starts at <code>BBE8:0000</code>. Keep off <code>B800:7D00</code> and up.</p>
+<p>A dot is in the byte at <code>B800:0000</code> + y × bytes a line + x × bits ÷ 8. The left dot is in the highest bits. The second picture starts at <code>BBE8:0000</code>, on a Mindset II at <code>B000:0000</code>: ask <code>0Eh</code>. Keep off <code>B800:7D00</code> and up.</p>
 <p>Wait for the graphics chip (<code>18h</code>) before you write to the screen yourself.</p>
 </section>
 <section><h2>A good palette for 16 colors</h2>
@@ -113,16 +113,16 @@ i { display: inline-block; width: 1.5em; height: .85em; margin-right: .4em; bord
 <tr><td><code>02</code></td><td>Set transfer mode</td><td><code>BH</code> 1 = color 0 is see-through; <code>BL</code> 0 copy, 1 AND, 2 OR, 3 XOR, 4 to 7 the same with NOT</td></tr>
 <tr><td><code>04</code></td><td>Draw into memory</td><td><code>ES:BX</code> where, <code>CX</code> bytes a line, <code>DX</code> lines</td></tr>
 <tr><td><code>06</code></td><td>Set write mask</td><td><code>BX</code>: only bits with 1 change</td></tr>
-<tr><td><code>08</code></td><td><b>Copy</b> pictures</td><td><code>CX</code>, <code>DX</code> 0 (or direction; 10h = fast), list</td></tr>
+<tr><td><code>08</code></td><td><b>Copy</b> pictures</td><td><code>CX</code>, <code>DX</code> 0 (3 to move down, 0Ch to move right; +10h = fast), list</td></tr>
 <tr><td><code>09</code></td><td><b>Box</b></td><td><code>CX</code>, list</td></tr>
 <tr><td><code>0A</code></td><td>Set palette</td><td><code>AL</code> border, <code>CX</code> how many, <code>DX</code> first, <code>ES:BX</code> words</td></tr>
 <tr><td><code>0B</code></td><td>Get palette</td><td><code>CX</code>, <code>DX</code>, <code>ES:BX</code> → <code>AL</code> border</td></tr>
 <tr><td><code>0C</code></td><td>Points</td><td><code>CX</code>, <code>DH</code> color, list</td></tr>
 <tr><td><code>0D</code></td><td>Lines</td><td><code>CX</code> points, <code>DH</code> color, <code>DL</code> 0 = joined, 1 = pairs, list</td></tr>
 <tr><td><code>0E</code></td><td>Get pictures</td><td>→ <code>BX</code>, <code>DX</code> segments of 1 and 2, <code>CX</code> bytes</td></tr>
-<tr><td><code>0F</code></td><td>Call me every frame</td><td><code>ES:BX</code> routine, ends with <code>RETF</code>; 0:0 = stop. Graphics modes only</td></tr>
+<tr><td><code>0F</code></td><td>Call me every frame</td><td><code>ES:BX</code> routine, ends with <code>RETF</code>; 0:0 = stop. BIOS 1.07: graphics modes only</td></tr>
 <tr><td><code>11</code></td><td>Show the other picture</td><td>At the end of the frame</td></tr>
-<tr><td><code>12</code></td><td>Collision color</td><td><code>BL</code> color, <code>BH</code> bits that count</td></tr>
+<tr><td><code>12</code></td><td>Collision color</td><td><code>AL</code> 0 (other: all but this color), <code>BL</code> color, <code>BH</code> bits that count</td></tr>
 <tr><td><code>14</code></td><td>Clip</td><td><code>SI</code> left, <code>DI</code> right, <code>CX</code> top, <code>DX</code> bottom</td></tr>
 <tr><td><code>16</code></td><td>Watch for clip, collision, end</td><td><code>AL</code> bits 0, 1, 2; <code>ES:BX</code> routine or 0:0</td></tr>
 <tr><td><code>18</code></td><td><b>Wait</b> until it is done</td><td>→ <code>BX</code> collisions, <code>CX</code> clipped, a bit each</td></tr>
