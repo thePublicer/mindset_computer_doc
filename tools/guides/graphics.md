@@ -100,11 +100,12 @@ Open `spriteeditor.html` in a web browser, or choose it on the start page, `star
 | Try it | The same program, at once in the [browser emulator](../../docs/emulator-guide.md#in-the-browser) |
 | Save .COM | A program that shows the sprite moving, the same as from `animate.py` |
 | Save .ASM, Save .H | Colors and dots, for assembly or C. Several pictures also get their timing |
-| Save .BAS | A program for the [Mindset's own BASIC](../../docs/basic-guide.md#objects-sprites-that-move-by-themselves) that makes a moving object, with up to 8 pictures. A bouncing sprite only goes from side to side there |
+| For BASIC, *One object* | A program for the [Mindset's own BASIC](../../docs/basic-guide.md#objects-sprites-that-move-by-themselves) that makes a moving object, with up to 8 pictures. A bouncing sprite only goes from side to side there |
+| For BASIC, *Many sprites at once* | Up to 32 sprites that your BASIC program [moves with one line](../../docs/basic-guide.md#many-sprites-at-once). Save both files: `.SPR` holds the pictures and a small machine program, `.BAS` is an example |
 | Save .PNG | All pictures side by side, for `animate.py --sheet` or another program |
 | Save project | A `.json` file that the editor can open again |
 
-`Save .BAS` is text. Copy it to a disk with [`makedisk.py`](disks-and-cable.md), start BASIC and type `RUN "FISH"`. It draws each picture once before the object starts, which takes a few seconds.
+The `.BAS` files are text. Copy them to a disk with [`makedisk.py`](disks-and-cable.md), start BASIC and type `RUN "FISH"`. *One object* draws each picture once before it starts, which takes a few seconds.
 
 The sprite's 16, 4 or 2 colors are those of the whole screen. If your background needs some of them, leave them unused in the sprite. *Colors from a project* takes the 16 colors of a level or of another sprite; each dot keeps the nearest one.
 

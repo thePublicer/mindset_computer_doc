@@ -413,17 +413,22 @@ var Mindset = (function () {
     const code = [0x1E06, 0xBB07, 0, n << 8 | 0xB9, 0x3100, 0xB8D2, 0x0A00, 0xEFCD, 0xCB07].map(signed);
     return [`REM ${up}: FOR MINDSET BASIC. NEEDS ${up}.PIC`,
       `KEY OFF:SCREEN ${BASIC[sprite ? mode : v.mode]}:CLS:I=0:ADR%=0:D$="":K$=""`,
-      `DIM P%(${n - 1}),Q%(8)` + (sprite ? `,A%(${stride(v) * v.height / 2 + 1})` : ""),
+      `DIM P%(${n - 1}),Q%(8)` + (sprite ? `,A%(${arrayData(v).length / 2 - 1})` : ""),
       `FOR I=0 TO ${n - 1}:READ P%(I):NEXT:FOR I=0 TO 8:READ Q%(I):NEXT`,
       "Q%(2)=VARPTR(P%(0)):ADR%=VARPTR(Q%(0)):CALL ADR%:ON ERROR GOTO 200", ...show, "K$=INPUT$(1):PALETTE:SCREEN 0:END",
       ...[...cut(all, 8), code].map(d => "DATA " + d.join(","))].map((l, i) => `${10 + i * 10} ${l}\r\n`).join("")
       + `200 ' not on this drive: look on A: and then on B:\r\n210 IF D$<>"B:" THEN D$=CHR$(65-(D$="A:"))+":":RESUME 60\r\n`
       + "220 PALETTE:SCREEN 0:ON ERROR GOTO 0\r\n";
   }
+  const low = n => [n & 255, n >> 8];
+  function arrayData(v) {                    // as GET fills an array
+    const data = [...low(v.width * v.bpp), ...low(v.height), ...pack(v)];
+    while (low(data.length).includes(0x1A)) data.push(0, 0);      // BLOAD hangs if the length has a byte 1Ah
+    return data;
+  }
   function toPic(v) {
-    const sprite = v.mode === undefined, low = n => [n & 255, n >> 8], pixels = pack(v);
-    const start = sprite ? [...low(v.width * v.bpp), ...low(v.height)] : [];
-    return Uint8Array.from([0xFD, ...low(sprite ? 0 : 0xB800), 0, 0, ...low(start.length + pixels.length), ...start, ...pixels, 0x1A]);
+    const sprite = v.mode === undefined, data = sprite ? arrayData(v) : pack(v);
+    return Uint8Array.from([0xFD, ...low(sprite ? 0 : 0xB800), 0, 0, ...low(data.length), ...data, 0x1A]);
   }
   return {MODES, toBasic, toPic, RGBI, screen, sprite, clearCorner, choosePalette, toCom, toHeader, toAsm, shown, parts, expand, word, monitorWord};
 })();

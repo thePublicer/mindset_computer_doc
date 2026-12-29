@@ -92,6 +92,23 @@ So INT 2Fh, AH=12h is the last thing it asked for. Nothing useful is installed t
 
 **No mouse:** a program that hangs at `INT 33h` wants a mouse driver. Give it the [one below](#mouse-driver-for-pc-programs). If you have no mouse, the guard answers that there is none. [`examples/nomouse.asm`](../examples/nomouse.asm) does only that, in 16 bytes.
 
+### Hang finder in the browser
+
+The [browser emulator](../../docs/emulator-guide.md#in-the-browser) has a button **Why did it stop?**. Start your program there as usual. When it no longer answers, click the button. You need no command and no second try, because the emulator always remembers the way the program took.
+
+The answers are nearly the same as above, and `Copy` puts the text on the clipboard. These are different:
+
+| Answer | Meaning |
+| :--- | :--- |
+| It hangs: the processor does not know this instruction | The program needs a 286 or 386, or your assembler made a [386 jump](../../docs/developer-workflow.md#mistakes-that-cost-time) |
+| The processor has stopped | A `HLT` with interrupts switched off |
+| No program is running | MS-DOS waits for a command, so the program has ended |
+
+- It finds the program in memory by the list that MS-DOS keeps. For a cartridge or a disk that starts by itself there is no such list. Then everything outside the BIOS counts as the program.
+- The last steps are the last *different* places. A step that ran a thousand times is listed once.
+- **BASIC** is a program too. If your own BASIC program is in an endless loop, you see BASIC's steps, not your line. Press `Ctrl`+`Break` instead.
+- After a jump into data the processor can come back to real code by chance. Then the answer is about the place where it is now.
+
 ## Guard for empty interrupts
 
 ```bash

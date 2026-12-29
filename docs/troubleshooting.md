@@ -89,7 +89,7 @@ Many PC programs do not run on a real Mindset either. [Running PC Software](runn
 1. Look for it in the [list of tested programs](tested-programs.md).
 2. Let [`pccheck.py`](../tools/guides/pc-programs.md#pc-program-checker) look at it, or the [checker in your browser](https://thepublicer.github.io/mindset_computer_doc/tools/pcchecker.html).
 3. Try the [nine steps](pc-compatibility.md#if-a-pc-program-will-not-run) of the PC Compatibility Guide.
-4. If it hangs, let [`hangfind.py`](../tools/guides/pc-programs.md#hang-finder) run it in an emulator and show where.
+4. If it hangs, start it in the [browser emulator](emulator-guide.md#in-the-browser) and click **Why did it stop?**. [`hangfind.py`](../tools/guides/pc-programs.md#hang-finder) does the same from the command line.
 
 | You see | Probably |
 | :--- | :--- |

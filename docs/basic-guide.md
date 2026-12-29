@@ -91,6 +91,8 @@ In your own program, these are the lines that count:
 
 The array starts with the width in bits and the height. Then come the rows, each a whole number of words.
 
+> **`BLOAD` also hangs with some file lengths.** The length is stored in two bytes. If one of them is `1Ah` (26), BASIC takes it for the end of the file. So 26, 282 or 2842 bytes do not load. Our tools add a few bytes to such a file. If you write files with `BSAVE`, avoid these lengths: those whose remainder after division by 256 is 26, and 6656 to 6911.
+
 ---
 
 ## Objects: Sprites That Move by Themselves
@@ -213,6 +215,71 @@ On a Mindset II, use `SCREEN 1` for games with objects. We measured this in the 
 
 ---
 
+## Many Sprites at Once
+
+Objects move by themselves, but two or more make a program slow on a Mindset II, and you cannot place them freely. `PUT` is slow too, and it flickers. For a game with many moving things there is a third way: a small machine program that BASIC calls. One line moves and draws up to 32 sprites.
+
+1. Draw your pictures in the [sprite editor](https://thepublicer.github.io/mindset_computer_doc/tools/spriteeditor.html).
+2. Click **For BASIC**. Under *Many sprites at once*, choose how many sprites you need.
+3. Save both files, and put them on one disk with the [Disk Builder](https://thepublicer.github.io/mindset_computer_doc/tools/diskbuilder.html). The `.SPR` file holds the machine program and your pictures. The `.BAS` file is an example that moves them all.
+4. In BASIC, type `RUN "FISH"`.
+
+These lines of the example do the work:
+
+```basic
+40 DIM S(2500),T(5,N)
+50 DEF SEG:BLOAD "FISH.SPR",VARPTR(S(0))
+100 S=VARPTR(S(0)):CALL S(T(0,1))
+```
+
+The size of `S` depends on your pictures. Take the number from the `.BAS` file that you saved. All variables here are whole numbers (`DEFINT A-Z`).
+
+The table `T` has six numbers for each sprite, here number `I`:
+
+| | Meaning |
+| :--- | :--- |
+| `T(0,I)` | Which picture, from 1. 0 hides the sprite |
+| `T(1,I)`, `T(2,I)` | Place of its upper left corner, x and y. It may be partly or completely outside the screen |
+| `T(3,I)`, `T(4,I)` | How far it moves with each `CALL`, across and down. 0 leaves it to you |
+| `T(5,I)` | Comes back with the number of another sprite that touches it, or 0 |
+
+For example, a player with a joystick, and what happens when something hits it:
+
+```basic
+100 S=VARPTR(S(0)):CALL S(T(0,1))
+110 T(3,1)=2*STICK(0)
+120 IF T(5,1)>0 THEN PLAY "O2L32CEG":T(0,T(5,1))=0
+130 GOTO 100
+```
+
+### Rules
+
+- **Take `VARPTR` again right before each `CALL`**, as in line 100. BASIC moves its arrays when a new variable appears, and an old address crashes the Mindset.
+- **`N` must be the number you chose** in the editor. `T` must be `T(5,N)`.
+- **Do not draw where a sprite is.** The sprite puts the old background back later. To change the background, set `T(0,I)=0` for the sprites there and call once. Then draw, and show them again.
+- **After `CLS` or a new picture**, set `T(0,I)=-1` for all sprites and call once. That forgets the old background without putting it back.
+- **Touching means the boxes**, not the dots. Leave little empty space around your pictures.
+- **Use the `SCREEN` that the pictures were made for.** With another one the call does nothing. The first call also sets the pictures' colors.
+
+### How fast?
+
+Main loops per second in the emulator, in `SCREEN 4` with sprites of 16x16 dots. The loop also reads the joystick and the clock:
+
+| Sprites | This way | `PUT` with `XOR` |
+| :---: | :---: | :---: |
+| 1 | 52 | 45 |
+| 4 | 27 | 19 |
+| 8 | 29 | 11 |
+| 16 | 19 | 6 |
+
+The two are not equal: `PUT` drew in one color and spoiled the background. BIOS 2.10 was about as fast (56, 28 and 18 with 1, 8 and 16 sprites).
+
+The call waits for the end of a picture, so that nothing flickers. We looked at 60 pictures in a row, with all sprites at the same height, which is the hardest case. Up to 8 sprites were complete in practically every picture. With 12, about half of the pictures showed a sprite with a part missing. If your sprites are spread over the screen, more of them fit. Large sprites count for more.
+
+How it works is explained in its source, [`basicsprite.asm`](../tools/examples/basicsprite.asm).
+
+---
+
 ## Sound
 
 ```basic
@@ -308,7 +375,8 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 
 - All programs on this page were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. The game was also tried by a copy that plays by itself.
 - We also checked in the emulator, on BIOS 1.07: all `SCREEN` modes, 16 objects, eight pictures, stopping and starting, arrivals, edges and collisions, four voices, both joysticks, and the mouse.
-- `BLOAD` was tried in all seven modes. Why it hangs comes from a trace of BASIC 2.01 in the emulator and from its code.
+- `BLOAD` was tried in all seven modes. Why it hangs without the `POKE` comes from a trace of BASIC 2.01 in the emulator and from its code. The bad lengths were found by trying files of about 20 lengths.
+- *Many Sprites at Once*: tried in all seven modes on BIOS 1.07, and in `SCREEN 4` and `7` on 2.10, with 1 to 16 sprites. We checked all edges, touching, the background, and drawing with BASIC afterwards. The joystick example moved a sprite left and right, and what it touched disappeared.
 - **Nothing was run on a real Mindset.** The rule about odd colors fits BASIC's own code and the chip's description, but we only saw it in the emulator.
 
 ---

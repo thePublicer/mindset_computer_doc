@@ -603,6 +603,18 @@ class Pictures(unittest.TestCase):
                 with self.assertRaises(ToolError):
                     makeimage.write_screen(os.path.join(d, bad), 2, [0], [[0] * 320] * 200)
 
+    def test_length_that_bload_can_read(self):
+        """BLOAD of Mindset BASIC 2.01 hangs if the length of a file has a byte 1Ah."""
+        sizes = [(4, 11), (4, 12), (128, 104)]                      # 26, 28 and 6660 bytes
+        got = self.js("""return %s.map(([w, h]) => { const v = M.sprite(src, 4, w, h);
+            return [M.toBasic(v, "A", 2), Array.from(M.toPic(v)), v.words, Array.from(v.index)]; });""".replace("M.", "Mindset.")
+                      % json.dumps(sizes))
+        for (w, h), (text, data, words, index), want in zip(sizes, got, (28, 28, 0x1B00)):
+            rows = [index[i:i + w] for i in range(0, w * h, w)]
+            self.assertEqual(makeimage.basic_files("A", 2, words, rows, sprite=True), (text.encode(), bytes(data)))
+            self.assertEqual((struct.unpack_from("<H", bytes(data), 5)[0], len(data)), (want, want + 8))
+            self.assertIn(f",A%({want // 2 - 1})", text)
+
     def test_only_in_the_page(self):
         got = self.js("""const M = Mindset, solid = {data: src.data.map((v, i) => i % 4 === 3 ? 255 : v), width: 90, height: 70};
             const mon = M.screen(src, 2, {monitor: true}), four = M.screen(src, 1, {monitor: true});
@@ -1217,6 +1229,33 @@ class SpriteEditor(unittest.TestCase):
 
     def js(self, body):
         return run_js(self, self.core, body)
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_many_sprites_for_basic(self):
+        """The machine program in the page is the assembled source, and the files fit together."""
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "x")
+            subprocess.run([ASSEMBLER, "-f", "bin", os.path.join(TOOLS, "examples", "basicsprite.asm"), "-o", out], check=True)
+            with open(out, "rb") as f:
+                code = f.read()
+        got = self.js("""return [0, 1, 2, 3, 4, 5, 6].flatMap(m => [1, 6, 16].map(n => {
+            const v = Mindset.setMode(S, m); return [m, n, Array.from(Mindset.toSprites(v, n)), Mindset.toSpriteProgram(v, "fish", n), v.width, v.height, v.frames.length, v.words]; }));""")
+        for mode, count, data, text, w, h, frames, words in got:
+            data = bytes(data)
+            size = struct.unpack_from("<BHHH", data)[3]
+            self.assertEqual((data[:5], size, size % 2), (b"\xfd\0\0\0\0", len(data) - 7, 0))
+            self.assertNotIn(26, divmod(size, 256))                 # BLOAD would hang
+            body = data[7:]
+            self.assertEqual((body[:4], body[74:len(code)]), (code[:4], code[74:]))
+            sw, sh, bpp = MODES[mode]
+            self.assertEqual(struct.unpack_from("<5H", body, 4), (mode, count, frames, w, h))
+            self.assertEqual(struct.unpack_from("<2H", body, 18), (sw, sh))
+            self.assertEqual(list(struct.unpack_from("<%dH" % len(words), body, 42)), words)
+            self.assertIn(f"DIM S({size // 2 - 1}),T(5,N)", text)
+            self.assertIn(f"N={count}:P={frames}", text)
+            self.assertEqual(basic.to_program(text.encode())[1], [])
+        self.assertEqual(self.js("""return [[S, 0], [S, 33], [{...S, frames: Array(32).fill(new Uint8Array(128 * 128)), width: 128, height: 128}, 9]].map(([v, n]) => {
+            try { Mindset.toSprites(v, n); } catch (e) { return e.message.slice(0, 12); } });"""), ["it can move ", "it can move ", "BASIC would "])
 
     def test_same_programs(self):
         cases = [(mode, motion, speed, fps) for mode in MODES for motion, speed, fps in
@@ -2373,7 +2412,7 @@ class Embedded(unittest.TestCase):
     def test_no_386_jumps(self):
         """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
         with tempfile.TemporaryDirectory() as d:
-            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "cookmenu",
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "cookmenu", "basicsprite",
                          "../../examples/gem/boxes"):
                 listing = os.path.join(d, "x.lst")
                 subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),
@@ -3957,6 +3996,101 @@ class Unpack(unittest.TestCase):
                 unpack.unpack(data)
         text = plain + b"Packed file is corrupt"                 # LINK.EXE only knows the words
         self.assertIsNone(unpack.packer(text))
+
+
+class HangFinderPage(unittest.TestCase):
+    """The button "Why did it stop?" of emulator.html."""
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(TOOLS, "emulator.html"), encoding="utf-8") as f:
+            cls.core = re.search(r'<script id="hang">(.*?)</script>', f.read(), re.S).group(1)
+
+    def js(self, body):
+        return run_js(self, self.core, body)
+
+    def test_same_instructions(self):
+        """The same as disasm.py for every first and second byte."""
+        rest = bytes.fromhex("8234F6127B05")
+        cases = [bytes([a, b]) + rest for a in range(256) for b in range(256)]
+        cases += [bytes([p, a, b]) + rest for p in (0x26, 0x2E, 0xF0, 0xF2, 0xF3) for a in range(256) for b in (0x06, 0x47, 0xC1)]
+        got = self.js("""const rest = [0x82, 0x34, 0xF6, 0x12, 0x7B, 5], out = [];
+            const add = code => { const n = MindsetHang.decode(code, 0, 0xFFF0); out.push(n && [n.size, n.text]); };
+            for (let a = 0; a < 256; a++) for (let b = 0; b < 256; b++) add([a, b, ...rest]);
+            for (const p of [0x26, 0x2E, 0xF0, 0xF2, 0xF3]) for (let a = 0; a < 256; a++) for (const b of [0x06, 0x47, 0xC1]) add([p, a, b, ...rest]);
+            return out;""")
+        self.assertEqual(len(got), len(cases))
+        for code, mine in zip(cases, got):
+            n = disasm.decode(code, 0, 0xFFF0)
+            self.assertEqual(mine, n and [n.size, n.text], code.hex())
+
+    def test_same_names(self):
+        got = self.js("""const H = MindsetHang, all = n => [...Array(n).keys()];
+            return [all(256).map(v => H.intName(v, 9)), all(128).map(a => [H.intName(0xEF, a), H.intName(0xEE, a)]), all(65536).map(H.portName).join("|")];""")
+        self.assertEqual(got[0], [disasm.int_name(v, 9) for v in range(256)])
+        self.assertEqual(got[1], [[disasm.int_name(0xEF, a), disasm.int_name(0xEE, a)] for a in range(128)])
+        self.assertEqual(got[2].split("|"), [disasm.port_name(p) for p in range(65536)])
+
+    def report(self, way, end, stray=(), memory=None):
+        """way, end, stray: (offset, code, registers) in segment 1000h."""
+        def pack(steps):
+            out = b""
+            for off, code, regs in steps:
+                have = dict.fromkeys("ax cx dx bx sp bp si di es cs ss ds ip flags".split(), 0)
+                have.update(cs=0x1000, ds=0x1000, ip=off, sp=0xFFFE, flags=0xF202)
+                halted = regs.pop("halted", 0) if (regs := dict(regs)) else 0
+                have.update(regs)
+                out += struct.pack("<14H", *have.values()) + bytes.fromhex(code).ljust(8, b"\x90") + bytes([halted, 0])
+            return list(out)
+        blocks = json.dumps(memory or {})
+        r = self.js("""const H = MindsetHang, mem = new Uint8Array(0x40000), put = %s;
+            for (const at in put) mem.set(put[at], Number(at));
+            const u = a => H.steps(Uint8Array.from(a)), r = H.report(u(%s), u(%s), u(%s), H.program(mem));
+            return [r.stuck, r.title + "\\n" + r.lines.join("\\n")];""" % (blocks, pack(end), pack(way), pack(stray)))
+        return r
+
+    def test_answers(self):
+        loop = [(0x103, "EC", {"dx": 0x3DA}), (0x104, "A801", {"dx": 0x3DA, "ax": 9}), (0x106, "75FB", {"dx": 0x3DA, "ax": 9})] * 50
+        first = [(0x100, "BADA03", {})]
+        stuck, text = self.report(first, loop)
+        self.assertTrue(stuck)
+        for part in ("small loop", "reads port 03DAh", "gets 09h", "50x  1000:0104  test al,1", "mov dx,0x3da", "finds 9h in al every time"):
+            self.assertIn(part, text)
+        self.assertNotIn("switched off", text)
+        self.assertIn("switched off", self.report(first, [(o, c, {**r, "flags": 2}) for o, c, r in loop])[1])
+        key = (0x102, "CD16", {"ax": 0})
+        bios = [(0x607, "EBFE", {"cs": 0xF800})] * 50
+        stuck, text = self.report([key], bios)
+        self.assertEqual((stuck, "waits for a key" in text), (False, True))
+        stuck, text = self.report([(0x102, "CD13", {"ax": 0x201})], bios)
+        self.assertEqual((stuck, "INT 13h, AH=02h" in text), (True, True))
+        self.assertIn("whether a key", self.report([], [(0x100, "CD16", {"ax": 0x100}), (0x102, "74FC", {})] * 30)[1])
+        mouse = (0x103, "CD33", {"ax": 0})
+        stuck, text = self.report([mouse], [(0, "B200", {"cs": 0})] * 40, [mouse, (0, "B200", {"cs": 0})])
+        for part in ("got lost", "astray at 0000:0000", "INT 33h", "mouse.asm", "guard.asm"):
+            self.assertIn(part, text)
+        stuck, text = self.report(first, [(0x110, "0F840000", {})] * 40)
+        for part in ("does not know", "0F 84 00 00", "386", "conditional jump"):
+            self.assertIn(part, text)
+        self.assertIn("empty memory", self.report(first, [(n, "0000", {}) for n in range(0x2000, 0x2080, 2)])[1])
+        self.assertIn("has stopped", self.report(first, [(0x105, "90", {"flags": 2, "halted": 1})] * 40)[1])
+        stuck, text = self.report(first, [(n, "90", {}) for n in range(0x100, 0x200)] * 4)
+        self.assertEqual((stuck, "busy" in text), (False, True))
+        self.assertEqual(self.report([], [])[0], False)
+
+    def test_finds_the_program(self):
+        """MS-DOS's list of memory blocks: its own, COMMAND.COM, and perhaps a program."""
+        def chain(*owned):
+            out, seg = {}, 0x700
+            blocks = [(False, 0x40), *((True, 0x50) for _ in owned), (False, 0x100)]
+            for i, (own, size) in enumerate(blocks):
+                out[seg * 16] = list(struct.pack("<BHH", 0x5A if i == len(blocks) - 1 else 0x4D, seg + 1 if own else 8, size))
+                if own:
+                    out[seg * 16 + 16] = [0xCD, 0x20]
+                seg += size + 1
+            return out
+        wait = [(0x607, "EBFE", {"cs": 0xF800})] * 50
+        self.assertIn("No program is running", self.report([], wait, memory=chain(1))[1])
+        self.assertNotIn("No program", self.report([(0x102, "CD13", {})], wait, memory=chain(1, 2))[1])
 
 
 class HangFinder(unittest.TestCase):

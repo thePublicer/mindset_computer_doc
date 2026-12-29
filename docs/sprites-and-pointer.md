@@ -29,7 +29,7 @@ The Mindset's display chip (VDP) only sends out the frame buffer. We know of no 
 | See-through parts | Yes | Yes: color 0, with the transfer mode *transparent* |
 | Noticing that things touch | Often in hardware | The graphics chip can look for a color while it copies (`INT EFh`, `AH=12h` and `16h`) |
 
-The [objects of Mindset BASIC](basic-guide.md#objects-sprites-that-move-by-themselves) move by themselves, but they are not hardware sprites either. BASIC does the copying for you.
+The [objects of Mindset BASIC](basic-guide.md#objects-sprites-that-move-by-themselves) move by themselves, but they are not hardware sprites either. BASIC does the copying for you. For more of them there is [a small machine program](basic-guide.md#many-sprites-at-once) that BASIC can call.
 
 To draw sprites, there is a [sprite editor](../tools/guides/graphics.md#sprites) for the web browser.
 

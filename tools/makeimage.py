@@ -212,8 +212,10 @@ def basic_files(name, mode, words, index, sprite=False):
     if sprite:
         if w > sw or h > sh:
             raise ToolError(f"too large for this screen of {sw} x {sh} dots")
-        dim = f",A%({len(pixels) // 2 + 1})"
         pixels = struct.pack("<2H", w * bpp, h) + pixels            # what GET puts before the dots
+        while 0x1A in divmod(len(pixels), 256):                     # BLOAD hangs if the length has a byte 1Ah
+            pixels += b"\0\0"
+        dim = f",A%({len(pixels) // 2 - 1})"
         show = [f'DEF SEG:BLOAD D$+"{name}.PIC",VARPTR(A%(0)):ON ERROR GOTO 0', f"PUT ({(sw - w) // 2},{(sh - h) // 2}),A%,PSET"]
     else:
         show = [f'DEF SEG=&HB800:POKE &H774,1:BLOAD D$+"{name}.PIC",0:DEF SEG:ON ERROR GOTO 0']

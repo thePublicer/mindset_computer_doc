@@ -128,6 +128,8 @@ A `.COM` program is put on a cartridge in slot 1. It starts after the logo, with
 
 **Record notes** writes down what the sound chip plays, in any program. Click it again to save the notes as a `.mid` file. [What you get](../tools/guides/sound.md#record-what-the-mindset-plays). *Restart* saves the notes so far, and the recording begins again.
 
+**Why did it stop?** is for a program that no longer answers. It says whether the program hangs or only waits for a key, where it is, and what it asked for last. [What the answers mean](../tools/guides/pc-programs.md#hang-finder-in-the-browser).
+
 To build the page yourself, run `web/build.py` in the source code of Mindset_Rust.
 
 ### Known faults
@@ -266,6 +268,7 @@ The [Troubleshooting](troubleshooting.md) page has more.
 | :--- | :--- |
 | "Power Fail" and a settings screen | Normal without saved settings. `Alt`+`Reset` goes on. In Mindset_Rust and the simulator, `--nvram` keeps the settings |
 | The rotating MINDSET logo, and nothing else | It found nothing to start. Is the disk in drive A, and is it a Mindset disk? |
+| A program no longer answers | In the browser, click [**Why did it stop?**](#in-the-browser) |
 | A PC program stops or shows garbage | Many do on a real Mindset too. See the [PC Compatibility Guide](pc-compatibility.md) and [Tested PC Programs](tested-programs.md) |
 | "Missing ROM" or "not found" | Check names and checksums, see [above](#the-roms) |
 | Files you wrote are gone | See [Mindset_Rust](#mindset_rust) and `--save-disks` |

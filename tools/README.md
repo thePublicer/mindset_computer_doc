@@ -60,6 +60,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`cpuspeed.py`](cpuspeed.py) | A program that measures how fast the processor is ([guide](../docs/processor-speed.md)) |
 | [`gfxspeed.py`](gfxspeed.py) | A program that measures how fast a Mindset draws |
+| [`basicsprite.asm`](examples/basicsprite.asm) | The machine program that moves many sprites for [Mindset BASIC](../docs/basic-guide.md#many-sprites-at-once). The sprite editor puts it into the `.SPR` file |
 | [`pointer.asm`](examples/pointer.asm) | An example: a mouse pointer over a picture and a moving sprite, without flicker ([guide](../docs/sprites-and-pointer.md)) |
 
 ### Disks and cable
@@ -113,7 +114,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | :--- | :--- |
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
 | [`pcchecker.html`](pcchecker.html) | The same check in a web browser, without Python ([how](guides/pc-programs.md#checker-in-the-browser)) |
-| [`hangfind.py`](hangfind.py) | Run a program in an emulator and show where it hangs and what it waits for |
+| [`hangfind.py`](hangfind.py) | Run a program in an emulator and show where it hangs and what it waits for. The [browser emulator](guides/pc-programs.md#hang-finder-in-the-browser) has a button for this |
 | [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
 | [`gameloader.html`](gameloader.html) | The same in a web browser, without Python ([how](guides/pc-programs.md#game-loader-in-the-browser)) |
 | [`unpack.py`](unpack.py) | Undo EXEPACK and LZEXE, which many PC programs are packed with |
