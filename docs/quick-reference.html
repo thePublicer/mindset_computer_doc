@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Quick Reference Card</title>
+<style>
+:root { color-scheme: light; --ink: #16181d; --soft: #555a63; --line: #b9bcc3; --head: #e9eaee; --accent: #a3126f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #dcdbd5; color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.bar { max-width: 1100px; margin: 0 auto; padding: 16px; display: flex; gap: 8px 20px; align-items: center; flex-wrap: wrap; }
+.bar a { color: var(--accent); }
+.bar button { font: inherit; padding: 6px 16px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+.bar button:focus-visible, .bar a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.sheet { max-width: 1100px; margin: 0 auto 24px; padding: 20px; background: #fff; }
+.sheet header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 3px solid var(--ink); margin-bottom: 12px; }
+h1 { font-size: 1.6em; margin: 0; } header span, footer { color: var(--soft); }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; }
+section { margin-bottom: 14px; overflow-x: auto; }
+h2 { font-size: 1.05em; margin: 0 0 3px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; background: var(--head); }
+td, th { padding: 2px 5px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td:first-child { padding-left: 3px; }
+.num td, td:has(i), td:has(i) ~ td { white-space: nowrap; }
+p { margin: 3px 0 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .93em; }
+td code { overflow-wrap: anywhere; } td:first-child code { white-space: nowrap; }
+pre { margin: 0; padding: 5px 8px; border: 1px solid var(--line); line-height: 1.3; overflow-x: auto; }
+i { display: inline-block; width: 1.5em; height: .85em; margin-right: .4em; border: 1px solid var(--ink); vertical-align: -.08em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print {
+  @page { margin: 9mm; }
+  body { background: #fff; font-size: 8.1pt; line-height: 1.25; }
+  .bar { display: none; }
+  .sheet { width: 190mm; max-width: none; margin: 0 auto; padding: 0; break-inside: avoid; }
+  .sheet + .sheet { break-before: page; }
+  .sheet header { border-bottom-width: 1.5pt; margin-bottom: 1.5mm; }
+  .columns { grid-template-columns: 1fr 1fr; gap: 0 5mm; }
+  section { overflow: visible; margin-bottom: 1.7mm; break-inside: avoid; }
+  td, th { padding: .1mm 1mm; border-bottom-width: .4pt; }
+  p { margin-top: .4mm; }
+  pre { padding: .8mm 1.5mm; line-height: 1.15; }
+}
+</style>
+</head>
+<body>
+<div class="bar"><button onclick="print()">Print</button> <span>Two pages, on A4 or Letter. All numbers with letters, and those in the AH column, are hexadecimal.</span>
+<a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/README.md">All documents</a></div>
+<main>
+<div class="sheet"><header><h1>Mindset Quick Reference: Graphics</h1><span>Page 1 of 2</span></header>
+<div class="columns"><div>
+<section class="num"><h2>Screen modes</h2>
+<table>
+<thead><tr><th>Mode</th><th>Size</th><th>Colors</th><th>Bits a dot</th><th>Bytes a line</th><th>Pictures</th></tr></thead>
+<tbody>
+<tr><td><code>0</code></td><td>320×200</td><td>2</td><td>1</td><td>40</td><td>2</td></tr>
+<tr><td><code>1</code></td><td>320×200</td><td>4</td><td>2</td><td>80</td><td>2</td></tr>
+<tr><td><code>2</code></td><td>320×200</td><td><b>16</b></td><td>4</td><td>160</td><td>1</td></tr>
+<tr><td><code>3</code></td><td>640×200</td><td>2</td><td>1</td><td>80</td><td>2</td></tr>
+<tr><td><code>4</code></td><td>640×200</td><td>4</td><td>2</td><td>160</td><td>1</td></tr>
+<tr><td><code>5</code></td><td>320×400</td><td>4</td><td>2</td><td>80</td><td>1, flickers</td></tr>
+<tr><td><code>6</code></td><td>640×400</td><td>2</td><td>1</td><td>80</td><td>1, flickers</td></tr>
+</tbody></table>
+<p>Start with <code>AX</code> = <code>0002h</code> for mode 2, <code>INT EFh</code>. Back to text: <code>AX</code> = <code>0003h</code>, <code>INT 10h</code>.</p>
+<p>A dot is in the byte at <code>B800:0000</code> + y × bytes a line + x × bits ÷ 8. The left dot is in the highest bits. The second picture starts at <code>BBE8:0000</code>. Keep off <code>B800:7D00</code> and up.</p>
+<p>Wait for the graphics chip (<code>18h</code>) before you write to the screen yourself.</p>
+</section>
+<section><h2>A good palette for 16 colors</h2>
+<table>
+<tr><td><i style="background:#000000"></i>0</td><td>Black</td><td><code>0000</code></td><td><i style="background:#242424"></i>8</td><td>Dark gray</td><td><code>8049</code></td></tr>
+<tr><td><i style="background:#00006d"></i>1</td><td>Dark blue</td><td><code>10C0</code></td><td><i style="background:#0000ff"></i>9</td><td>Light blue</td><td><code>91C0</code></td></tr>
+<tr><td><i style="background:#006d00"></i>2</td><td>Dark green</td><td><code>2018</code></td><td><i style="background:#00ff00"></i>10</td><td>Light green</td><td><code>A038</code></td></tr>
+<tr><td><i style="background:#006d6d"></i>3</td><td>Dark cyan</td><td><code>30D8</code></td><td><i style="background:#00ffff"></i>11</td><td>Light cyan</td><td><code>B1F8</code></td></tr>
+<tr><td><i style="background:#6d0000"></i>4</td><td>Dark red</td><td><code>4003</code></td><td><i style="background:#ff0000"></i>12</td><td>Light red</td><td><code>C007</code></td></tr>
+<tr><td><i style="background:#6d006d"></i>5</td><td>Dark magenta</td><td><code>50C3</code></td><td><i style="background:#ff00ff"></i>13</td><td>Light magenta</td><td><code>D1C7</code></td></tr>
+<tr><td><i style="background:#6d6d00"></i>6</td><td>Dark yellow</td><td><code>601B</code></td><td><i style="background:#ffff00"></i>14</td><td>Yellow</td><td><code>E03F</code></td></tr>
+<tr><td><i style="background:#6d6d6d"></i>7</td><td>Light gray</td><td><code>70DB</code></td><td><i style="background:#ffffff"></i>15</td><td>White</td><td><code>F1FF</code></td></tr>
+</table>
+<p>Palette word, bit 15 to 0: <code>IRGB 00K BBB GGG RRR</code>. <code>IRGB</code> is for a TTL monitor, <code>BBB GGG RRR</code> for a TV or analog RGB, and <code>K</code> lets a color cover an outside picture (genlock).</p>
+<p><b>After a mode call, color 0 is black and all others are white.</b> Send your colors with call <code>0A</code>, as in the program on this page.</p>
+</section>
+<section><h2>Lists for the drawing calls</h2>
+<table>
+<thead><tr><th>Call</th><th>One entry, in words</th></tr></thead>
+<tbody>
+<tr><td>Box <code>09h</code></td><td>pattern, x, y, width, height</td></tr>
+<tr><td>Copy <code>08h</code></td><td>picture offset, segment, bytes a row, x and y in it, x and y on the screen, width, height, mask (<code>FFFF</code>)</td></tr>
+<tr><td>Point, line, polygon</td><td>x, y</td></tr>
+<tr><td>Ellipse</td><td>center x, y, radius x, y, start x, y, end x, y (0 for a whole one)</td></tr>
+<tr><td>Text <code>21h</code></td><td>x, y, number of letters, text offset, segment</td></tr>
+</tbody></table>
+<p><code>ES:BX</code> points to the list, <code>CX</code> is the number of entries, <code>SI</code> and <code>DI</code> are added to every x and y. Set them to 0 if you do not need them. <code>AL</code> is a number of your own for the call.</p>
+<p>Lists and pictures start at an even address. A picture's row has an even number of bytes.</p>
+<p>Box pattern: the color, repeated through the word. Color 14 in mode 2 is <code>EEEE</code>.</p>
+</section>
+<section><h2>What fits into one frame (16.7 ms)</h2>
+<table>
+<tbody>
+<tr><td>Any drawing call</td><td>200 to 450 µs before the first dot</td></tr>
+<tr><td>Sprites 16×16, mode 2</td><td>29 one by one, 46 with 32 in a call</td></tr>
+<tr><td>Letters</td><td>About 60</td></tr>
+<tr><td>Clearing the screen, mode 2</td><td>26.8 ms: more than a frame</td></tr>
+</tbody></table>
+<p>Measured in the emulator Mindset_Rust.</p>
+</section>
+</div><div>
+<section><h2>Graphics calls: INT EFh</h2>
+<table>
+<thead><tr><th>AH</th><th>Call</th><th>Registers</th></tr></thead>
+<tbody>
+<tr><td><code>00</code></td><td>Set mode</td><td><code>AL</code> mode</td></tr>
+<tr><td><code>01</code></td><td>Get mode</td><td>→ <code>AL</code> mode, <code>BX</code> flags, <code>CX</code> bits a dot</td></tr>
+<tr><td><code>02</code></td><td>Set transfer mode</td><td><code>BH</code> 1 = color 0 is see-through; <code>BL</code> 0 copy, 1 AND, 2 OR, 3 XOR, 4 to 7 the same with NOT</td></tr>
+<tr><td><code>04</code></td><td>Draw into memory</td><td><code>ES:BX</code> where, <code>CX</code> bytes a line, <code>DX</code> lines</td></tr>
+<tr><td><code>06</code></td><td>Set write mask</td><td><code>BX</code>: only bits with 1 change</td></tr>
+<tr><td><code>08</code></td><td><b>Copy</b> pictures</td><td><code>CX</code>, <code>DX</code> 0 (or direction; 10h = fast), list</td></tr>
+<tr><td><code>09</code></td><td><b>Box</b></td><td><code>CX</code>, list</td></tr>
+<tr><td><code>0A</code></td><td>Set palette</td><td><code>AL</code> border, <code>CX</code> how many, <code>DX</code> first, <code>ES:BX</code> words</td></tr>
+<tr><td><code>0B</code></td><td>Get palette</td><td><code>CX</code>, <code>DX</code>, <code>ES:BX</code> → <code>AL</code> border</td></tr>
+<tr><td><code>0C</code></td><td>Points</td><td><code>CX</code>, <code>DH</code> color, list</td></tr>
+<tr><td><code>0D</code></td><td>Lines</td><td><code>CX</code> points, <code>DH</code> color, <code>DL</code> 0 = joined, 1 = pairs, list</td></tr>
+<tr><td><code>0E</code></td><td>Get pictures</td><td>→ <code>BX</code>, <code>DX</code> segments of 1 and 2, <code>CX</code> bytes</td></tr>
+<tr><td><code>0F</code></td><td>Call me every frame</td><td><code>ES:BX</code> routine, ends with <code>RETF</code>; 0:0 = stop. Graphics modes only</td></tr>
+<tr><td><code>11</code></td><td>Show the other picture</td><td>At the end of the frame</td></tr>
+<tr><td><code>12</code></td><td>Collision color</td><td><code>BL</code> color, <code>BH</code> bits that count</td></tr>
+<tr><td><code>14</code></td><td>Clip</td><td><code>SI</code> left, <code>DI</code> right, <code>CX</code> top, <code>DX</code> bottom</td></tr>
+<tr><td><code>16</code></td><td>Watch for clip, collision, end</td><td><code>AL</code> bits 0, 1, 2; <code>ES:BX</code> routine or 0:0</td></tr>
+<tr><td><code>18</code></td><td><b>Wait</b> until it is done</td><td>→ <code>BX</code> collisions, <code>CX</code> clipped, a bit each</td></tr>
+<tr><td><code>19</code></td><td>Polygon</td><td><code>CX</code> corners, <code>DL</code>, <code>DH</code> two colors, list</td></tr>
+<tr><td><code>1A</code></td><td>Filled ellipse</td><td><code>CX</code>, <code>DL</code>, <code>DH</code> two colors, list</td></tr>
+<tr><td><code>1B</code></td><td>Ellipse outline</td><td><code>CX</code>, <code>DH</code> color, list</td></tr>
+<tr><td><code>1E</code></td><td><b>Fill</b> all</td><td><code>BX</code> pattern. Ignores clip and mode</td></tr>
+<tr><td><code>1F</code></td><td>Set font</td><td><code>ES:BX</code> font</td></tr>
+<tr><td><code>21</code></td><td>Text</td><td><code>CH</code> texts, <code>CL</code> letters to skip, <code>DL</code> color, <code>DH</code> 0, list. Set a font first</td></tr>
+<tr><td><code>24</code></td><td>Is it busy?</td><td>→ <code>BX</code> bit 0 = 1: idle</td></tr>
+<tr><td><code>25</code></td><td>Get letters of the ROM</td><td>→ <code>ES:SI</code> 0 to 127, <code>ES:DI</code> 128 to 255</td></tr>
+</tbody></table>
+</section>
+<section><h2>A whole program</h2>
+<pre id="program">        org     100h
+        mov     ax,0002h        ; mode 2
+        int     0EFh
+        mov     bx,yellow       ; the palette words
+        mov     cx,1            ; one color,
+        mov     dx,14           ; number 14
+        mov     ax,0A00h        ; border: color 0
+        int     0EFh
+        mov     bx,box          ; the list
+        mov     cx,1            ; one entry
+        xor     si,si
+        xor     di,di
+        mov     ax,0900h        ; box
+        int     0EFh
+        mov     ah,0            ; wait for a key
+        int     16h
+        mov     ax,0003h        ; back to text
+        int     10h
+        mov     ax,4C00h        ; the end
+        int     21h
+        align   2
+yellow  dw      0E03Fh
+box     dw      0EEEEh, 110,50, 100,100
+</pre>
+<p>Save it as <code>box.asm</code>. Build it: <code>yasm -f bin box.asm -o box.com</code></p></section>
+</div></div>
+<footer>→ means: the call gives you this. AH numbers are hexadecimal. Details: bios-reference.md and graphics-vdp-gcp.md</footer></div>
+<div class="sheet"><header><h1>Mindset Quick Reference: Sound, Input, Memory, Keys</h1><span>Page 2 of 2</span></header>
+<div class="columns"><div>
+<section><h2>General calls: INT EEh</h2>
+<table>
+<thead><tr><th>AH</th><th>Call</th><th>Registers</th></tr></thead>
+<tbody>
+<tr><td><code>00</code></td><td>Write text</td><td><code>ES:SI</code> text, <code>CX</code> length, <code>BH</code> page, <code>BL</code> color</td></tr>
+<tr><td><code>03</code></td><td>Move the picture</td><td><code>AL</code> y and x, a hex digit each</td></tr>
+<tr><td><code>07</code></td><td>Line for the frame call</td><td><code>AL</code> 0 to 199</td></tr>
+<tr><td><code>0C</code></td><td>Read the time</td><td>→ <code>CL</code> hour, <code>BH</code> minute, <code>BL</code> second</td></tr>
+<tr><td><code>0E</code></td><td>Read the date</td><td>→ <code>CH</code> year, <code>CL</code> month, <code>BH</code> day, <code>BL</code> weekday</td></tr>
+<tr><td><code>14</code></td><td>Cartridge status</td><td>Call it before you use a cartridge</td></tr>
+<tr><td><code>1F</code></td><td><b>Joystick, mouse</b></td><td>→ <code>AL</code> port A, <code>AH</code> port B; <code>BX</code>, <code>CX</code> mouse A x, y; <code>DX</code>, <code>SI</code> mouse B x, y</td></tr>
+<tr><td><code>20</code></td><td>Modules</td><td>→ <code>ES:BX</code> numbers, <code>CX</code> how many</td></tr>
+<tr><td><code>21</code></td><td>Switch off</td><td></td></tr>
+<tr><td><code>22</code></td><td>Lights</td><td><code>AL</code> bit 0 green, bit 1 yellow</td></tr>
+<tr><td><code>24</code></td><td><b>Sound mode</b></td><td><code>AL</code> chip, <code>BL</code> mode</td></tr>
+<tr><td><code>25</code></td><td><b>Sound registers</b></td><td><code>AL</code> chip, <code>BX</code>, <code>CX</code> which, <code>ES:SI</code> table</td></tr>
+<tr><td><code>26</code></td><td>Play a sample</td><td><code>AL</code> chip, <code>BL</code> main, <code>BH</code> stereo</td></tr>
+<tr><td><code>27</code></td><td>Stereo module?</td><td>→ <code>AL</code> 2 = yes</td></tr>
+<tr><td><code>28</code>, <code>29</code></td><td>Serial: send, get</td><td><code>DX</code> port, <code>AL</code> character</td></tr>
+<tr><td><code>34</code></td><td>Clock rate</td><td><code>CX</code> steps of 2.5 ms</td></tr>
+<tr><td><code>36</code>, <code>38</code></td><td>Beeper: allow, sound</td><td><code>AL</code> 1 or 0</td></tr>
+</tbody></table>
+<p>Joystick, 0 = pressed: bit 0 up, 1 down, 2 left, 3 right, 4 and 5 buttons.</p>
+<p>Mouse: steps since the last call, down is positive. It uses bits 0 to 3 for itself.</p>
+</section>
+<section class="num"><h2>Sound</h2>
+<table>
+<thead><tr><th>BL</th><th>Mode</th><th>Voices</th><th>Number for a tone</th></tr></thead>
+<tbody>
+<tr><td><code>1</code></td><td>Music</td><td>4</td><td>Hz × 6.64</td></tr>
+<tr><td><code>2</code></td><td>Effects, noise</td><td>3</td><td>Hz × 8.03</td></tr>
+<tr><td><code>4</code></td><td>Many voices</td><td>6</td><td>Hz × 6.55</td></tr>
+<tr><td><code>8</code></td><td>Samples</td><td>–</td><td>Use <code>26h</code></td></tr>
+</tbody></table>
+<p><code>AL</code>: 1 main unit, 2 stereo module, 3 both. Each bit of <code>BX</code> (main unit) or <code>CX</code> (stereo) sends some bytes of this table:</p>
+</section>
+<section><h2>Sound table, 26 bytes</h2>
+<table>
+<thead><tr><th>Byte</th><th>Bit</th><th>Modes 1 and 2</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>Envelope on: bits 0, 2, 4, 6 for voices 1 to 4</td></tr>
+<tr><td>1</td><td>1</td><td>Bits 0–3 tremolo, 4–5 vibrato, 6–7 slide</td></tr>
+<tr><td>2–3, 4–5, 6–7</td><td>2, 3, 4</td><td>Tone of voices 1, 2, 3, low byte first</td></tr>
+<tr><td>8–9</td><td>5</td><td>1: tone of voice 4. 2: noise of voices 1, 2</td></tr>
+<tr><td>10, 11, 12, 13</td><td>6–9</td><td>Volume of voices 1 to 4, 0 to 255</td></tr>
+<tr><td>14–15 to 20–21</td><td>10–13</td><td>Attack, decay of voices 1 to 4. In mode 2, 20 and 21 are the wave shape of voices 1, 2</td></tr>
+<tr><td>22–23, 24–25</td><td>14, 15</td><td>Slide or vibrato of voices 1, 2</td></tr>
+</tbody></table>
+<p>Mode 3 differs: byte 10 is the volume of all, 14–17 are the tones of voices 5 and 6.</p>
+</section>
+<section><h2>PC calls you will need</h2>
+<table>
+<tbody>
+<tr><td><code>INT 10h</code>, <code>AH</code> 02</td><td>Cursor: <code>BH</code> 0, <code>DH</code> line, <code>DL</code> column</td></tr>
+<tr><td><code>INT 16h</code>, <code>AH</code> 00</td><td>Wait for a key → <code>AL</code> character, <code>AH</code> key</td></tr>
+<tr><td><code>INT 16h</code>, <code>AH</code> 01</td><td>Key waiting? Zero flag set = no</td></tr>
+<tr><td><code>INT 21h</code>, <code>AX</code> 4C00</td><td>End the program</td></tr>
+</tbody></table>
+</section>
+</div><div>
+<section><h2>Memory</h2>
+<table>
+<tbody>
+<tr><td><code>0000:0000</code></td><td>Interrupts, 4 bytes each</td></tr>
+<tr><td><code>0040:0000</code></td><td>BIOS data. <code>0040:006C</code> counts 18.2 a second</td></tr>
+<tr><td><code>0050:0000</code></td><td>Free memory, up to 256 KB. MS-DOS starts here</td></tr>
+<tr><td><code>8000:0000</code></td><td>Cartridge 1 (left), 128 KB</td></tr>
+<tr><td><code>B800:0000</code></td><td>Screen, 32 KB</td></tr>
+<tr><td><code>C000:0000</code></td><td>Cartridge 2 (right), 128 KB</td></tr>
+<tr><td><code>F800:0000</code></td><td>BIOS, 32 KB. Its 8×8 letters: <code>F000:FA6E</code></td></tr>
+</tbody></table>
+</section>
+<section><h2>Ports</h2>
+<table>
+<tbody>
+<tr><td><code>8050–8062</code></td><td>Floppy</td></tr>
+<tr><td><code>8080</code>, <code>80C0</code>, <code>8100</code></td><td>Modules 0, 1, 2 in the main unit, 64 ports each</td></tr>
+<tr><td><code>8140</code>, <code>8180</code>, <code>81C0</code></td><td>Modules 3, 4, 5 in the Expansion Unit</td></tr>
+<tr><td><code>8280</code>, <code>8282</code></td><td>Keyboard, clock, settings: data, command</td></tr>
+<tr><td><code>82A0</code>, <code>82A2</code></td><td>Sound chip: data, command</td></tr>
+<tr><td><code>8300</code></td><td>Graphics chip: start</td></tr>
+<tr><td><code>8320</code>, <code>8322</code></td><td>Display chip: register, control</td></tr>
+<tr><td><code>FF50–FF66</code></td><td>Timers. Leave timer 2 and DMA 0 alone</td></tr>
+<tr><td><code>FF22</code></td><td>End of interrupt</td></tr>
+</tbody></table>
+<p>Chips with 8 bits use only even ports.</p>
+</section>
+<section><h2>Hardware interrupts</h2>
+<table>
+<tbody>
+<tr><td><code>08</code></td><td>Clock, 18.2 a second</td></tr>
+<tr><td><code>0A</code></td><td>Memory refresh: do not touch</td></tr>
+<tr><td><code>0C</code></td><td>Floppy and modules</td></tr>
+<tr><td><code>0D</code></td><td>End of the frame, in every mode</td></tr>
+<tr><td><code>0E</code></td><td>Chosen line, usually the last one</td></tr>
+<tr><td><code>0F</code></td><td>Keyboard, mouse, graphics chip</td></tr>
+</tbody></table>
+</section>
+<section><h2>Start of a cartridge</h2>
+<table>
+<thead><tr><th>Byte</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td>0–1</td><td><code>41 44</code></td></tr>
+<tr><td>2–3</td><td>Flags: <code>15 00</code> for one program in ROM</td></tr>
+<tr><td>4, 5</td><td>Size of the first and second half, in 4 KB</td></tr>
+<tr><td>6–7</td><td>0</td></tr>
+<tr><td>8</td><td>The program starts here</td></tr>
+</tbody></table>
+<p>The words of the first half add up to 0. <code>makecart.py</code> does all this.</p>
+</section>
+<section><h2>Keys</h2>
+<table>
+<thead><tr><th>On the Mindset</th><th>What it does</th><th>Mindset_Rust</th></tr></thead>
+<tbody>
+<tr><td><code>Alt</code>+<code>Reset</code></td><td>Start again</td><td><code>Alt</code>+<code>F12</code></td></tr>
+<tr><td><code>Alt</code>+<code>Sys Config</code></td><td>Settings</td><td><code>Alt</code>+<code>F11</code></td></tr>
+<tr><td><code>Ctrl</code>+<code>Break</code></td><td>Stop a program</td><td></td></tr>
+<tr><td><code>Ctrl</code>+<code>Pause</code></td><td>Wait</td><td></td></tr>
+<tr><td><code>Start</code>, <code>Pause</code></td><td><code>AL</code> = 0, <code>AH</code> = 85h, 86h</td><td></td></tr>
+</tbody></table>
+</section>
+<section><h2>Mindset BASIC</h2>
+<table>
+<tbody>
+<tr><td><code>SCREEN 4</code></td><td>320×200, 16 colors. Text: <code>SCREEN 0</code></td></tr>
+<tr><td><code>LINE (x,y)-(x,y),c,BF</code></td><td>Filled box</td></tr>
+<tr><td><code>PALETTE 1,14</code></td><td>Show color 1 as 14</td></tr>
+<tr><td><code>OBJECT 1,3=300</code></td><td>Object 1 goes to x 300. 1, 2 place; 3, 4 goal; 8 picture; 10 speed</td></tr>
+<tr><td><code>ACTIVATE 1</code></td><td>Show it and let it move</td></tr>
+<tr><td><code>ON COLLISION(1,2) GOSUB</code></td><td>When they touch. Needs <code>COLLISION ON</code></td></tr>
+<tr><td><code>PLAY "CEG","O2 C"</code></td><td>Up to 4 voices together</td></tr>
+<tr><td><code>SOUND hz,18,255,0</code></td><td>One second, volume, voice 0 to 3</td></tr>
+<tr><td><code>STICK(0)</code>, <code>STICK(1)</code></td><td>Joystick −1, 0, 1: right, <b>up</b> = 1</td></tr>
+<tr><td><code>STRIG(1)</code>, <code>STRIG(3)</code></td><td>Right, left button: −1 = pressed</td></tr>
+</tbody></table>
+</section>
+</div></div>
+<footer>github.com/thePublicer/mindset_computer_doc. From the 1984 Developers Guide, the BIOS and tests in the emulator Mindset_Rust. Not checked on a real Mindset.</footer></div>
+</main>
+</body>
+</html>

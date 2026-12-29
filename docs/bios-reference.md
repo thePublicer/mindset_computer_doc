@@ -112,7 +112,7 @@ Select function in register `AH`:
 
 | `AH` (Hex) | Dec | Command | Key Inputs & Outputs |
 | :---: | :---: | :--- | :--- |
-| `00h` | 0 | **Set Screen Mode** | `AL` = mode `0–6` (`0`=320×200×2, `1`=320×200×4, `2`=320×200×16, `3`=640×200×2, `4`=640×200×4, `5`=320×400×4i, `6`=640×400×2i). Clears VRAM, sets FB1 as dest, resets write mask `0xFFFF`, transfer mode opaque/COPY, clip rect = full screen |
+| `00h` | 0 | **Set Screen Mode** | `AL` = mode `0–6` (`0`=320×200×2, `1`=320×200×4, `2`=320×200×16, `3`=640×200×2, `4`=640×200×4, `5`=320×400×4i, `6`=640×400×2i). Clears VRAM, sets FB1 as dest, resets write mask `0xFFFF`, transfer mode opaque/COPY, clip rect = full screen. **Afterwards color 0 is black and all others are white:** set your colors with `0Ah` |
 | `01h` | 1 | **Get Screen Mode** | Out: `AL` = mode, `BX` = video flags (bit 3=double-buf, 6=interlaced, 8=ext sync, 9=genlock, 10=FB2 active, 14=TV, 15=B&W TV), `CX` = bits per pixel |
 | `02h` | 2 | **Set Transfer Mode** | `BH` = visibility (`0` opaque, `1` transparent — skips all-zero source pixels), `BL` = ROP `0–7` (`0` COPY, `1` AND, `2` OR, `3` XOR, `4` ~COPY, `5` ~AND, `6` ~OR, `7` ~XOR) |
 | `03h` | 3 | **Get Transfer Mode** | Out: `BH` = visibility, `BL` = ROP |
@@ -124,8 +124,8 @@ Select function in register `AH`:
 | `09h` | 9 | **BLT Copy Word** | `AL` = BLT ID, `CX` = count `N`, `SI` = X-origin, `DI` = Y-origin, `ES:BX` → 10-byte blocks `{pattern, x, y, width, height}` |
 | `0Ah` | 10 | **Set Palette** | `AL` = border color index (`0–15`), `CX` = count (`0–16`), `DX` = start index (`0–15`), `ES:BX` → 16-bit dual Monitor/TV palette words |
 | `0Bh` | 11 | **Get Palette** | `CX` = count, `DX` = start index, `ES:BX` → output buffer; Out: `AL` = border index |
-| `0Ch` | 12 | **BLT Polypoint** | `AL` = BLT ID, `CX` = count `N`, `DL` = color, `SI`/`DI` = origin, `ES:BX` → 4-byte `{x, y}` points |
-| `0Dh` | 13 | **BLT Polyline** | `AL` = BLT ID, `CX` = count `N`, `DL` = color, `DH` = mode (chained/paired), `SI`/`DI` = origin, `ES:BX` → 4-byte `{x, y}` coordinates |
+| `0Ch` | 12 | **BLT Polypoint** | `AL` = BLT ID, `CX` = count `N`, `DH` = color, `SI`/`DI` = origin, `ES:BX` → 4-byte `{x, y}` points |
+| `0Dh` | 13 | **BLT Polyline** | `AL` = BLT ID, `CX` = count `N`, `DH` = color, `DL` = `0` joins all points, `1` draws a line for each pair, `SI`/`DI` = origin, `ES:BX` → 4-byte `{x, y}` coordinates |
 | `0Eh` | 14 | **Get Buffer Info** | Out: `BX` = FB1 segment, `DX` = FB2 segment, `CX` = size in bytes of each buffer (single-buffer modes use `2 × CX` at `BX:0`) |
 | `0Fh` | 15 | **Set Display Int Address** | `ES:BX` = `FAR` ISR pointer (`0:0` to disable). Must return with `RETF`. **Only called in graphics modes**, never in character modes |
 | `10h` | 16 | **Get Display Int Address** | Out: `ES:BX` = current display ISR pointer |
@@ -145,12 +145,16 @@ Select function in register `AH`:
 | `1Eh` | 30 | **Fill Dest Buffer** | `BX` = 16-bit fill word (fills entire dest buffer fast, ignoring transfer mode & clip rect) |
 | `1Fh` | 31 | **Set Font Pointer** | `ES:BX` → [Font descriptor](graphics-vdp-gcp.md#font-descriptor) (fixed or proportional, nominal W/H, bitmap width/ptr, first/last ASCII) |
 | `20h` | 32 | **Get Font Pointer** | Out: `ES:BX` → current font descriptor |
-| `21h` | 33 | **BLT String** | `AL` = BLT ID, `CH` = string count, `CL` = characters to skip at the start of each string, `DL` = color (repeated through the byte, e.g. `0xEE`), `DH` = direction (`0` L→R, `1` R→L, `2` T→B, `3` B→T), `SI`/`DI` = origin, `ES:BX` → 10-byte string descriptor blocks |
+| `21h` | 33 | **BLT String** | Set a font first (`1Fh`), or nothing appears. `AL` = BLT ID, `CH` = string count, `CL` = characters to skip at the start of each string, `DL` = color (repeated through the byte, e.g. `0xEE`), `DH` = direction (`0` L→R, `1` R→L, `2` T→B, `3` B→T), `SI`/`DI` = origin, `ES:BX` → 10-byte string descriptor blocks |
 | `22h` | 34 | **Set Param Block Mode** | `AL` = `0` contiguous array, `1` linked list (terminated by `0xFFFF` next-offset word) |
 | `23h` | 35 | **Get Param Block Mode** | Out: `AL` = `0` contiguous, `1` linked list |
 | `24h` | 36 | **Get GCP Status** | Out: `BX` = status (bit 0=GCP idle, bit 1=system, bit 2=collision detected) |
 | `25h` | 37 | **Get Char Bitmap Address** | Out: `ES` = segment, `SI` = offset of ASCII `0–127`, `DI` = offset of ASCII `128–255` |
 | `26h` | 38 | **Get BLT Memory Bounds** | Out: `AL` = all-memory flag, `BX` = first segment, `DX` = last segment available to GCP |
+
+The registers of `00h` (colors), `02h`, `06h`, `08h`, `09h`, `0Ah`–`0Dh`, `14h`, `19h`–`1Bh`, `1Fh` and `21h` were tried in Mindset_Rust on BIOS 1.07 and 2.10. Until 29 December 2026, this table had `DH` and `DL` the wrong way round for points and lines.
+
+A short version to print: [Quick Reference Card](https://thepublicer.github.io/mindset_computer_doc/docs/quick-reference.html).
 
 ---
 

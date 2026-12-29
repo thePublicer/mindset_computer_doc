@@ -119,6 +119,8 @@ Without `--save-disks`, what a program writes to a disk is gone when you leave. 
 
 **Try it** in the other [browser tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html) brings your picture, sprite, level, font, sound or cartridge here with one click. If the emulator is open already, the Mindset restarts with the new program.
 
+A **disk** from the Disk Builder goes into drive A if it starts by itself. Otherwise it goes into drive B, and you need your own MS-DOS disk in drive A. When MS-DOS waits for a command, type `B:`, and then the program's name. A program from an earlier **Try it** is taken out of cartridge slot 1.
+
 A `.COM` program is put on a cartridge in slot 1. It starts after the logo, without MS-DOS, like one from [`makecart.py`](../tools/guides/cartridges.md). If the program needs MS-DOS, for example to open files, the page says so. Then put it on a disk with the [Disk Builder](https://thepublicer.github.io/mindset_computer_doc/tools/diskbuilder.html).
 
 **Changes to a disk are lost when you close the page.** Click **Save** next to the drive to get the disk as an `.img` file. Some keys, such as `F5` or `F11`, may belong to your browser. **Type a line** helps where a keyboard is missing.
@@ -272,7 +274,7 @@ The [Troubleshooting](troubleshooting.md) page has more.
 | How | What |
 | :--- | :--- |
 | **Mindset_Rust** | BIOS 1.07 and 2.10, disks, cartridges, serial port, stereo sound and scripted keys, all on macOS without a window. The menus, Windows and Linux come from its documents |
-| **Mindset_Rust in the browser** | In Chromium on a Mac: both BIOS versions, MS-DOS with a file written and the disk saved, cartridges, keys, mouse, arrow keys as a joystick, sound, and the five ROM files. After 1800 pictures it had run exactly as many instructions as the normal program. **Try it** was used from all six tools that have it, on BIOS 1.07, with a running emulator too. The test browser opens no second tab from a button, so the switch between two tabs was done by hand. The phone layout was only looked at. Game controllers, full screen, other browsers and real phones were not tried |
+| **Mindset_Rust in the browser** | In Chromium on a Mac: both BIOS versions, MS-DOS with a file written and the disk saved, cartridges, keys, mouse, arrow keys as a joystick, sound, and the five ROM files. After 1800 pictures it had run exactly as many instructions as the normal program. **Try it** was used from the six tools that make programs, on BIOS 1.07, with a running emulator too. The test browser opens no second tab from a button, so the switch between two tabs was done by hand. From the Disk Builder: a disk with one program, started from MS-DOS, and the test disk, which starts by itself. The phone layout was only looked at. Game controllers, full screen, other browsers and real phones were not tried |
 | **MiSTer core** | Its simulator on macOS without a window, with cartridges and a disk, on both BIOS versions. Not on a MiSTer. Hard disk, serial port and window come from its documents |
 | **MAME 0.289** | On macOS without a window: BIOS 1.07 with MS-DOS, the accuracy test, both modules at start-up, and that the settings are not kept. Mouse, joystick, serial connections and other disk formats come from its own lists |
 | **Not tested** | A comparison with a real Mindset |

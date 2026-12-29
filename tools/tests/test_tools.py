@@ -3,6 +3,7 @@ import base64
 import binascii
 import contextlib
 import copy
+import html
 import io
 import json
 import os
@@ -690,12 +691,54 @@ class Emulator(unittest.TestCase):
         self.assertIn('getItem("mindset-try")', page)
         self.assertIn('setItem("mindset-try"', parts.pop())
 
+    def test_try_disk(self):
+        """The Disk Builder hands over a whole disk, and the emulator knows both kinds."""
+        with open(os.path.join(TOOLS, "diskbuilder.html"), encoding="utf-8") as f:
+            builder = f.read()
+        with open(os.path.join(TOOLS, "emulator.html"), encoding="utf-8") as f:
+            emulator = f.read()
+        self.assertIn('disk: starts(state.disk) ? "start" : "files"', builder)
+        self.assertIn('t.disk ? t.disk === "start" ? 0 : 1 : 2', emulator)
+
     def test_keys(self):
         """A short tap is held long enough, and both Shift keys are different keys."""
         got = self.js("""const log = [], k = MindsetPage.keyboard((r, c, d) => log.push([r, c, d]));
             const known = k.press("KeyA", 10); k.lift("KeyA"); k.tick(11); const early = log.length; k.tick(20);
             return [known, k.press("Nope", 1), early, log, MindsetPage.KEYS.ShiftLeft + "" === MindsetPage.KEYS.ShiftRight + ""];""")
         self.assertEqual(got, [True, False, 1, [[6, 2, True], [6, 2, False]], False])
+
+
+class ReferenceCard(unittest.TestCase):
+    """docs/quick-reference.html repeats facts from the other documents."""
+    @classmethod
+    def setUpClass(cls):
+        docs = os.path.join(TOOLS, "..", "docs")
+        with open(os.path.join(docs, "quick-reference.html"), encoding="utf-8") as f:
+            cls.page = f.read()
+        with open(os.path.join(docs, "bios-reference.md"), encoding="utf-8") as f:
+            cls.bios = f.read()
+
+    def test_palette(self):
+        for number, word in enumerate(makeimage.DEFAULT_PALETTE):
+            color = "#%02x%02x%02x" % makeimage.word_rgb(word)
+            self.assertRegex(self.page, r'background:%s"></i>%d</td><td>[^<]+</td><td><code>%04X<' % (color, number, word))
+
+    def test_registers(self):
+        """The color of points and lines is in DH, that of text in DL."""
+        for call, register in (("0C", "DH"), ("0D", "DH"), ("21", "DL")):
+            row = re.search(r"<td><code>%s</code></td>.*INT EFh|<td><code>%s</code></td>.*" % (call, call), self.page).group(0)
+            self.assertIn("<code>%s</code> color" % register, row)
+            self.assertIn("`%s` = color" % register, re.search(r"\| `%sh` \| \d+ \|.*" % call, self.bios).group(0))
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_program(self):
+        source = html.unescape(re.search(r'<pre id="program">(.*?)</pre>', self.page, re.S).group(1))
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "box.asm"), "w") as f:
+                f.write(source)
+            subprocess.run([ASSEMBLER, "-f", "bin", "box.asm", "-o", "box.com"], cwd=d, check=True)
+            with open(os.path.join(d, "box.com"), "rb") as f:
+                self.assertEqual(f.read()[-12:], struct.pack("<6H", 0xE03F, 0xEEEE, 110, 50, 100, 100))
 
 
 class StartPage(unittest.TestCase):

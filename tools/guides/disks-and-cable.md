@@ -29,7 +29,8 @@ Open `diskbuilder.html` in a web browser, or choose it on the start page, `start
 
 1. Start with the empty 360 KB disk, or open an `.IMG` or `.IMD` file.
 2. Drop files anywhere on the page. A long name becomes a DOS name, which you can change in the list. A file with the same name is replaced; Undo brings the old one back.
-3. `Save .IMG` for an emulator or a real floppy, or `Save .IMD`. `Save files` takes everything out as one `.ZIP`.
+3. **Try it** puts a copy of the disk into the [emulated Mindset](../../docs/emulator-guide.md#in-the-browser). A disk that does not start by itself also needs your own MS-DOS disk there.
+4. `Save .IMG` for an emulator or a real floppy, or `Save .IMD`. `Save files` takes everything out as one `.ZIP`.
 
 It makes the same disks as `makedisk.py`, with the same limits: it opens folders but cannot make them, and it does not change copy-protected or damaged `.IMD` disks. The empty disk does not start by itself. To have MS-DOS and your program on one disk, open an image of your own MS-DOS disk and add the program there.
 

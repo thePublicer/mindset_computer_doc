@@ -29,6 +29,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | Repair a Mindset | [Repair Guide](docs/repair-guide.md) |
 | Find out why something does not work | [Troubleshooting](docs/troubleshooting.md) |
 | Look up a fact | [Full Specifications](docs/specifications.md) |
+| Print the most used facts on two pages | [Quick Reference Card](https://thepublicer.github.io/mindset_computer_doc/docs/quick-reference.html) |
 
 ---
 

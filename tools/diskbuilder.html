@@ -65,6 +65,7 @@ dl { margin: 0; } dt { font-weight: 600; margin-top: 10px; } dd { margin: 0; }
     <button id="redo" title="Shift+Ctrl+Z or Shift+Cmd+Z">Redo</button>
     <span class="gap"></span>
     <label>Name <input type="text" id="name" size="14" maxlength="60" value="demo"></label>
+    <button id="try" title="Puts it into the emulated Mindset in your browser">Try it</button>
     <button class="main" id="img" title="Plain sectors: for emulators and for writing a floppy">Save .IMG</button>
     <button id="imd" title="The format of ImageDisk">Save .IMD</button>
     <button id="all" title="All files, in one .ZIP">Save files</button>
@@ -456,6 +457,7 @@ function row(e) {
   cells[2].textContent = date(e);
   return tr;
 }
+const starts = d => { try { return d.entries().some(e => /^(IO|IBMBIO|MINIDOS)\.(SYS|COM)$/.test(e.name)); } catch (e) { return false; } };
 function draw() {
   const d = state.disk;
   let list = [], files = 0;
@@ -467,11 +469,11 @@ function draw() {
   $("path").textContent = state.path.length ? state.path.map(p => p.name).join(" / ") : "Files on the disk";
   $("up").hidden = !state.path.length;
   $("add").disabled = locked();
-  $("all").disabled = !files;
+  $("all").disabled = $("try").disabled = !files;
   const free = d.free().length * d.per, room = d.clusters * d.per, used = room - free;
   $("bar").firstElementChild.style.width = `${used / room * 100}%`;
   $("space").textContent = `${kb(free)} of ${kb(room)} bytes free`;
-  const system = list.some(e => /^(IO|IBMBIO|MINIDOS)\.(SYS|COM)$/.test(e.name)) || state.path.length && d.entries().some(e => /^(IO|IBMBIO|MINIDOS)\.(SYS|COM)$/.test(e.name));
+  const system = starts(d);
   $("facts").textContent = `${kb(d.image().length / 1024)} KB disk${d.label() ? ` called ${d.label()}` : ""}, ${files} file${files === 1 ? "" : "s"}. `
     + (system ? "It has a system, so it should start by itself." : "It has no system: start MS-DOS from its own disk first.");
   $("locked").hidden = !locked();
@@ -519,6 +521,19 @@ function save(data, name) {
   say(`Saved ${name}`);
 }
 const base = () => $("name").value.replace(/[^a-z0-9 ._-]/gi, "").trim() || "disk";
+function tryIt(name, data) {
+  let text = "";
+  for (let i = 0; i < data.length; i += 0x3000) text += btoa(String.fromCharCode(...data.subarray(i, i + 0x3000)));   // in parts of 3 bytes
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name, data: text, at: Date.now(), disk: starts(state.disk) ? "start" : "files"}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the disk and open it in the Mindset Emulator"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say("The emulator opens in another tab, with a copy of this disk. " + (starts(state.disk) ? "It needs your own boot.rom" : "It needs your own boot.rom and MS-DOS disk"));
+}
+$("try").onclick = () => attempt(() => tryIt(`${base()}.img`, state.disk.image()));
 $("img").onclick = () => { save(state.disk.image(), `${base()}.img`); saved = state.disk; };
 $("imd").onclick = () => attempt(() => {
   save(M.encode(state.disk.image(), state.header || M.imdHeader("Written by diskbuilder.html", new Date())), `${base()}.imd`);
