@@ -52,7 +52,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 #problems button, #words button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 3px 0; overflow-wrap: anywhere; }
 #problems button:hover, #words button:hover { color: var(--accent); }
 #words code { font: 13px ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; } #words span { display: block; font-size: 13px; color: var(--soft); }
-#programs { margin-top: 8px; } #programs li { margin-top: 6px; }
+#programs, #with { margin-top: 8px; } #programs li { margin-top: 6px; }
 kbd { font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--case); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; overflow-wrap: anywhere; }
 ol { margin: 0; padding-left: 20px; } ol li + li { margin-top: 6px; }
 details + details { margin-top: 8px; } summary { cursor: pointer; font-weight: 600; font-size: 14px; }
@@ -65,8 +65,8 @@ details + details { margin-top: 8px; } summary { cursor: pointer; font-weight: 6
   <h1>Mindset BASIC Editor</h1>
   <p class="soft">Write programs for the 1984 Mindset's own GW-BASIC, and save them on a floppy image.</p>
   <div class="row bar">
-    <button id="open" title=".BAS, text, or a disk image">Open</button>
-    <label>Example <select id="example"><option value="">Choose<option value="colors">16 colors<option value="ball">Moving ball<option value="hit">Collision<option value="tune">Music<option value="stick">Joystick<option value="wallball">Game: Wallball<option value="dragon">Game: Dragon<option value="catch">Game: Catch</select></label>
+    <button id="open" title=".BAS, text, a disk image, or pictures (.SPR, .PIC) for your program">Open</button>
+    <label>Example <select id="example"><option value="">Choose<option value="colors">16 colors<option value="ball">Moving ball<option value="hit">Collision<option value="tune">Music<option value="stick">Joystick<option value="wallball">Game: Wallball<option value="dragon">Game: Dragon<option value="swarm">Game: Swarm<option value="catch">Game: Catch</select></label>
     <button id="renumber" title="New line numbers: 10, 20, 30 … GOTO and GOSUB follow">Renumber</button>
     <span class="gap"></span>
     <label>Name <input type="text" id="name" size="9" maxlength="8" value="GAME" autocapitalize="characters" spellcheck="false"></label>
@@ -76,13 +76,13 @@ details + details { margin-top: 8px; } summary { cursor: pointer; font-weight: 6
     <button id="txt" title="Plain text, for other editors">Save text</button>
   </div>
   <p id="status" role="status" class="soft"></p>
-  <input type="file" id="file" accept=".bas,.txt,.img,.ima,.dsk,.imd" hidden>
+  <input type="file" id="file" accept=".bas,.txt,.img,.ima,.dsk,.imd,.spr,.pic" hidden>
 
   <div id="work">
     <div id="paper"><pre id="colors" aria-hidden="true"></pre><textarea id="text" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Program"></textarea></div>
     <div>
       <section class="panel"><h2 id="count"></h2><ul id="problems"></ul></section>
-      <section class="panel"><h2>Disk</h2><p id="disk-info"></p><ul id="programs"></ul>
+      <section class="panel"><h2>Disk</h2><p id="disk-info"></p><ul id="programs"></ul><ul id="with"></ul>
         <p style="margin-top:8px"><button id="blank">Use a new disk</button></p></section>
       <section class="panel"><h2>Run it on a Mindset</h2>
         <ol>
@@ -99,7 +99,7 @@ details + details { margin-top: 8px; } summary { cursor: pointer; font-weight: 6
         <div id="words"></div></section>
     </div>
   </div>
-  <p class="soft"><kbd>Return</kbd> at the end of a line writes the next line number. This page finds wrong numbers and jumps to missing lines. Other mistakes show when BASIC runs the program. Nothing is sent anywhere.</p>
+  <p class="soft"><kbd>Return</kbd> at the end of a line writes the next line number. The page finds many mistakes while you type, also things that work on a PC and not here. Others show only when BASIC runs the program. Nothing is sent anywhere.</p>
 </main>
 
 <!-- The same disk engine as in diskbuilder.html. tools/tests checks that. -->
@@ -648,6 +648,148 @@ PEEK SPACE$ OCT$ HEX$ LPOS CINT CSNG CDBL FIX PEN STICK STRIG EOF LOC LOF
     return out;
   }
 
+  // ---- mistakes that show without running it: the same as look() in basic.py, which explains it
+  const COLORS = {1: 4, 2: 2, 3: 2, 4: 16, 5: 4, 6: 4, 7: 2}, OTHER = ("PCOPY LOCK UNLOCK EXTERR SUB FUNCTION DO LOOP SELECT CASE SLEEP CONST REDIM "
+    + "DECLARE SHARED STATIC TYPE EXIT ELSEIF ENDIF").split(" ");
+  const NOTES = {"E+": "F", "E#": "F", "B+": "C", "B#": "C", "C-": "B", "F-": "E"};
+  const READS = {0x201: "the joystick port always reads the same. Use STICK and STRIG", 0x21: "port 21h always reads 0",
+    0x40: "port 40h always reads 0. Use TIMER", 0x3BA: "port 3BAh always reads 0", 0x3DA: "port 3DAh does not wait for the screen: it changes with every read"};
+  function tokens(body) {
+    const out = [], u16 = i => body.charCodeAt(i) | body.charCodeAt(i + 1) << 8;
+    for (let pos = 0, size; pos < body.length; pos += size) {
+      const c = body.charCodeAt(pos);
+      size = 1;
+      if (c === 0x22) {
+        const end = body.indexOf('"', pos + 1);
+        size = (end < 0 ? body.length : end) + 1 - pos;
+        out.push(["string", body.slice(pos + 1, pos + size - (end < 0 ? 0 : 1))]);
+      } else if (c === 0x8F) break;
+      else if (c === 0x84) { size = dataEnd(body, pos + 1) - pos; out.push(["word", "DATA"]); }
+      else if ([0x0B, 0x0C, 0x0D, 0x0E, 0x1C].includes(c)) { out.push(["number", u16(pos + 1)]); size = 3; }
+      else if (c === 0x0F) { out.push(["number", body.charCodeAt(pos + 1)]); size = 2; }
+      else if (c >= 0x11 && c <= 0x1B) out.push(["number", c - 0x11]);
+      else if (c === 0x1D || c === 0x1F) { size = c === 0x1D ? 5 : 9; out.push(["number", null]); }
+      else if (c >= 0x80) { size = c >= 0xFA ? 2 : 1; out.push(["word", NAMES.get(body.substr(pos, size))]); }
+      else if (c >= 0x41 && c <= 0x5A) { const name = /^[A-Z][A-Z0-9.]*[$%!#]?/.exec(body.slice(pos))[0]; size = name.length; out.push(["name", name]); }
+      else if (c !== 0x20) out.push(["sign", body[pos]]);
+    }
+    return out;
+  }
+  function statements(body) {
+    const out = [[]];
+    for (const t of tokens(body)) {
+      if (t[0] === "sign" && t[1] === ":") out.push([]);
+      else if (t[0] === "word" && (t[1] === "THEN" || t[1] === "ELSE")) out.push([t], []);
+      else out[out.length - 1].push(t);
+    }
+    return out.filter(s => s.length);
+  }
+  const bracket = ([kind, v]) => kind === "string" ? 0 : ["(", "TAB(", "SPC("].includes(v) ? 1 : v === ")" ? -1 : 0;
+  function pieces(s) {
+    const out = [[]];
+    let depth = 0;
+    for (const t of s) {
+      depth += bracket(t);
+      if (t[0] === "sign" && t[1] === "," && !depth) out.push([]); else out[out.length - 1].push(t);
+    }
+    return out;
+  }
+  function look(program) {                   // [[line number, body]] -> [[line number, text]]
+    const found = [], code = program.flatMap(([n, body]) => statements(body).map(s => [n, s])), all = code.map(c => c[1]);
+    const word = (s, i, ...w) => i >= 0 && i < s.length && s[i][0] === "word" && w.includes(s[i][1]);
+    const sign = (s, i, ...w) => i >= 0 && i < s.length && (s[i][0] === "sign" || s[i][0] === "word") && w.includes(s[i][1]);
+    const number = (s, i) => i >= 0 && i < s.length && s[i][0] === "number" ? s[i][1] : null;
+    const name = (s, i) => i >= 0 && i < s.length && s[i][0] === "name" ? s[i][1] : null;
+    const simple = s => { const at = word(s, 0, "LET") ? 1 : 0; return sign(s, at + 1, "=") ? name(s, at) : null; };
+
+    const screens = all.filter(s => word(s, 0, "SCREEN")).map(s => number(s, 1)), drawn = new Set(screens.filter(m => m !== 0));
+    const mode = !screens.includes(null) && drawn.size === 1 ? [...drawn][0] : null;
+    const switched = new Set(all.filter(s => word(s, 1, "ON") && s[0][0] === "word").map(s => s[0][1])), dims = all.some(s => word(s, 0, "DIM"));
+    const sticks = new Map();
+    for (const s of all) {
+      const v = simple(s), at = word(s, 0, "LET") ? 3 : 2;
+      if (v) sticks.set(v, (!sticks.has(v) || sticks.get(v)) && word(s, at, "STICK") && s.length === at + 4);
+      if (word(s, 0, "INPUT", "READ", "FOR", "SWAP") || word(s, 1, "INPUT")) s.forEach((t, i) => { if (name(s, i)) sticks.set(t[1], false); });
+    }
+    const loops = all.filter(s => word(s, 0, "FOR")).map(s => name(s, 1)), named = s => s.filter(t => t[0] === "name").map(t => t[1]);
+    const nexts = all.filter(s => word(s, 0, "NEXT")).flatMap(s => named(s).length ? named(s) : [null]);
+    const places = w => code.filter(([, s]) => word(s, 0, w)).map(([n]) => n);
+    let whiles = places("WHILE"), wends = places("WEND");
+    const seen = new Set(), pointers = new Set(all.filter(s => simple(s) && s.some(t => t[0] === "word" && t[1] === "VARPTR")).map(simple)), fresh = new Map();
+    let segment = false, poked = false, screen = false, previous = null;
+
+    code.forEach(([n, s], index) => {
+      const say = text => found.push([n, text]), depth = s.reduce((d, t) => d + bracket(t), 0), first = name(s, 0);
+      if (depth) say(`a ${depth > 0 ? ")" : "("} is missing`);
+      if (first) {
+        let i = 1, level = 0;
+        if (sign(s, 1, "(")) while (i < s.length) { level += bracket(s[i++]); if (!level) break; }
+        const glued = LIST.find(w => first.startsWith(w) && w.length > 2);
+        if (OTHER.includes(first)) say(`Mindset BASIC has no ${first}`);
+        else if (!sign(s, i, "=") && !(depth && sign(s, 1, "("))) say(`${first} is no word of BASIC` + (glued ? `. Put a space after ${glued}` : ""));
+        else if (first.startsWith("FOR") && s.some(t => t[0] === "word" && t[1] === "TO")) say(`${first} is no word of BASIC. Put a space after FOR`);
+      }
+      if (s[0][0] === "word" && sign(s, 1, "=") && !["DATE$", "TIME$"].includes(s[0][1])) say(`${s[0][1]} is a word of BASIC. A variable needs another name`);
+
+      if (word(s, 0, "SCREEN")) { screen = true; if (number(s, 1) > 7) say("SCREEN goes from 0 to 7"); }
+      if (word(s, 0, "DIM") && word(s, 1, "OBJECT") && screens.length && !screen) say("set the SCREEN before DIM OBJECT. The size of the picture depends on it");
+      s.forEach((_, i) => {
+        const sticky = word(s, i, "STICK") && sign(s, i + 1, "(") && sign(s, i + 3, ")");
+        if (sticky || sticks.get(name(s, i))) {
+          let right = sticky ? i + 4 : i + 1, left = i - 1;
+          const start = right;
+          while (sign(s, right, "<", ">", "=")) right++;
+          while (sign(s, left, "<", ">", "=")) left--;
+          if (right > start && number(s, right) > 1 || left < i - 1 && number(s, left) > 1) say("STICK gives -1, 0 or 1 here, not the large numbers of a PC");
+        }
+        if (word(s, i, "INP") && sign(s, i + 1, "(") && READS[number(s, i + 2)]) say(READS[number(s, i + 2)]);
+        if (word(s, i, "OBJECT") && number(s, i + 1) > 16) say("objects have the numbers 1 to 16");
+      });
+      if (word(s, 0, "WAIT") && number(s, 1) === 0x3DA) say(READS[0x3DA]);
+
+      const parts = pieces(s), spot = s[0][0] === "word" ? {LINE: 1, PSET: 1, PRESET: 1, PAINT: 1, CIRCLE: 2}[s[0][1]] : 0;
+      if (spot && COLORS[mode] && parts.length > spot && !word(s, 1, "INPUT")) {
+        const c = parts[spot];
+        if (c.length === 1 && number(c, 0) >= COLORS[mode]) say(`color ${number(c, 0)} is too high: SCREEN ${mode} has 0 to ${COLORS[mode] - 1}`);
+      }
+      if (word(s, 0, "PLAY")) {
+        if (parts.length > 4) say("PLAY has only four voices");
+        for (const [kind, text] of s) {
+          const bad = kind === "string" && /[EB][+#]|[CF]-/.exec(upper(text).replace(/ /g, "").replace(/X[^;]*;/g, ""));
+          if (bad) say(`PLAY refuses ${bad[0]}. Write ${NOTES[bad[0]]}`);
+        }
+      }
+      if (word(s, 0, "SOUND") && switched.has("PLAY")) say("SOUND waits until the music ends, and with PLAY ON it never does. Use PLAY for the noise too");
+      if (word(s, 0, "ON") && word(s, 1, "ARRIVAL", "COLLISION", "CLIP", "PLAY", "TIMER") && !switched.has(s[1][1])) say(`this does nothing without ${s[1][1]} ON`);
+
+      if (word(s, 0, "DEF") && name(s, 1) === "SEG") { segment = sign(s, 2, "="); poked = false; }
+      if (word(s, 0, "POKE") && number(s, 1) === 0x774) poked = true;
+      if (word(s, 0, "BLOAD")) { if (segment && !poked) say("BLOAD hangs here without POKE &H774,1 before it"); poked = false; }
+
+      if (word(s, 0, "FOR") && !nexts.includes(name(s, 1)) && !nexts.includes(null)) say(`FOR ${name(s, 1) || "?"} has no NEXT`);
+      if (word(s, 0, "NEXT")) {
+        for (const v of named(s)) if (!loops.includes(v)) say(`NEXT ${v} has no FOR`);
+        if (s.length === 1 && !loops.length) say("NEXT has no FOR");
+      }
+      if (word(s, 0, "WHILE", "WEND") && whiles.length !== wends.length && n === Math.max(...whiles, ...wends)) {
+        say(`every WHILE needs its WEND: there are ${whiles.length} WHILE and ${wends.length} WEND`);
+        whiles = wends = [];
+      }
+
+      const names = named(s), called = word(s, 0, "CALL") ? name(s, 1) : null, made = simple(s);
+      for (const at of fresh.values()) at.push(...names.filter(v => !seen.has(v) && v !== "SEG"));
+      names.forEach(v => seen.add(v));
+      if (pointers.has(called)) {
+        const at = fresh.get(called);
+        if (!at || at[0] !== n && at[0] !== previous) say(`take the address again right before CALL: ${called}=VARPTR(...). BASIC moves its arrays`);
+        else if (at.length > 1 && dims) say(`${at[1]} is new here, and BASIC then moves its arrays. Use it once before ${called}=VARPTR(...)`);
+      }
+      if (pointers.has(made)) fresh.set(made, [n]);
+      if (index + 1 === code.length || code[index + 1][0] !== n) previous = n;
+    });
+    return found;
+  }
+
   // ---- whole programs
   // Every row of the text: {row, number, at, line, error}. `at` is where the line starts behind its number.
   function rows(text) {                     // text in Unicode, as in the editor
@@ -671,7 +813,7 @@ PEEK SPACE$ OCT$ HEX$ LPOS CINT CSNG CDBL FIX PEN STICK STRIG EOF LOC LOF
   }
   // {data, lines, problems: [{row, text, bad}], targets}. data is null if something is wrong.
   function build(text) {
-    const all = rows(text), numbers = new Set(all.map(r => r.number)), problems = [];
+    const all = rows(text), numbers = new Set(all.map(r => r.number)), problems = [], bodies = [], at = new Map(all.map(r => [r.number, r.row]));
     let out = "\xFF", bad = !all.length;
     for (const r of all.slice().sort((a, b) => a.number - b.number)) {
       if (r.error) { bad = true; problems.push({row: r.row, text: r.error, bad: true}); continue; }
@@ -679,9 +821,11 @@ PEEK SPACE$ OCT$ HEX$ LPOS CINT CSNG CDBL FIX PEN STICK STRIG EOF LOC LOF
       const missing = [];
       try { body = packLine(r.line, (kind, a, b, target) => { if (kind === "jump" && target && !numbers.has(target)) missing.push(target); }); }
       catch (e) { bad = true; problems.push({row: r.row, text: `line ${r.number}: ${e.message}`, bad: true}); continue; }
+      bodies.push([r.number, body]);
       for (const t of missing) problems.push({row: r.row, text: `line ${r.number} uses line ${t}, which does not exist`, bad: false});
       out += low(BASE + out.length - 1 + 4 + body.length + 1) + low(r.number) + body + "\0";
     }
+    if (!bad) for (const [n, words] of look(bodies)) problems.push({row: at.get(n), text: `line ${n}: ${words}`, bad: false});
     problems.sort((a, b) => a.row - b.row);
     return {data: bad ? null : toBytes(out + "\0\0\x1A"), lines: all.length, problems};
   }
@@ -1076,6 +1220,93 @@ PEEK SPACE$ OCT$ HEX$ LPOS CINT CSNG CDBL FIX PEN STICK STRIG EOF LOC LOF
 2600 ' ----- The tune -----
 2610 DATA "MB V90 T130 O3 L8 ACEAGEDC DFAFEDC<B >CEAECEAG FEDCDC<BG16.P64"
 </script>
+<script type="text/plain" id="ex-swarm">
+10 ' SWARM - the third game for Mindset GW-BASIC. Needs SWARM.SPR
+20 ' Joystick, or arrow keys and space bar. Esc ends the game.
+30 DEFINT A-Z:N=10
+40 KEY OFF:SCREEN 4:CLS:RANDOMIZE TIMER
+50 DIM S(2144),T(5,N)
+60 DEF SEG:BLOAD "SWARM.SPR",VARPTR(S(0))
+200 ' ----- The stars -----
+210 FOR I=1 TO 60:PSET (RND*319,10+RND*189),7+8*(I MOD 2):NEXT
+220 ' ----- The best score so far -----
+230 ON ERROR GOTO 1400:OPEN "SWARM.HI" FOR INPUT AS #1
+240 INPUT #1,BEST:CLOSE #1
+250 ON ERROR GOTO 0
+300 ' ----- Sprite 10 is the ship -----
+305 LIVES=3
+310 T(0,10)=1:T(1,10)=152:T(2,10)=180
+320 GOSUB 700
+330 GOSUB 950
+400 ' ----- Main loop: move and draw all sprites -----
+410 S=VARPTR(S(0)):CALL S(T(0,1))
+420 K$=INKEY$:IF K$<>"" THEN GOSUB 500
+430 J=STICK(0):IF J<>OLD THEN OLD=J:D=J
+440 T(3,10)=4*D:X=T(1,10)+4*D:IF X<0 OR X>304 THEN T(3,10)=0
+450 IF T(0,8) THEN IF T(2,8)<16 THEN T(0,8)=0
+452 IF T(5,8) THEN A=8:GOSUB 900
+455 IF T(0,9) THEN IF T(2,9)<16 THEN T(0,9)=0
+457 IF T(5,9) THEN A=9:GOSUB 900
+460 IF STRIG(1) OR STRIG(3) THEN GOSUB 600
+465 IF T(5,10) THEN GOSUB 1000:IF LIVES=0 THEN 1100
+470 I=I MOD 7+1:P=T(0,I):IF P=3 OR P=4 THEN GOSUB 800
+480 IF P>4 THEN GOSUB 860
+490 GOTO 410
+500 ' ----- A key: left, right, or stop with any other -----
+510 IF K$=CHR$(27) THEN 1100
+520 IF K$=" " THEN 600
+530 D=0:IF K$=CHR$(0)+"K" THEN D=-1 ELSE IF K$=CHR$(0)+"M" THEN D=1
+540 RETURN
+600 ' ----- Fire: shots are sprites 8 and 9 -----
+610 A=8:IF T(0,8) THEN A=9:IF T(0,9) THEN RETURN
+620 IF T(0,17-A) THEN IF T(2,17-A)>110 THEN RETURN
+630 T(0,A)=2:T(1,A)=T(1,10):T(2,A)=164:T(4,A)=-8
+640 PLAY "MB V160 O5 L64 C<GC":RETURN
+700 ' ----- A new swarm: bugs are sprites 1 to 7 -----
+710 WAVE=WAVE+1:BUGS=7:V=2+WAVE\2
+720 FOR I=1 TO 7:T(0,I)=3+I MOD 2:T(1,I)=I*40-16:T(2,I)=40+20*(I MOD 2)
+730 T(3,I)=V:T(4,I)=1-(I<4):NEXT:RETURN
+800 ' ----- Look after bug I -----
+810 T(0,I)=7-P:IF RND<.2 THEN T(3,I)=-T(3,I)
+820 IF T(1,I)<20 THEN T(3,I)=V ELSE IF T(1,I)>284 THEN T(3,I)=-V
+830 IF T(2,I)>184 THEN T(2,I)=10+I*8
+840 RETURN
+860 ' ----- Bug I explodes: picture 5, picture 6, gone -----
+870 IF P=5 THEN T(0,I)=6:RETURN
+880 T(0,I)=0:BUGS=BUGS-1:IF BUGS=0 THEN 700 ELSE RETURN
+900 ' ----- Shot A touches sprite B -----
+910 B=T(5,A):IF B>7 THEN RETURN
+920 IF T(0,B)>4 THEN RETURN
+930 T(0,A)=0:T(0,B)=5:T(3,B)=0:T(4,B)=0:SCORE=SCORE+10
+940 PLAY "MB V255 O2 L64 GECGEC"
+950 ' ----- Show the score -----
+960 LOCATE 1,1,0:PRINT "SCORE";SCORE;
+970 PRINT " LIVES";LIVES;
+980 PRINT " BEST";BEST;
+990 RETURN
+1000 ' ----- Sprite B touches the ship -----
+1010 B=T(5,10):IF B>7 THEN RETURN ELSE IF T(0,B)>4 THEN RETURN
+1020 LIVES=LIVES-1:T(3,10)=0:D=0:PLAY "MB V255 O1 L16 GFEDC"
+1030 FOR B=1 TO 7:T(2,B)=10+B*12:NEXT
+1040 FOR C=1 TO 20:T(0,10)=5-(C>10)
+1050 S=VARPTR(S(0)):CALL S(T(0,1)):NEXT
+1060 T(0,10)=1:T(1,10)=152:GOTO 950
+1100 ' ----- The end -----
+1110 FOR I=1 TO N:T(0,I)=0:NEXT:S=VARPTR(S(0)):CALL S(T(0,1))
+1120 LOCATE 10,16:PRINT "GAME OVER"
+1130 IF SCORE<=BEST THEN 1200
+1140 BEST=SCORE:LOCATE 12,13:PRINT "NEW BEST SCORE!"
+1150 ON ERROR GOTO 1410:OPEN "SWARM.HI" FOR OUTPUT AS #1
+1160 PRINT #1,BEST:CLOSE #1
+1170 ON ERROR GOTO 0
+1200 LOCATE 15,14:PRINT "AGAIN (Y/N)?"
+1210 WHILE INKEY$<>"":WEND
+1220 K$=INPUT$(1):IF K$="Y" OR K$="y" THEN RUN
+1320 PALETTE:SCREEN 0:END
+1400 RESUME 250
+1410 LOCATE 13,13:PRINT "CANNOT SAVE IT":RESUME 1170
+</script>
+<script type="text/plain" id="SWARM.SPR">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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAHcAAAAAAAAAd3AAAAAAAAB5cAAAAAAAB3l3AAAAAAAHmZcAAAAAAAeblwAAAADAB5mXAMAAAHB3eXdwcAAAd3d5d3d3AAd3d3d3d3cAB3B3d3dwdwAHAHd3d3AHAAAADMDMAAAAAAAM4M4AAAAAAADgDgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAADgAAAAAAAADv4AAAAAAAAO/gAAAAAAAA7+AAAAAAAADv4AAAAAAAAO/gAAAAAAAAzsAAAAAAAADOwAAAAAAAAAwAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAAAAAoAAAAKAAAAoAAAAACqqqoAAAAACqqqqqAAACIK/6r/oCICIqr4qo+qIiIiqqqqqqoiIiCqqsyqqgIiAKqsRMqqACAACqrMqqAAAAAKqqqqoAAAAACgqgoAAAAACgCqAKAAAACgAAAACgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAAAKAAAACqqqqqAAAAAKqqqqoAAAAAr/qv+gAAAAqviqj6oAAACqqqqqqgAAAKqqzKqqAAAiqqxEyqoiAiIKqsyqoCIiIgqqqqqgIiIgCgCqAKACIgAAoKoKAAAgAAAKAKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgDgAAAAAOAM7sAOAAAADO7/7sAAAAAO7//+4AAAAM7////sAAAO7v///+7gAADO////7AAAAA7v//7gAAAADO7/7sAAAADgDO7ADgAAAAAOAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAwAAAAAQABAAAAAAMAA4ADAAABAAAwMAABAAAAOAAAOAAAAAMAAQADAAAAAAEAAQAAAAA4AwADADgAAAABAAEAAAAAAwABAAMAAAAAOAAAOAAAAQAAMDAAAQAAAwADgAMAAAAAAQABAAAAADAAAAAAMAAAAAAAAAAAAAAAA==</script>
 <script>
 "use strict";
 const M = Mindset, B = Basic, $ = id => document.getElementById(id), text = $("text"), KEEP = "mindset-basic";
@@ -1088,7 +1319,7 @@ const HELP = [
   ["Screen, sound and joystick", [["SCREEN 4", "320 x 200 in 16 colors"], ["SCREEN 7", "640 x 400 in 2 colors, flickers"], ["PLAY \"CEG\",\"O2 C\"", "Up to four voices together"],
     ["SOUND 440,18,255,0", "Hz, length, volume, voice"], ["STICK(0)", "Left -1, right 1. Read it first"], ["STICK(1)", "Down -1, up 1"], ["STRIG(1)", "Right button: -1 while pressed"]]],
 ];
-let disk = {files: new M.Disk(M.blank()), label: "", locked: false}, result, timer, clean = "";
+let disk = {files: new M.Disk(M.blank()), label: "", locked: false}, extra = new Map(), result, timer, clean = "";
 function say(words, bad) { $("status").textContent = words; $("status").className = bad ? "bad" : "soft"; }
 const upper = s => s[0].toUpperCase() + s.slice(1);
 function attempt(f) { try { return f(); } catch (e) { say(upper(e.message), true); } }
@@ -1121,7 +1352,7 @@ function check() {
     return li;
   });
   if (result.problems.length > 20) found.push(el("li", `and ${result.problems.length - 20} more`, "soft"));
-  if (!found.length && result.lines) found.push(el("li", "No wrong numbers, and every jump has its line.", "soft"));
+  if (!found.length && result.lines) found.push(el("li", "Nothing wrong was found. Only running it shows the rest.", "soft"));
   $("problems").replaceChildren(...found);
   for (const id of ["try", "disk", "bas"]) $(id).disabled = !result.data;
   $("renumber").disabled = !result.data;
@@ -1172,10 +1403,18 @@ function drawDisk() {
     return li;
   }));
   if (disk.label && !list.length) $("programs").replaceChildren(el("li", "No .BAS files on it.", "soft"));
+  $("with").replaceChildren(...[...extra].map(([name, data]) => {
+    const li = el("li", `${name}, ${data.length.toLocaleString("en")} bytes, goes on it too `), b = el("button", "Leave out");
+    b.onclick = () => { extra.delete(name); drawDisk(); };
+    li.append(b);
+    return li;
+  }));
 }
+function addFile(name, data) { extra.set(M.shorten(name.toUpperCase(), []), data); drawDisk(); }
 function withProgram() {                    // a copy of the disk with the program on it
   const d = new M.Disk(disk.label && !disk.locked ? disk.files.image() : M.blank());
   d.add(`${base()}.BAS`, B.toProgram(text.value), new Date());
+  for (const [name, data] of extra) d.add(name, data, new Date());
   return d;
 }
 function run() { return `RUN "B:${base()}"`; }
@@ -1197,6 +1436,7 @@ async function open(file) {
   if (file.size > 0x400000) return say(`${file.name} is too big`, true);
   const data = new Uint8Array(await file.arrayBuffer());
   try {
+    if (/\.(spr|pic)$/i.test(file.name)) { addFile(file.name, data); return say(`${file.name} goes on the disk with your program`); }
     if (!/\.(img|ima|dsk|imd)$/i.test(file.name)) return put(data, file.name);
     const {img, notes} = M.open(data);
     disk = {files: new M.Disk(img), label: file.name, locked: notes.length > 0};
@@ -1226,7 +1466,11 @@ function tryIt(name, data) {
 }
 $("open").onclick = () => $("file").click();
 $("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) open(f); };
-$("example").onchange = () => { const id = $("example").value; $("example").value = ""; if (id) put($("ex-" + id).textContent.slice(1), id.toUpperCase()); };
+$("example").onchange = () => { const id = $("example").value; $("example").value = ""; if (!id) return;
+  put($("ex-" + id).textContent.slice(1), id.toUpperCase());
+  const pictures = $(`${id.toUpperCase()}.SPR`);
+  if (pictures && base() === id.toUpperCase()) addFile(pictures.id, Uint8Array.from(atob(pictures.textContent), c => c.charCodeAt(0)));
+};
 $("renumber").onclick = () => attempt(() => { replace(B.renumber(text.value)); say("New line numbers. Undo (Ctrl+Z or Cmd+Z) brings the old ones back"); });
 $("try").onclick = () => attempt(() => tryIt(`${base()}.img`, withProgram().image()));
 $("disk").onclick = () => attempt(() => save(withProgram().image(), disk.label && !disk.locked ? disk.label.replace(/\.[^.]*$/, "") + ".img" : `${base().toLowerCase()}.img`));

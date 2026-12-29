@@ -107,7 +107,6 @@ start:  push    bp
         call    sort
         call    make_bands
         call    make_blocks
-        call    wait_picture
 
         mov     ah,18h          ; GCP Wait: BASIC's last drawing must be done
         call    graphics
@@ -127,6 +126,7 @@ start:  push    bp
         mov     dx,[ds:bp+screen+6]
         mov     ah,04h          ; Set Destination Buffer. BASIC's VIEW no longer cuts anything off
         call    graphics
+        call    wait_picture            ; as late as possible: the lines at the top come soon
         call    draw_bands
         cmp     byte [ds:bp+fresh],0
         je      .colored

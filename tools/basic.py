@@ -321,9 +321,223 @@ def parse(text):
     return dict(sorted(lines.items()))
 
 
+# --- looking for mistakes ---
+
+MODES = {1: 4, 2: 2, 3: 2, 4: 16, 5: 4, 6: 4, 7: 2}             # SCREEN and its colors
+OTHER = """PCOPY LOCK UNLOCK EXTERR SUB FUNCTION DO LOOP SELECT CASE SLEEP CONST REDIM DECLARE SHARED STATIC TYPE
+EXIT ELSEIF ENDIF""".split()                                    # words of later BASICs
+NOTES = {"E+": "F", "E#": "F", "B+": "C", "B#": "C", "C-": "B", "F-": "E"}
+READS = {0x201: "the joystick port always reads the same. Use STICK and STRIG", 0x21: "port 21h always reads 0",
+         0x40: "port 40h always reads 0. Use TIMER", 0x3BA: "port 3BAh always reads 0",
+         0x3DA: "port 3DAh does not wait for the screen: it changes with every read"}
+
+
+def tokens(body):
+    """A line as BASIC stores it, in parts: (kind, value), where kind is word, name, number, string or sign."""
+    out, pos = [], 0
+    while pos < len(body):
+        c, size = body[pos], 1
+        if c == 0x22:
+            end = body.find(b'"', pos + 1)
+            size = (len(body) if end < 0 else end) + 1 - pos
+            out.append(("string", body[pos + 1:pos + size - (end >= 0)].decode("cp437")))
+        elif c in (0x8F, 0x84):                 # REM, and DATA up to the next colon
+            if c == 0x8F:
+                break
+            quoted = False
+            while pos + size < len(body) and (quoted or body[pos + size] != 0x3A):
+                quoted ^= body[pos + size] == 0x22
+                size += 1
+            out.append(("word", "DATA"))
+        elif c in (0x0B, 0x0C, 0x0D, 0x0E, 0x1C):
+            out.append(("number", int.from_bytes(body[pos + 1:pos + 3], "little")))
+            size = 3
+        elif c == 0x0F:
+            out.append(("number", body[pos + 1]))
+            size = 2
+        elif 0x11 <= c <= 0x1B:
+            out.append(("number", c - 0x11))
+        elif c in (0x1D, 0x1F):                 # with a fraction, or large: no rule needs its value
+            size = 5 if c == 0x1D else 9
+            out.append(("number", None))
+        elif c >= 0x80:
+            size = 2 if c >= 0xFA else 1
+            out.append(("word", NAMES[body[pos:pos + size]]))
+        elif 0x41 <= c <= 0x5A:
+            name = re.match(rb"[A-Z][A-Z0-9.]*[$%!#]?", body[pos:])[0]
+            size = len(name)
+            out.append(("name", name.decode()))
+        elif c != 0x20:
+            out.append(("sign", chr(c)))
+        pos += size
+    return out
+
+
+def statements(body):
+    """The parts between colons. What follows THEN and ELSE is a statement of its own."""
+    out = [[]]
+    for token in tokens(body):
+        if token == ("sign", ":"):
+            out.append([])
+        elif token in (("word", "THEN"), ("word", "ELSE")):
+            out += [[token], []]
+        else:
+            out[-1].append(token)
+    return [s for s in out if s]
+
+
+def pieces(statement):
+    """What stands between the commas, leaving those in brackets alone."""
+    out, depth = [[]], 0
+    for kind, value in statement:
+        depth += (value in ("(", "TAB(", "SPC(")) - (value == ")") if kind != "string" else 0
+        if (kind, value, depth) == ("sign", ",", 0):
+            out.append([])
+        else:
+            out[-1].append((kind, value))
+    return out
+
+
+def look(program):
+    """Mistakes that show without running it. program: {line number: body}. Returns [(line, text)]."""
+    found, code = [], [(n, s) for n, body in program.items() for s in statements(body)]
+    word = lambda s, i, *names: len(s) > i and s[i][0] == "word" and s[i][1] in names
+    sign = lambda s, i, *signs: len(s) > i and s[i][0] in ("sign", "word") and s[i][1] in signs
+    number = lambda s, i: s[i][1] if len(s) > i and s[i][0] == "number" else None
+    name = lambda s, i: s[i][1] if len(s) > i and s[i][0] == "name" else None
+    simple = lambda s: name(s, 1 if word(s, 0, "LET") else 0) if sign(s, 2 if word(s, 0, "LET") else 1, "=") else None
+
+    screens = [number(s, 1) for _, s in code if word(s, 0, "SCREEN")]
+    drawn = {m for m in screens if m != 0}
+    mode = drawn.pop() if None not in screens and len(drawn) == 1 else None
+    switched = {s[0][1] for _, s in code if word(s, 1, "ON") and s[0][0] == "word"}
+    dims = any(word(s, 0, "DIM") for _, s in code)      # without one it may be a part of a program
+    sticks = {}                                 # variables that only STICK gives a value
+    for _, s in code:
+        if simple(s):
+            at = 3 if word(s, 0, "LET") else 2
+            sticks[simple(s)] = sticks.get(simple(s), True) and word(s, at, "STICK") and len(s) == at + 4
+        for i in range(len(s)):
+            if name(s, i) and (word(s, 0, "INPUT", "READ", "FOR", "SWAP") or word(s, 1, "INPUT")):
+                sticks[name(s, i)] = False
+    loops = [name(s, 1) for _, s in code if word(s, 0, "FOR")]
+    nexts = [v for _, s in code if word(s, 0, "NEXT") for v in ([n for k, n in s if k == "name"] or [None])]
+    whiles, wends = ([n for n, s in code if word(s, 0, w)] for w in ("WHILE", "WEND"))
+    seen, segment, poked, screen = set(), False, False, False
+    pointers = {simple(s) for _, s in code if simple(s) and any(t == ("word", "VARPTR") for t in s)}
+    fresh = {}                                  # pointer: the names since then that BASIC had not seen before
+    previous = None
+
+    for i, (n, s) in enumerate(code):
+        last = code[i + 1:i + 2] == [] or code[i + 1][0] != n
+        say = lambda text: found.append((n, text))
+        depth = sum((v in ("(", "TAB(", "SPC(")) - (v == ")") for k, v in s if k != "string")
+        if depth:
+            say(f"a {')' if depth > 0 else '('} is missing")
+        first = name(s, 0)
+        if first:
+            i, level = 1, 0
+            if sign(s, 1, "("):
+                while i < len(s):
+                    level += (s[i][1] in ("(", "TAB(", "SPC(")) - (s[i][1] == ")") if s[i][0] != "string" else 0
+                    i += 1
+                    if not level:
+                        break
+            glued = next((w for w in WORD_LIST if first.startswith(w) and len(w) > 2), None)
+            if first in OTHER:
+                say(f"Mindset BASIC has no {first}")
+            elif not sign(s, i, "=") and not (depth and sign(s, 1, "(")):
+                say(f"{first} is no word of BASIC" + (f". Put a space after {glued}" if glued else ""))
+            elif first.startswith("FOR") and any(t == ("word", "TO") for t in s):
+                say(f"{first} is no word of BASIC. Put a space after FOR")
+        if s[0][0] == "word" and sign(s, 1, "=") and s[0][1] not in ("DATE$", "TIME$"):
+            say(f"{s[0][1]} is a word of BASIC. A variable needs another name")
+
+        if word(s, 0, "SCREEN"):
+            screen = True
+            if (number(s, 1) or 0) > 7:
+                say("SCREEN goes from 0 to 7")
+        if word(s, 0, "DIM") and word(s, 1, "OBJECT") and screens and not screen:
+            say("set the SCREEN before DIM OBJECT. The size of the picture depends on it")
+        for i in range(len(s)):
+            sticky = word(s, i, "STICK") and sign(s, i + 1, "(") and sign(s, i + 3, ")")
+            if sticky or sticks.get(name(s, i)):
+                left, start = i - 1, i + 4 if sticky else i + 1
+                right = start
+                while sign(s, right, "<", ">", "="):
+                    right += 1
+                while left >= 0 and sign(s, left, "<", ">", "="):
+                    left -= 1
+                if (right > start and (number(s, right) or 0) > 1
+                        or 0 <= left < i - 1 and (number(s, left) or 0) > 1):
+                    say("STICK gives -1, 0 or 1 here, not the large numbers of a PC")
+            if word(s, i, "INP") and sign(s, i + 1, "(") and number(s, i + 2) in READS:
+                say(READS[number(s, i + 2)])
+            if word(s, i, "OBJECT") and (number(s, i + 1) or 0) > 16:
+                say("objects have the numbers 1 to 16")
+        if word(s, 0, "WAIT") and number(s, 1) == 0x3DA:
+            say(READS[0x3DA])
+
+        parts = pieces(s)
+        spot = {"LINE": 1, "PSET": 1, "PRESET": 1, "PAINT": 1, "CIRCLE": 2}.get(s[0][1]) if s[0][0] == "word" else None
+        if spot and mode in MODES and len(parts) > spot and not word(s, 1, "INPUT"):
+            color = parts[spot]
+            if len(color) == 1 and (number(color, 0) or 0) >= MODES[mode]:
+                say(f"color {number(color, 0)} is too high: SCREEN {mode} has 0 to {MODES[mode] - 1}")
+        if word(s, 0, "PLAY"):
+            if len(parts) > 4:
+                say("PLAY has only four voices")
+            for kind, text in s:
+                bad = kind == "string" and re.search(r"[EB][+#]|[CF]-", re.sub(r"X[^;]*;", "", text.upper().replace(" ", "")))
+                if bad:
+                    say(f"PLAY refuses {bad[0]}. Write {NOTES[bad[0]]}")
+        if word(s, 0, "SOUND") and "PLAY" in switched:
+            say("SOUND waits until the music ends, and with PLAY ON it never does. Use PLAY for the noise too")
+        if word(s, 0, "ON") and word(s, 1, "ARRIVAL", "COLLISION", "CLIP", "PLAY", "TIMER") and s[1][1] not in switched:
+            say(f"this does nothing without {s[1][1]} ON")
+
+        if word(s, 0, "DEF") and name(s, 1) == "SEG":
+            segment, poked = sign(s, 2, "="), False
+        if word(s, 0, "POKE") and number(s, 1) == 0x774:
+            poked = True
+        if word(s, 0, "BLOAD"):
+            if segment and not poked:
+                say("BLOAD hangs here without POKE &H774,1 before it")
+            poked = False
+
+        if word(s, 0, "FOR") and name(s, 1) not in nexts and None not in nexts:
+            say(f"FOR {name(s, 1) or '?'} has no NEXT")
+        if word(s, 0, "NEXT"):
+            for v in [v for k, v in s if k == "name"]:
+                if v not in loops:
+                    say(f"NEXT {v} has no FOR")
+            if len(s) == 1 and not loops:
+                say("NEXT has no FOR")
+        if word(s, 0, "WHILE", "WEND") and len(whiles) != len(wends) and n == max(whiles + wends):
+            say(f"every WHILE needs its WEND: there are {len(whiles)} WHILE and {len(wends)} WEND")
+            whiles = wends = []
+
+        names = [v for k, v in s if k == "name"]
+        called = name(s, 1) if word(s, 0, "CALL") else None
+        for made in fresh.values():
+            made += [v for v in names if v not in seen and v != "SEG"]
+        seen.update(names)
+        if called in pointers:
+            at = fresh.get(called)
+            if at is None or at[0] not in (n, previous):
+                say(f"take the address again right before CALL: {called}=VARPTR(...). BASIC moves its arrays")
+            elif len(at) > 1 and dims:
+                say(f"{at[1]} is new here, and BASIC then moves its arrays. Use it once before {called}=VARPTR(...)")
+        if simple(s) in pointers:
+            fresh[simple(s)] = [n]
+        if last:
+            previous = n
+    return found
+
+
 def to_program(text):
     """Returns the saved program and a list of warnings."""
-    out, warnings, lines = b"\xFF", [], parse(text)
+    out, warnings, lines, bodies = b"\xFF", [], parse(text), {}
     for number, line in lines.items():
         try:
             body = pack_line(line)
@@ -331,9 +545,11 @@ def to_program(text):
             raise ToolError(f"line {number}: {e}") from None
         following = BASE + len(out) - 1 + 4 + len(body) + 1
         out += (following & 0xFFFF).to_bytes(2, "little") + number.to_bytes(2, "little") + body + b"\0"
-        for target in targets(body):
-            if target not in lines:
-                warnings.append(f"line {number} uses line {target}, which does not exist")
+        bodies[number] = body
+    mistakes = look(bodies)
+    for number, body in bodies.items():
+        warnings += [f"line {number} uses line {target}, which does not exist" for target in targets(body) if target not in lines]
+        warnings += [f"line {number}: {text}" for n, text in mistakes if n == number]
     return out + b"\0\0\x1A", warnings
 
 

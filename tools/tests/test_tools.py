@@ -3359,6 +3359,33 @@ class Basic(unittest.TestCase):
         self.assertEqual((data[:1], data[-4:]), (b"\xFF", b"\0\0\0\x1A"))
         self.assertEqual(basic.to_program(b"10 ON ERROR GOTO 0:REM GOTO 5")[1], [])
 
+    # programs with a mistake, and a part of the hint. None: this one is right
+    WRONG = [
+        ('10 PRNT "X"', "PRNT is no word"), ("10 PCOPY 0,1", "has no PCOPY"), ("10 GOTO100", "Put a space after GOTO"),
+        ("10 FORI=1 TO 9", "Put a space after FOR"), ("10 COLOR=1", "another name"), ("10 A(1)=2:LET B$=A$", None),
+        ('10 TIME$="12:00":MID$(A$,2,1)="X"', None), ("10 A=(1+2", "a ) is missing"), ("10 PRINT TAB(5);1+2)", "a ( is missing"),
+        ('10 PRINT ")":\' (', None), ("10 SCREEN 8", "0 to 7"), ("10 SCREEN 1\n20 LINE (0,0)-(9,9),4,BF", "color 4 is too high"),
+        ("10 SCREEN 1\n20 LINE (0,0)-(9,9),3,BF:CIRCLE (9,9),9,3", None), ("10 SCREEN 1:SCREEN 4\n20 PSET (1,1),9", None),
+        ("10 SCREEN 3:CIRCLE (9,FN A(1,2)),9,2", "color 2"), ("10 IF STICK(0)>100 THEN 10", "not the large numbers"),
+        ("10 J=STICK(0)\n20 IF 42>J THEN 10", "not the large numbers"), ("10 J=STICK(0):IF J>0 THEN 10", None),
+        ("10 J=STICK(0):J=J*50:IF J>42 THEN 10", None), ("10 A=INP(&H201)", "Use STICK"), ("10 WAIT &H3DA,8", "does not wait"),
+        ('10 PLAY "C","E+"', "Write F"), ('10 PLAY "CD-E-F+"', None), ('10 PLAY A$,B$,C$,D$,E$', "four voices"),
+        ('10 ON PLAY(1) GOSUB 20:PLAY ON:SOUND 440,1\n20 RETURN', "never does"), ("10 SOUND 440,1", None),
+        ("10 ON ARRIVAL(1) GOSUB 20\n20 RETURN", "without ARRIVAL ON"), ("10 OBJECT 17,1=5", "1 to 16"),
+        ("10 DIM OBJECT A(9,9)\n20 SCREEN 4", "SCREEN before"), ('10 DEF SEG=&HB800\n20 BLOAD "A",0', "POKE &H774"),
+        ('10 DEF SEG=&HB800:POKE &H774,1:BLOAD "A",0:DEF SEG:BLOAD "B",VARPTR(A(0))', None),
+        ("10 FOR I=1 TO 9", "FOR I has no NEXT"), ("10 FOR I=1 TO 9:FOR J=1 TO 2:NEXT J,I", None), ("10 NEXT K", "no FOR"),
+        ("10 WHILE A\n20 WEND:WEND", "1 WHILE and 2 WEND"), ("10 DIM S(9)\n20 S=VARPTR(S(0))\n30 CLS\n40 CALL S", "right before CALL"),
+        ("10 DIM S(9),T(9)\n20 S=VARPTR(S(0)):X=1:CALL S(T(0))", "X is new"), ("10 DIM S(9),T(9):X=0\n20 S=VARPTR(S(0)):X=1:CALL S(T(0))", None),
+    ]
+
+    def test_hints(self):
+        for text, part in self.WRONG:
+            hints = basic.to_program(text.encode())[1]
+            self.assertEqual(len(hints), part is not None, (text, hints))
+            if part:
+                self.assertIn(part, hints[0])
+
     def test_mistakes(self):
         for text in (b"PRINT", b"10 CLS\n10 CLS", b"65530 CLS", b"10 GOTO 70000", b"10 A=&8",
                      b"10 A=&H12345", b"10 A=1E99", b"", b"10 " + b"A" * 300):
@@ -3496,7 +3523,7 @@ class BasicEditor(unittest.TestCase):
         self.assertEqual(re.search(r'<script id="disk-core">(.*?)</script>', page, re.S).group(1), page_core("diskbuilder.html"))
         with open(os.path.join(TOOLS, "examples", "catch.txt"), encoding="utf-8") as f:
             known = [f.read()]
-        for game in ("wallball.txt", "dragon.txt"):
+        for game in ("wallball.txt", "dragon.txt", "swarm.txt"):
             with open(os.path.join(TOOLS, "examples", game), encoding="utf-8") as f:
                 known += [f.read()]
         with open(os.path.join(TOOLS, "..", "docs", "basic-guide.md"), encoding="utf-8") as f:
@@ -3505,6 +3532,36 @@ class BasicEditor(unittest.TestCase):
         self.assertEqual(set(examples), set(re.findall(r'<option value="(\w+)">', page)))
         for name, text in examples.items():
             self.assertIn(text, known, name)
+        with open(os.path.join(TOOLS, "examples", "swarm.json"), encoding="utf-8") as f:
+            sprites = run_js(self, page_core("spriteeditor.html"), "return Array.from(Mindset.toSprites(Mindset.parse(%s), 10));" % f.read())
+        self.assertEqual(base64.b64decode(re.search(r'id="SWARM.SPR">(.*?)<', page)[1]), bytes(sprites))
+        self.assertIn(f"DIM S({(len(sprites) - 7) // 2 - 1})", examples["swarm"])
+
+    def test_same_hints(self):
+        """The list of mistakes is that of basic.py, also for damaged programs."""
+        programs = [text for text, _ in Basic.WRONG]
+        for name in ("catch", "wallball", "dragon", "swarm"):
+            with open(os.path.join(TOOLS, "examples", name + ".txt"), encoding="utf-8") as f:
+                programs.append(f.read())
+        lines = [line.split(" ", 1)[1] for text in programs for line in text.splitlines()]
+        pick = random.Random(5)
+        for _ in range(2000):
+            some = [pick.choice(lines) for _ in range(pick.randrange(1, 9))]
+            for _ in range(pick.randrange(3)):          # something is lost, or stands somewhere else
+                i = pick.randrange(len(some))
+                a, b = sorted(pick.randrange(len(some[i]) + 1) for _ in range(2))
+                some[i] = some[i][:a] + pick.choice(["", " ", some[i][a:b] * 2, pick.choice(lines)[:9]]) + some[i][b:]
+            programs.append("".join(f"{10 * n} {line}\n" for n, line in enumerate(some, 1)))
+        want = []
+        for text in programs:
+            try:
+                want.append(basic.to_program(text.encode())[1])
+            except ToolError:
+                want.append(None)
+        got = self.js("return %s.map(t => { const b = Basic.build(t); return b.data && b.problems.map(p => p.text); });" % json.dumps(programs))
+        self.assertGreater(sum(len(w) for w in want if w), 2000)
+        for text, a, b in zip(programs, want, got):
+            self.assertEqual(a, b, text)
 
 
 class GameLoader(unittest.TestCase):
@@ -3891,6 +3948,9 @@ class BasicGame(unittest.TestCase):
                 self.assertRegex(row, r"^[.123]{%d}$" % width)
             del rows[:height * pictures]
         self.assertEqual(rows, [])
+
+    def test_third(self):
+        self.check("third-basic-game.md", "swarm.txt", 6)
 
 
 class BasicCookbook(unittest.TestCase):

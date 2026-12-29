@@ -109,18 +109,37 @@ Open `basiceditor.html` in a web browser, or choose it on the start page, `start
 | Part | What it does |
 | :--- | :--- |
 | Editor | Colors the program as you type. The Mindset's own words, such as `OBJECT`, are pink. `Return` at the end of a line writes the next number; `Return` on an empty line stops that |
-| `Example` | Five short programs from the [Mindset BASIC Guide](../../docs/basic-guide.md), and three games: Catch, Wallball from [Your First BASIC Game](../../docs/basic-game.md), and Dragon from [the second](../../docs/second-basic-game.md) |
+| `Example` | Five short programs from the [Mindset BASIC Guide](../../docs/basic-guide.md), and four games: Catch, Wallball from [Your First BASIC Game](../../docs/basic-game.md), Dragon from [the second](../../docs/second-basic-game.md), and Swarm from [the third](../../docs/third-basic-game.md) |
 | `Renumber` | Gives the lines the numbers 10, 20, 30 … and changes every `GOTO`, `GOSUB` and `THEN` to match |
-| List on the right | Lines without a number, double numbers, lines that are too long, and jumps to lines that do not exist. Click one to go there |
-| `Open` | A `.BAS` program, a text, or a disk image. An image shows its `.BAS` files, and your program is then added to a copy of that disk |
+| List on the right | Mistakes, while you type: see [below](#mistakes-it-finds). Click one to go there |
+| `Open` | A `.BAS` program, a text, or a disk image. An image shows its `.BAS` files, and your program is then added to a copy of that disk. Pictures (`.SPR`, `.PIC`) go on the disk next to your program |
 | `Save disk`, `Save .BAS`, `Save text` | A 360 KB image with the program on it, the program alone, or plain text |
 | `Try it` | Puts the disk into drive B of the [browser emulator](../../docs/emulator-guide.md#in-the-browser) |
 
 **To run a program you need your own BASIC disk.** Mindset BASIC is not free, so it is not here. Start MS-DOS from drive A with the BASIC disk in drive B, and type `B:` and `BASIC`. Then click `Try it` and type `RUN "B:BALL"`, with the name of your program. BASIC stays in memory, so after a change you only need `Try it` and `RUN` again.
 
 - A disk image of BASIC must be an `.IMD` with all 41 tracks. [Why](../../docs/basic-guide.md#starting).
-- The editor does not know the grammar. BASIC finds a `PRNT` only when it gets there.
 - An `.IMD` with copy protection can be read, but not changed. Your program then goes on a new disk.
+
+### Mistakes it finds
+
+The BASIC editor and `basic.py` look for the same mistakes. Some of them are fine on a PC, but not on a Mindset.
+
+| | Examples |
+| :--- | :--- |
+| Lines | A line without a number, a double number, more than 255 characters, a jump to a line that does not exist |
+| Words | `PRNT`, `FORI=1 TO 9` without a space, `COLOR=1`, `PCOPY` and other words that Mindset BASIC lacks |
+| Pairs | A missing bracket, `FOR` without `NEXT`, `WHILE` without `WEND` |
+| Numbers | `SCREEN 8`, a color that the `SCREEN` does not have, object 17 |
+| Sound | `PLAY "E+"`, five voices, `SOUND` together with music that never ends |
+| Joystick | `STICK(0)>100`: the Mindset gives -1, 0 or 1. Port `201h` |
+| Events | `ON ARRIVAL(1) GOSUB` without `ARRIVAL ON`, also for `COLLISION`, `CLIP`, `PLAY` and `TIMER` |
+| Crashes | `BLOAD` to the screen [without its `POKE`](../../docs/basic-guide.md#pictures-from-a-file), and `CALL` with an [old address](../../docs/basic-guide.md#rules) |
+
+These are hints. You can save and run the program all the same.
+
+- **No hint does not mean no mistake.** It cannot see what a variable will contain, whether the `DATA` is enough, or whether the commas are right.
+- It reads the lines in the order of their numbers, not in the order in which they run. So a hint about `CALL` or `BLOAD` can be wrong if your program jumps around a lot.
 
 ## BASIC programs
 
@@ -134,7 +153,7 @@ GW-BASIC saves programs in a packed form. `basic.py` turns them into text that y
 ```
 
 - It knows the words that only Mindset BASIC has, such as `OBJECT` and `COLLISION`. Programs of other GW-BASICs work too, if they use no words that the Mindset lacks.
-- Every line starts with its number. It reports missing and double numbers, lines over 255 characters, and jumps to lines that do not exist. It does not check the rest of the grammar: BASIC does that when the program runs.
+- Every line starts with its number. It reports [the same mistakes](#mistakes-it-finds) as the editor.
 - Text files are UTF-8. Letters and signs that the Mindset does not have are an error.
 - Programs saved with `,P` (protected) are refused.
 

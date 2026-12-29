@@ -339,6 +339,7 @@ Every step, the finished game and the ideas were run in Mindset_Rust with Mindse
 
 ## See Also
 
+- **[Your Third BASIC Game: Swarm](third-basic-game.md)**: ten fast sprites with a small machine program
 - **[BASIC Cookbook](basic-cookbook.md)**: short programs for menus, effects, scrolling and more
 - [Mindset BASIC Guide](basic-guide.md): all commands for objects and sound
 - [Your First Game: Star Catcher](first-game.md): the next step, in assembly

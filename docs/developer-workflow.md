@@ -37,7 +37,7 @@ New here? Start with one of these:
 | :--- | :--- |
 | Assembly | [Your First Game](first-game.md), then [Your Second Game](second-game.md) and [Your Third Game](third-game.md) |
 | C | [C Starter Kit](c-starter-kit.md) |
-| BASIC | [Your First BASIC Game](basic-game.md) and [the second](second-basic-game.md), then the [Mindset BASIC Guide](basic-guide.md) and the [BASIC Cookbook](basic-cookbook.md) |
+| BASIC | [Your First BASIC Game](basic-game.md), [the second](second-basic-game.md) and [the third](third-basic-game.md), then the [Mindset BASIC Guide](basic-guide.md) and the [BASIC Cookbook](basic-cookbook.md) |
 
 Pictures, sounds and levels come from the [other tools](../tools/README.md): `makeimage.py`, `animate.py`, `makefont.py`, `makesound.py`, `midi.py`, and in the browser from the [picture converter](../tools/guides/graphics.md#picture-converter) and the level editor.
 

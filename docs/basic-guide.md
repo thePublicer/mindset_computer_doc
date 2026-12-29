@@ -221,7 +221,7 @@ Objects move by themselves, but two or more make a program slow on a Mindset II,
 
 1. Draw your pictures in the [sprite editor](https://thepublicer.github.io/mindset_computer_doc/tools/spriteeditor.html).
 2. Click **For BASIC**. Under *Many sprites at once*, choose how many sprites you need.
-3. Save both files, and put them on one disk with the [Disk Builder](https://thepublicer.github.io/mindset_computer_doc/tools/diskbuilder.html). The `.SPR` file holds the machine program and your pictures. The `.BAS` file is an example that moves them all.
+3. Save both files, and put them on one disk with the [Disk Builder](https://thepublicer.github.io/mindset_computer_doc/tools/diskbuilder.html). Or `Open` both in the [BASIC Editor](https://thepublicer.github.io/mindset_computer_doc/tools/basiceditor.html), which puts them on its disk. The `.SPR` file holds the machine program and your pictures. The `.BAS` file is an example that moves them all.
 4. In BASIC, type `RUN "FISH"`.
 
 These lines of the example do the work:
@@ -274,7 +274,17 @@ Main loops per second in the emulator, in `SCREEN 4` with sprites of 16x16 dots.
 
 The two are not equal: `PUT` drew in one color and spoiled the background. BIOS 2.10 was about as fast (56, 28 and 18 with 1, 8 and 16 sprites).
 
-The call waits for the end of a picture, so that nothing flickers. We looked at 60 pictures in a row, with all sprites at the same height, which is the hardest case. Up to 8 sprites were complete in practically every picture. With 12, about half of the pictures showed a sprite with a part missing. If your sprites are spread over the screen, more of them fit. Large sprites count for more.
+The call waits for the end of a picture and then draws from the top down, ahead of the lines that go to the monitor. So sprites near the top have the least time. If there are too many at the same height, some are missing for a moment: they flicker. These numbers of 16x16 sprites were complete in at least 39 of 40 pictures, on BIOS 1.07:
+
+| Where the sprites are | How many |
+| :--- | :---: |
+| Spread over the whole screen | 10 |
+| All at the same height, from line 150 down | 10 |
+| from line 90 | 8 |
+| from line 60 | 6 |
+| from line 20 | 4 |
+
+With 12 sprites, about a quarter of the pictures were incomplete everywhere. BIOS 2.10 is a little slower. Large sprites count for more. So let your sprites start at different heights and keep crowds away from the top.
 
 How it works is explained in its source, [`basicsprite.asm`](../tools/examples/basicsprite.asm).
 
@@ -331,7 +341,7 @@ tools/basic.py tools/examples/catch.txt -o catch.bas
 
 Copy it to a disk, and start it in BASIC with `RUN "CATCH"`. It is made for the first Mindset. On a Mindset II the basket reacts slowly, for the reason above.
 
-[Your First BASIC Game](basic-game.md) builds another one, Wallball, and [Your Second BASIC Game](second-basic-game.md) a bigger one, Dragon. Both are equally good on both machines.
+[Your First BASIC Game](basic-game.md) builds another one, Wallball, and [Your Second BASIC Game](second-basic-game.md) a bigger one, Dragon. [Your Third BASIC Game](third-basic-game.md), Swarm, uses the fast sprites. All three are equally good on both machines.
 
 BASIC's own disk has two more examples from Mindset: `AT.BAS` and `SATURN.BAS`.
 
@@ -386,6 +396,7 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 - The *Mindset GW-BASIC Reference Manual* (1984), `100213-001`, on [Bitsavers](resources-and-preservation.md) and in the [Internet Archive](https://archive.org/details/bitsavers_mindset100nceManual1984_12461824)
 - [Your First BASIC Game](basic-game.md): Wallball, built step by step
 - [Your Second BASIC Game](second-basic-game.md): Dragon, with music and a best score
+- [Your Third BASIC Game](third-basic-game.md): Swarm, with ten fast sprites
 - [BASIC Cookbook](basic-cookbook.md): short programs to copy into your own
 - [Your First Game](first-game.md): the next step, in assembly
 - [C Starter Kit](c-starter-kit.md)
