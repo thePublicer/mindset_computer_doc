@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Nothing the [tools](../tools/README.md) here make has been tried on a real Mindset. It all ran in an emulator, [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust). If you have the machine, this page takes you through a test, from harmless to risky. **You can stop after any step.** Even the first three answer a lot.
+Nothing the [tools](../tools/README.md) here make has been tried on a real Mindset. It all ran in an emulator, [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust). If you have the machine, this page takes you through a test, from harmless to risky. **You can stop after any step.** Even the first three answer a lot. [What We Still Don't Know](open-questions.md) lists what we hope to learn.
 
 | Step | You need | Risk |
 | :--- | :--- | :--- |

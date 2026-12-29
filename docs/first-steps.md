@@ -61,6 +61,8 @@ If something goes wrong, click **Undo**.
 
 The small screen at the right shows what it will look like. To keep it, write `face` as the *Name* and click **Save .COM**. A `.COM` file is a program for the Mindset. The editor has written it for you.
 
+To see it on a Mindset at once, click **Try it**. The emulator opens in another tab. Click **Choose ROM** the first time, later only **Switch on**. Your drawing appears after the logo.
+
 ## 4. Add a Tune
 
 Open the [Sound Playground](https://thepublicer.github.io/mindset_computer_doc/tools/playground.html).
@@ -68,7 +70,7 @@ Open the [Sound Playground](https://thepublicer.github.io/mindset_computer_doc/t
 1. Click **Song**. There is already one: the start of "Ode to Joy".
 2. Click **Play** to hear it.
 3. Change some notes, or click the piano keys to add your own. `C4` is a note, and `C4/2` is the same note twice as long.
-4. Write `tune` as the *Name* and click **Save .COM**.
+4. Write `tune` as the *Name* and click **Save .COM**. **Try it** works here too.
 
 ## 5. Make Your Cartridge
 
@@ -77,7 +79,7 @@ Open the [Cartridge Builder](https://thepublicer.github.io/mindset_computer_doc/
 1. Click **Add programs** and choose `face.com` and `tune.com`. They are where your browser puts its downloads.
 2. The small screen shows your menu. You can change the names, and give the menu a title.
 3. Click **Save .BIN**.
-4. In the emulator, put `cart.bin` in Cartridge 1, as you did with the games.
+4. In the emulator, put `cart.bin` in Cartridge 1, as you did with the games. Or click **Try it** instead.
 
 Press `1` for your face and `2` for your tune. Any key brings the menu back.
 
@@ -114,6 +116,6 @@ More: [Troubleshooting](troubleshooting.md).
 
 ## What Has Been Tested
 
-We went through steps 3 to 5 with the web pages in Chromium on a Mac. The files were handed from page to page by a script, not picked in a file window. The finished cartridge ran in Mindset_Rust on BIOS 1.07 and 2.10, and the face also started from a floppy with MS-DOS.
+The **Try it** buttons were used in Chromium on a Mac ([details](emulator-guide.md#what-has-been-tested)). We went through steps 3 to 5 with the web pages in Chromium on a Mac. The files were handed from page to page by a script, not picked in a file window. The finished cartridge ran in Mindset_Rust on BIOS 1.07 and 2.10, and the face also started from a floppy with MS-DOS.
 
 All three games were started from the cartridge and from the floppy image, on both BIOS versions, and `Esc` went back to the list. The names of the emulator's menus come from its source code. Windows, Linux, other browsers and a real Mindset were not tried.

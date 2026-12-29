@@ -62,6 +62,7 @@ canvas { display: block; image-rendering: pixelated; }
     <span class="soft">or drop one here, or paste it</span>
     <span class="gap"></span>
     <label>Name <input type="text" id="name" size="9" maxlength="8" value="picture"></label>
+    <button data-save="try" title="Runs it on the emulated Mindset in your browser">Try it</button>
     <button data-save="com" title="Program that shows the picture on the Mindset">Save .COM</button>
     <button data-save="asm" title="Data for yasm or nasm">Save .ASM</button>
     <button data-save="h" title="Data for C programs">Save .H</button>
@@ -571,7 +572,7 @@ function press() {
   document.querySelectorAll("[data-kind]").forEach(b => { b.ariaPressed = b.dataset.kind === kind; });
   document.querySelectorAll("[data-for]").forEach(e => { e.hidden = e.dataset.for !== kind; });
   $("choose-row").hidden = kind === "sprite" || M.MODES[mode][2] !== 2;
-  document.querySelector("[data-save=com]").hidden = kind === "sprite";
+  for (const save of ["com", "try"]) document.querySelector(`[data-save=${save}]`).hidden = kind === "sprite";
 }
 document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => {
   kind = b.dataset.kind;
@@ -600,10 +601,23 @@ addEventListener("paste", e => {
   const file = Array.from(e.clipboardData.files).find(f => f.type.startsWith("image/"));
   if (file) load(file);
 });
+// "Try it": emulator.html opens in its own tab and finds the program in this browser's storage
+function tryIt(name, data) {
+  const text = btoa(Array.from(data, b => String.fromCharCode(b)).join(""));
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name, data: text, at: Date.now()}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the program and open it in the Mindset Emulator"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say("The emulator opens in another tab. It needs your own boot.rom");
+}
 document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => attempt(() => {
   const type = b.dataset.save, base = ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "picture").slice(0, 8);
   const name = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
   result = convert(mode, own);
+  if (type === "try") return tryIt(`${base}.com`, Uint8Array.from(M.toCom(result, name)));
   const give = blob => {
     const url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url; a.download = `${base}.${type}`; a.click();

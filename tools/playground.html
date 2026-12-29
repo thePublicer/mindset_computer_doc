@@ -65,6 +65,7 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
     <label id="auto-label"><input type="checkbox" id="auto" checked> Play while adjusting</label>
     <span class="gap"></span>
     <label>Name <input id="name" size="9" maxlength="8" value="sound" style="width:90px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:4px 6px"></label>
+    <button data-save="try" title="Runs it on the emulated Mindset in your browser">Try it</button>
     <button data-save="com" title="Program for the Mindset">Save .COM</button>
     <button data-save="wav" title="Recording for this computer">Save .WAV</button>
     <button data-save="asm" title="Register table for yasm or nasm">Save .ASM</button>
@@ -848,10 +849,23 @@ addEventListener("keydown", e => {
 });
 
 // ---- saving, tabs and startup
+// "Try it": emulator.html opens in its own tab and finds the program in this browser's storage
+function tryIt(name, data) {
+  const text = btoa(Array.from(data, b => String.fromCharCode(b)).join(""));
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name, data: text, at: Date.now()}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the program and open it in the Mindset Emulator"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say("The emulator opens in another tab. It needs your own boot.rom");
+}
 document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
   const kind = b.dataset.save, base = ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "sound").slice(0, 8);
   const cName = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
   try {
+    if (kind === "try") return tryIt(`${base}.com`, Uint8Array.from(M.toCom(sound)));
     const body = kind === "com" ? M.toCom(sound) : kind === "wav" ? M.toWav(sound) :
       kind === "h" ? M.toHeader(sound, cName) : kind === "asm" ? M.toAsm(sound, cName) : midi ? sound.text : $("text").value;
     const url = URL.createObjectURL(new Blob([body])), a = document.createElement("a");

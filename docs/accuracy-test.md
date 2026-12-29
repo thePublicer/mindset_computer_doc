@@ -327,7 +327,7 @@ The disk of the MiSTer core does not turn: every sector is there at once, and th
 
 The year after 99 is 100 in all of them. The clock counts on, although the guide only allows 0 to 99.
 
-**We do not know which is right.** This is where one evening with a real Mindset would help most.
+**We do not know which is right.** This is where one evening with a real Mindset would help most. [All open questions](open-questions.md).
 
 Page 6 gives the same in all three, except here:
 

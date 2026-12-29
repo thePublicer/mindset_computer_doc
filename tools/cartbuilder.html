@@ -68,6 +68,7 @@ main.over #drop { border-color: var(--accent); }
     <span class="soft">.COM files, or a .BIN cartridge to check it</span>
     <span class="gap"></span>
     <label>Name <input type="text" id="name" size="9" maxlength="8" value="cart"></label>
+    <button data-save="try" title="Runs it on the emulated Mindset in your browser">Try it</button>
     <button data-save="all" title="For an emulator or a RAM cartridge">Save .BIN</button>
     <button data-save="lo" title="Even bytes, for the low EPROM">Save low EPROM</button>
     <button data-save="hi" title="Odd bytes, for the high EPROM">Save high EPROM</button>
@@ -362,8 +363,21 @@ for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e =
 });
 for (const id of ["size", "exit", "wait"]) $(id).onchange = update;
 $("heading").oninput = update;
+// "Try it": emulator.html opens in its own tab and finds the program in this browser's storage
+function tryIt(name, data) {
+  const text = btoa(Array.from(data, b => String.fromCharCode(b)).join(""));
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name, data: text, at: Date.now()}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the program and open it in the Mindset Emulator"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say("The emulator opens in another tab. It needs your own boot.rom");
+}
 document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
   const base = $("name").value.replace(/[^a-z0-9_-]/gi, "") || "cart", kind = b.dataset.save;
+  try { if (kind === "try") return tryIt(`${base}.bin`, Uint8Array.from(image)); } catch (e) { return say(e.message, true); }
   if (kind === "all") save(image, `${base}.bin`);
   else save(M.half(image, kind === "hi" ? 1 : 0), `${base}_${kind}.bin`);
 });

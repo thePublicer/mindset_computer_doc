@@ -67,6 +67,7 @@ dialog .row, dialog p { margin-top: 12px; }
     <button id="redo" title="Shift+Ctrl+Z or Shift+Cmd+Z">Redo</button>
     <span class="gap"></span>
     <label>Name <input type="text" id="name" size="9" maxlength="8" value="fish"></label>
+    <button data-save="try" title="Runs it on the emulated Mindset in your browser">Try it</button>
     <button class="main" data-save="com" title="Program that shows the sprite moving on the Mindset">Save .COM</button>
     <button data-save="asm" title="Data for yasm or nasm">Save .ASM</button>
     <button data-save="h" title="Data for C programs">Save .H</button>
@@ -852,9 +853,22 @@ for (const [id, make] of [["replace", M.fromPicture], ["append", M.addPicture]])
   });
   $("ask-picture").close();
 };
+// "Try it": emulator.html opens in its own tab and finds the program in this browser's storage
+function tryIt(name, data) {
+  const text = btoa(Array.from(data, b => String.fromCharCode(b)).join(""));
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name, data: text, at: Date.now()}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the program and open it in the Mindset Emulator"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say("The emulator opens in another tab. It needs your own boot.rom");
+}
 document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => attempt(() => {
   const kind = b.dataset.save, base = ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "sprite").slice(0, 8);
   const name = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
+  if (kind === "try") return tryIt(`${base}.com`, Uint8Array.from(M.toCom(sprite, base)));
   const give = blob => {
     const url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url; a.download = `${base}.${kind}`; a.click();

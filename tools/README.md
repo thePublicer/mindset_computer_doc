@@ -8,7 +8,7 @@ Run any command-line tool with `--help` for its options.
 
 ## In the browser
 
-**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, cartridge builder, disk builder and an emulator to try the results. There is nothing to install, and your files stay on your computer.
+**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, cartridge builder, disk builder and an emulator to try the results. **Try it** in a tool shows your work on an emulated Mindset at once. There is nothing to install, and your files stay on your computer.
 
 They also work offline: open `start.html` from your copy of this folder.
 

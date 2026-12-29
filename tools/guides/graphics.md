@@ -12,7 +12,7 @@ Open `pictures.html` in a web browser, or choose it on the start page, `start.ht
 2. **Compare the seven screen modes** in the row below the picture, and click one.
 3. **Adjust** the shape, brightness, contrast and color, and how dots are mixed. *Scattered dots* suits photos. *Regular pattern* looks calmer and suits drawings.
 4. **Change single colors** if you like: click one and move the sliders. *Choose them again* goes back.
-5. **Save** it as `.COM`, a program that shows the picture on the Mindset; as `.ASM` or `.H` for your own program; or as `.PNG`.
+5. **Try it** shows it on the [emulated Mindset](../../docs/emulator-guide.md#in-the-browser). **Save** it as `.COM`, a program that shows the picture on the Mindset; as `.ASM` or `.H` for your own program; or as `.PNG`.
 
 - **In the 4-color modes** the converter picks colors whose dots mix well, so small colorful things keep their color next to a lot of gray. Black can become a very dark color then, also in the bars beside the picture. *Most common ones* keeps closer to the overall look, and is often better for a drawing on black.
 - **Which screen do you have?** A TV or analog monitor shows 512 colors. A digital RGB monitor has only 16 fixed ones, so choose it under *For a*: the converter then picks from those.
@@ -53,7 +53,7 @@ Open `fonteditor.html` in a web browser, or choose it on the start page, `start.
 - **Bolder** and **Twice the size** change all characters at once. A character can have up to 64x64 dots.
 - **Import picture** reads a grid of letters, as `makefont.py` does. `Save .PNG` writes one, with clear paper and 16 characters in a line.
 
-`Save .COM`, `.H` and `.ASM` give the same files as `makefont.py`. `Save project` keeps everything in a `.json` file for later. The letters `ä` or `é` are no part of ASCII: their codes from 128 on are up to your program.
+`Try it` shows your text in the [browser emulator](../../docs/emulator-guide.md#in-the-browser). `Save .COM`, `.H` and `.ASM` give the same files as `makefont.py`. `Save project` keeps everything in a `.json` file for later. The letters `ä` or `é` are no part of ASCII: their codes from 128 on are up to your program.
 
 ## Animations
 
@@ -84,6 +84,7 @@ Open `spriteeditor.html` in a web browser, or choose it on the start page, `star
 
 | Button | What you get |
 | :--- | :--- |
+| Try it | The same program, at once in the [browser emulator](../../docs/emulator-guide.md#in-the-browser) |
 | Save .COM | A program that shows the sprite moving, the same as from `animate.py` |
 | Save .ASM, Save .H | Colors and dots, for assembly or C. Several pictures also get their timing |
 | Save .BAS | A program for the [Mindset's own BASIC](../../docs/basic-guide.md#objects-sprites-that-move-by-themselves) that makes a moving object, with up to 8 pictures. A bouncing sprite only goes from side to side there |
@@ -105,6 +106,7 @@ Open `leveleditor.html` in a web browser, or choose it on the start page, `start
 
 | Button | What you get |
 | :--- | :--- |
+| Try it | The same program, at once in the [browser emulator](../../docs/emulator-guide.md#in-the-browser) |
 | Save .COM | A program that shows the level on the Mindset. The arrow keys scroll and Esc quits |
 | Save .ASM, Save .H | Colors, tiles, types and map, for assembly or C |
 | Save project | A `.json` file that the editor can open again |

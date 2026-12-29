@@ -596,9 +596,34 @@ class Emulator(unittest.TestCase):
 
     def test_kinds(self):
         got = self.js("""return [["boot.rom", 0x9800], ["mindset2.bin", 0x11800], ["dos.IMG", 368640], ["a.imd", 9], ["b.dsk", 9],
-            ["game.bin", 0x8000], ["big.bin", 0x20001], ["ode.com", 100], ["x.zip", 100], ["note.txt", 5]].map(([name, size]) => {
+            ["game.bin", 0x8000], ["big.bin", 0x20001], ["ode.com", 100], ["ode.exe", 100], ["x.zip", 100], ["note.txt", 5]].map(([name, size]) => {
               try { return MindsetPage.kind(name, new Uint8Array(size)); } catch (e) { return "no"; } });""")
-        self.assertEqual(got, ["rom", "rom", "disk", "disk", "disk", "cart", "no", "no", "no", "no"])
+        self.assertEqual(got, ["rom", "rom", "disk", "disk", "disk", "cart", "no", "program", "no", "no", "no"])
+
+    def test_cartridge(self):
+        """A program dropped on the page becomes the same cartridge as with makecart.py."""
+        r = random.Random(6)
+        programs = [bytes(r.randrange(256) for _ in range(n)) for n in (1, 2, 777, 0x6400, 0x6401, 40000)]
+        got = self.js("return %s.map(d => MindsetPage.crc32(MindsetPage.cartridge(Uint8Array.from(d))));" % json.dumps([list(d) for d in programs]))
+        self.assertEqual(got, [zlib.crc32(makecart.build(d)) for d in programs])
+        self.assertEqual(self.js("""return [0, 0xFE00].map(n => {
+            try { MindsetPage.cartridge(new Uint8Array(n)); } catch (e) { return e.message; } });"""),
+                         ["The program is empty", "The program is too big for a cartridge"])
+        self.assertEqual(self.js("return MindsetPage.missingCalls(Uint8Array.from([0xB4, 0x3D, 0xCD, 0x21, 0xB4, 9, 0xCD, 0x21]));"), ["3Dh"])
+
+    def test_try_it(self):
+        """The tools that make programs hand them to the emulator, all in the same way."""
+        parts = set()
+        for name in ("pictures", "spriteeditor", "leveleditor", "fonteditor", "playground", "cartbuilder"):
+            with open(os.path.join(TOOLS, name + ".html"), encoding="utf-8") as f:
+                page = f.read()
+            self.assertEqual(page.count('data-save="try"'), 1, name)
+            parts.add(re.search(r'// "Try it": .*?\n}\n', page, re.S).group(0))
+        self.assertEqual(len(parts), 1)
+        with open(os.path.join(TOOLS, "emulator.html"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertIn('getItem("mindset-try")', page)
+        self.assertIn('setItem("mindset-try"', parts.pop())
 
     def test_keys(self):
         """A short tap is held long enough, and both Shift keys are different keys."""
