@@ -118,7 +118,7 @@ If a test fails, run it again. A real machine can have a real fault, but the tes
 It begins like this. The answers are those of the emulator with BIOS 1.07:
 
 ```
-==== Mindset test disk, version 3 ====
+==== Mindset test disk, version 4 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1065
@@ -143,6 +143,8 @@ Copy `RESULT.TXT` from the disk. A PC with a 5.25" drive can read it, and so can
 gw read --format=ibm.360 back.img
 tools/makedisk.py extract back.img -d results
 ```
+
+**See what it says.** Open the file in the [Result Reader](https://thepublicer.github.io/mindset_computer_doc/tools/results.html), or drop the whole `back.img` on it. It compares your Mindset with three emulators, says which [open questions](open-questions.md) your file answers, and lists what went wrong. Your file stays on your computer. *Show an example* shows the page without a Mindset.
 
 With a serial cable, [Mindset Commander](../tools/guides/disks-and-cable.md#mindset-commander) gets it without any disk. Then open an [issue](https://github.com/thePublicer/mindset_computer_doc/issues) and add the file. Good news helps as much as bad news.
 

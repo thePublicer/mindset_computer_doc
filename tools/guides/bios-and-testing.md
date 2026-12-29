@@ -90,6 +90,8 @@ The program is [`examples/setnvram.asm`](../examples/setnvram.asm). Assembled as
 
 One 360 KB floppy image for owners of a real Mindset. It starts by itself from drive A, without MS-DOS. `TEST` on it shows a menu, runs the hardware tester, the accuracy test, the graphics speed test, a mouse test and four small programs, and writes what they show to `RESULT.TXT` on the disk. [Testing on a Real Mindset](../../docs/real-mindset-testing.md) shows every step.
 
+[`results.html`](https://thepublicer.github.io/mindset_computer_doc/tools/results.html), the Result Reader, explains such a file: which open questions it answers, what failed, and how each value compares with three emulators. It also takes the image of the whole disk, and saves a report. It works offline, from your copy of this folder.
+
 The programs are the same as on this page and know nothing about the file. [`examples/testdisk.asm`](../examples/testdisk.asm) takes over the keyboard interrupt, `INT 16h`. When a program waits for a key, its screen is complete: `TEST` copies the text and gives the next key by itself. The lists `auto_list` and `look_list` in the source say what to start and which keys to give, so other text programs can be added the same way. The mouse test is [`examples/mousetest.asm`](../examples/mousetest.asm).
 
 The disk starts with [`examples/minidos.asm`](../examples/minidos.asm): a boot sector and a 2.5 KB system of our own, `MINIDOS.SYS`. It is not MS-DOS. It knows only the calls that these programs use, has one open file at a time, and writes only at the end of a file. Another program may need more. One thing to know for a boot disk of your own: the BIOS expects 8 sectors on a track, so the boot sector gives it a disk table with 9.

@@ -129,6 +129,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`makegames.py`](makegames.py) | The three games of the tutorials as cartridges, programs and a floppy that starts by itself |
 | [`testdisk.py`](testdisk.py) | One floppy that starts by itself, tests a real Mindset and writes the results to a file |
+| [`results.html`](results.html) | Reads that file in a web browser: which open questions it answers, and how it compares with the emulators ([how](../docs/real-mindset-testing.md#4-send-the-results)) |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`emulator.html`](emulator.html) | Run cartridges and disks on a Mindset in a web browser. It needs your own ROM files ([how](../docs/emulator-guide.md#in-the-browser)) |
 | [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |

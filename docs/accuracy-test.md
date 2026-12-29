@@ -295,6 +295,8 @@ All the failures were on pages 1 to 3 of the test, and one more in MAME on page 
 
 For "Directions" both repairs are our own guess at how the chip works.
 
+**A fault in the test itself:** copies from before 29 December 2026 sometimes say `FAIL 10  found 0002 not 0000` at "String instructions". It happened when an interrupt came right after the last byte of a copy, in 1 of 40 runs in Mindset_Rust. The new version was right in all 40. The test disk has it from version 4 on.
+
 | Failed test | Mindset_Rust before the repair | MiSTer core `de1e647` | What happened |
 | :--- | :--- | :--- | :--- |
 | Words at the end of a segment | FAIL 1 | pass | The second byte went to the start of the segment |
@@ -399,7 +401,7 @@ To repeat it:
 
 ## Send in Your Results
 
-**With a real Mindset, the easiest way is the [test disk](real-mindset-testing.md).** It runs this test and others, and writes every screen to a file.
+**With a real Mindset, the easiest way is the [test disk](real-mindset-testing.md).** It runs this test and others, and writes every screen to a file. The [Result Reader](https://thepublicer.github.io/mindset_computer_doc/tools/results.html) then compares it with the emulators.
 
 1. Press `A` and wait for the summary.
 2. Take a photo of the screen, or copy the five lines.

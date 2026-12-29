@@ -419,6 +419,60 @@ class TestDisk(unittest.TestCase):
         self.assertEqual(disk[5 * 512:5 * 512 + 11], b"MINIDOS SYS")
 
 
+class ResultReader(unittest.TestCase):
+    """results.html explains the RESULT.TXT of the test disk."""
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(TOOLS, "results.html"), encoding="utf-8") as f:
+            cls.sample = re.search(r'<script id="sample" type="text/plain">(.*?)</script>', f.read(), re.S).group(1)
+
+    def js(self, text, body):
+        return run_js(self, page_core("results.html"), "const R = MindsetResults, S = R.parse(%s), r = R.parse(R.read(Uint8Array.from(%s)));"
+                      % (json.dumps(self.sample), json.dumps(list(text))) + body)
+
+    def test_sample(self):
+        """Every line of the tests is read, and the sample is from the present test disk."""
+        got = self.js(self.sample.replace("\n", "\r\n").encode(), """return {tests: Object.keys(r.tests).length, values: Object.keys(r.values).length,
+            like: R.likeness(r, S)[0], open: R.questions(r, S).filter(q => !q.answer).length, problems: R.problems(r),
+            speeds: R.speeds(r, S).map(s => [s.name, s.percent])};""")
+        with open(os.path.join(TOOLS, "examples", "accuracy.asm")) as f:
+            lines = len(re.findall(r"^(?:page\d:)? +test_ ", f.read(), re.M))
+        self.assertEqual(got["tests"] + got["values"], lines)
+        self.assertEqual(got["like"], {"name": "Mindset_Rust", "same": got["values"], "of": got["values"]})
+        self.assertEqual((got["open"], got["problems"]), (1, []))                   # nobody held the space bar
+        self.assertEqual(len({n for n, _ in got["speeds"]}), 22)
+        self.assertEqual({p for _, p in got["speeds"]}, {100})
+        version = re.search(rb"Mindset test disk, version \d+ ====", testdisk.MENU).group().decode()
+        self.assertIn(version, self.sample)
+
+    def test_faults(self):
+        text = self.sample
+        for a, b in (("sum 8E78", "sum 1234"), ("version 4", "version 3"), ("0340 = 832", "0045 = 69"),
+                     ("String instructions                           pass", "String instructions                           FAIL 10  found 0002 not 0000"),
+                     ("Directions                                    pass", "Directions                                    FAIL 3  found 1111 not 1122")):
+            self.assertIn(a, text)
+            text = text.replace(a, b)
+        text += "\n**** Picture\n(a picture)\nSeen: WRONG. No red\n\n**** Undocumented behavior\n"
+        got = self.js(text.encode(), "return [R.problems(r), R.questions(r, S), R.report(r, S)];")
+        for part, words in zip(got[0], ("sum 1234", "stopped in the part", "false alarm", "Directions", "No red")):
+            self.assertIn(words, part)
+        self.assertEqual(len(got[0]), 5)
+        by = {q["question"]: q for q in got[1]}
+        self.assertEqual(by["How does the graphics chip copy from right to left?"]["same"], ["MAME 0.289"])
+        self.assertIn("77 passed, 1 failed: Directions", by["Are the expected answers of the accuracy test right?"]["answer"])
+        self.assertIn("| 6 | Right to left: words written | 0045 | 0340 | 0340 | 0045 |", got[2])
+
+    def test_disk(self):
+        """The file is found in the image of the whole disk, across clusters."""
+        disk = makedisk.Disk(testdisk.image())
+        text = self.sample.encode()
+        disk.add("RESULT.TXT", text, 0)
+        self.assertEqual(self.js(bytes(disk.img), "return R.read(Uint8Array.from(%s));" % json.dumps(list(disk.img))), text.decode())
+        for data in (testdisk.image(), b"hello", b"\0" * 368640):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.js(data, "return 1;")
+
+
 class Stereo(unittest.TestCase):
     SONG = "stereo\ntempo 60\n1: A4 R A4\n5: R E5/2"
 

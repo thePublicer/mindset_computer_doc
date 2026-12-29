@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Result Reader</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 72px; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 0; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 12px 14px 14px; margin-bottom: 14px; }
+main.over .panel { border-color: var(--accent); }
+#empty { border: 2px dashed var(--line); border-radius: 8px; padding: 34px 16px; text-align: center; }
+.wide { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th { text-align: left; font-weight: 600; font-size: 13px; color: var(--soft); }
+th, td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.new { font-weight: 600; color: var(--accent); }
+#answers td:first-child { width: 34%; font-weight: 600; }
+#answers td:last-child { width: 24%; }
+@media (max-width: 640px) { #answers thead { display: none; } #answers tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  #answers td { display: block; width: auto !important; border: 0; padding: 0; } }
+ul { margin: 6px 0 0; padding-left: 20px; }
+dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; } dt { color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
+pre { overflow-x: auto; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; margin: 8px 0 0; }
+summary { cursor: pointer; font-weight: 600; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a></p>
+  <h1>Mindset Result Reader</h1>
+  <p class="soft">Open the RESULT.TXT that the test disk wrote on a 1984 Mindset, and see which open questions it answers.</p>
+  <div class="row bar">
+    <button class="main" id="open">Open results</button>
+    <button id="example">Show an example</button>
+    <span class="gap"></span>
+    <button id="copy" disabled>Copy report</button>
+    <button id="save" disabled>Save report</button>
+  </div>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="file" accept=".txt,.img,.ima,.dsk" hidden>
+  <div id="empty">Drop RESULT.TXT here, or the whole image of the test disk.<br>
+    <span class="soft">Your file stays on your computer.</span></div>
+  <div id="out" hidden>
+    <section class="panel"><h2>The machine</h2><dl id="machine"></dl><p id="like" style="margin-top:10px"></p></section>
+    <section class="panel" id="trouble"><h2>Look at this</h2><ul id="problems"></ul></section>
+    <section class="panel"><h2>Open questions</h2>
+      <p class="soft" id="count"></p>
+      <table id="answers"><thead><tr><th>Question</th><th>This file says</th><th>Emulators</th></tr></thead><tbody></tbody></table></section>
+    <section class="panel" id="valuesPanel"><h2>All measured values</h2>
+      <label><input type="checkbox" id="only"> Only where this file differs from an emulator</label>
+      <div class="wide"><table id="values"><thead><tr><th>Value</th><th class="n">This file</th><th class="n">Mindset_Rust</th><th class="n">MiSTer core</th><th class="n">MAME 0.289</th></tr></thead><tbody></tbody></table></div>
+      <p class="soft" style="margin-top:8px">In color: no emulator gives this. Times count as the same if they are within 12 % (seeking 40 %, calls 35 %).</p></section>
+    <section class="panel" id="speedPanel"><h2>Graphics speed</h2>
+      <p class="soft">Microseconds in each screen mode. The last column compares with Mindset_Rust on BIOS 1.07: 200 % takes twice as long.</p>
+      <div class="wide"><table id="speed"><thead></thead><tbody></tbody></table></div></section>
+    <details class="panel"><summary>The file itself</summary><pre id="raw"></pre></details>
+  </div>
+  <p class="soft">What the values mean: <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/accuracy-test.md" target="_blank">Accuracy Test</a>.
+    From a real Mindset? Please <a href="https://github.com/thePublicer/mindset_computer_doc/issues" target="_blank">open an issue</a> and add RESULT.TXT.</p>
+</main>
+<!-- What Mindset_Rust 0.1.4 gave on BIOS 1.07. Its numbers are also the ones that files are compared with. -->
+<script id="sample" type="text/plain">
+==== Mindset test disk, version 4 ====
+DOS none, started from this disk
+Memory (KB): 256
+Equipment: 1055
+BIOS at F800, sum 8E78
+Last bytes: BA A0 FF B8 3C E0 EF EA 00 00 00 F8 FF FF FF FF
+Port 201: F0  Port 3DA: 09 00 09 00
+
+**** Note
+Emulator with a note
+==== Mindset test disk, version 4 ====
+DOS none, started from this disk
+Memory (KB): 256
+Equipment: 1055
+BIOS at F800, sum 8E78
+Last bytes: BA A0 FF B8 3C E0 EF EA 00 00 00 F8 FF FF FF FF
+Port 201: F0  Port 3DA: 09 00 09 00
+
+**** Saved settings
+Settings: 3477
+
+
+**** Hardware
+AUTOMATIC TESTS
+
+BIOS ROM       1.07 OK
+Memory         256 KB OK
+Address lines  OK
+Display memory 32 KB OK
+Graphics chip  OK
+Clock running  OK
+Frames/second  59 OK
+Timer/second   18 OK
+
+Modules in the back: none
+Cartridge 1 none
+Cartridge 2 none
+
+All tests passed.
+Space: again. Other keys: menu.
+
+
+
+**** Accuracy
+1  PROCESSOR
+Opcodes that do not exist                     pass
+BOUND                                         pass
+Division errors                               pass
+Shift counts above 31                         pass
+Words at the end of a segment                 pass
+PUSHA and POPA                                pass
+ENTER and LEAVE                               pass
+PUSH and IMUL with a number                   pass
+INS and OUTS                                  pass
+Coprocessor instructions                      pass
+Single step                                   pass
+INT 3 and INTO                                pass
+Flags                                         pass
+Decimal instructions                          pass
+Multiply and divide                           pass
+String instructions                           pass
+Division error returns to +                   0002 = 2
+Unknown opcode returns to +                   0000 = 0
+PUSH SP pushes SP +                           FFFE = 65534
+Undefined flags after MUL                     0000 = 0
+Interrupted copy resumes at prefix            0000 = 0
+Bytes fetched in advance                      0000 = 0
+Press a key.
+
+2  TIMERS, INTERRUPTS AND DMA
+Speed of the timers                           pass
+Timer 1 behind timer 2                        pass
+Maximum count                                 pass
+Run once                                      pass
+INHIBIT bit                                   pass
+Two maximum counts                            pass
+Count above the maximum, maximum 0            pass
+Timer interrupt                               pass
+Masks and requests                            pass
+Two interrupts at once                        pass
+Interrupt inside an interrupt                 pass
+Priority mask                                 pass
+End of interrupt                              pass
+Poll registers                                pass
+DMA copies words                              pass
+DMA directions                                pass
+DMA at odd addresses                          pass
+DMA start bit                                 pass
+DMA interrupt                                 pass
+DMA across 64 KB                              pass
+Clocks for 100 NOPs                           013C = 316
+Clocks for 100 words of DMA                   037C = 892
+Press a key.
+
+3  GRAPHICS CHIP
+Eight ways of combining                       pass
+Every position to every other                 pass
+Transparent dots                              pass
+Write mask                                    pass
+Source mask                                   pass
+Directions                                    pass
+Boxes                                         pass
+Fill the whole buffer                         pass
+Fast mode                                     pass
+Clipping                                      pass
+Clip rectangle                                pass
+Linked lists, no size                         pass
+Collisions                                    pass
+Interrupt after drawing                       pass
+Save and restore                              pass
+On the screen                                 pass
+Processor in the screen memory                pass
+Masked dots: left out 0, drawn 1              0000 = 0
+Write mask FF00                               F00F = 61455
+Source mask FF00                              000F = 15
+Box 160 x 100, microseconds                   24E3 = 9443
+  until the call returns                      0110 = 272
+Press a key.
+
+4  DISPLAY
+Length of a frame                             pass
+Interrupts in each frame                      pass
+Display interrupt in every mode               pass
+Line 199 after a new mode                     pass
+Line of the display interrupt                 pass
+What a new mode resets                        pass
+Information about the mode                    pass
+Switching buffers                             pass
+Palette                                       pass
+Interrupt priorities                          pass
+Display control register                      pass
+Frame, in 2/3 microseconds                    61C0 = 25024
+  interlaced                                  61C0 = 25024
+Line 199 to flyback                           0805 = 2053
+Line 0 to line 199                            4A1B = 18971
+Display register 5                            0080 = 128
+Press a key.
+
+5  SOUND, KEYBOARD, CLOCK AND DISK
+Status of the sound chip                      pass
+Sound modes and registers                     pass
+Lights                                        pass
+Space bar                                     not run
+Setting the clock                             pass
+Speed of the clock                            pass
+Calendar                                      pass
+Alarm                                         pass
+Unknown disk commands                         pass
+Back to track 0                               pass
+Seek                                          pass
+Read ID                                       pass
+Read a sector                                 pass
+Read two sectors                              pass
+Missing sector                                pass
+End of the track                              pass
+Sound chip takes 10 bytes, microseconds       00D2 = 210
+First repeat of a key, ms                     not run
+Ten more repeats, ms                          not run
+Year after 99                                 0064 = 100
+Ten turns of the disk, ms                     07C8 = 1992
+Seek over 20 tracks, ms                       00A0 = 160
+Press a key.
+
+MINDSET ACCURACY TEST
+
+. passed   1-9, A-Z error code   ? not run   then the measured values
+
+1 ................ 0002 0000 FFFE 0000 0000 0000
+2 .................... 013C 037C
+3 ................. 0000 F00F 000F 24E3 0110
+4 ........... 61C0 61C0 0805 4A1B 0080
+5 ...?............?? 00D2 0064 07C8 00A0
+79 passed, 0 failed, 22 measured
+Press a key.
+
+
+
+**** Graphics speed
+Microseconds, mode:            0      1      2      3      4      5      6
+A call that does nothing      43     43     43     43     43     43     43
+Point                        234    234    234    234    234    234    234
+  64 in a call, each         121    121    121    121    121    121    121
+Line 100 across              327    307    297    327    307    307    327
+Line 100 down                399    386    387    408    398    386    407
+Line 100 x 60               8389   8366   8357   8390   8373   8356   8388
+Box 16 x 16                  264    264    282    264    264    264    264
+Box 160 x 100               2194   4361   9048   2253   4584   4363   2250
+Whole screen                6263  12794  26767  12757  26760  25433  25466
+Sprite 16 x 16               454    490    569    454    495    490    454
+  transparent                454    490    569    454    495    490    454
+  odd position               490    525    605    490    532    525    490
+  32 in a call, each         317    331    357    317    331    331    317
+  by the processor           133    157    207    133    158    157    133
+Picture 160 x 100           2619   4904   9733   2662   5074   4898   2658
+  fast mode                 1841   3314   6378   1864   3400   3310   1864
+  from the screen           2719   5163  10399   2784   5441   5157   2784
+  by the processor          2072   3573   6758   2084   3659   3575   2085
+Triangle 60 x 50           15833  15807  15828  15835  15828  17177  17172
+  small clip rectangle     14805  14792  14833  14784  14822  14801  14802
+Filled ellipse 40 x 40     13519  13520  13532  13521  13513  13515  13510
+20 characters, each          266    264    270    266    265    264    266
+Any key: the other table. Esc: end
+
+... until it returns           0      1      2      3      4      5      6
+A call that does nothing      44     43     44     43     45     43     44
+Point                        230    232    232    233    233    232    233
+  64 in a call, each         121    121    121    121    121    121    121
+Line 100 across              324    304    294    325    306    304    326
+Line 100 down                325    304    290    327    306    303    325
+Line 100 x 60               8378   8357   8353   8372   8356   8358   8375
+Box 16 x 16                  264    263    262    263    263    262    263
+Box 160 x 100                260    253    263    256    253    262    255
+Whole screen                6268  12759  26780  12770  26776  25424  25397
+Sprite 16 x 16               451    490    566    451    494    489    451
+  transparent                450    490    567    450    493    489    451
+  odd position               487    522    603    490    529    522    490
+  32 in a call, each         317    330    357    317    330    330    317
+  by the processor           131    154    203    132    155    153    133
+Picture 160 x 100           2608   4898   9695   2661   5061   4893   2660
+  fast mode                 1838   3313   6379   1864   3394   3312   1865
+  from the screen           2718   5150  10427   2786   5385   5160   2781
+  by the processor          2067   3569   6751   2081   3647   3567   2081
+Triangle 60 x 50           15791  15806  15830  15795  15817  17159  17161
+  small clip rectangle     14774  14787  14804  14790  14788  14776  14760
+Filled ellipse 40 x 40     13484  13484  13506  13504  13495  13487  13502
+20 characters, each          266    263    269    266    264    263    265
+Any key: the other table. Esc: end
+
+
+==== Mindset test disk, version 4 ====
+DOS none, started from this disk
+Memory (KB): 256
+Equipment: 1055
+BIOS at F800, sum 8E78
+Last bytes: BA A0 FF B8 3C E0 EF EA 00 00 00 F8 FF FF FF FF
+Port 201: F0  Port 3DA: 09 00 09 00
+
+**** Undocumented behavior
+6  UNDOCUMENTED
+Rows of memory, density 0 and 3               8888 = 34952
+AAM and AAD with 16                           3535 = 13621
+Opcodes D6, F6 /1 and D0 /6                   0222 = 546
+Display register 0                            0000 = 0
+Display register 2                            0000 = 0
+Display register 3                            0000 = 0
+Display register 4                            0000 = 0
+Display register 6                            0000 = 0
+Display register 7                            0000 = 0
+Display control bits 15, 12, 3                9008 = 36872
+Status word after drawing                     0300 = 768
+Collision with all but one color              0110 = 272
+Transparent, 8 bits for a dot                 01FF = 511
+Collision, 8 bits for a dot                   0110 = 272
+Copy onto itself, to the right                1111 = 4369
+Right to left: words written                  0340 = 832
+  in fast mode                                0340 = 832
+Waits for width 0, height 0                   0202 = 514
+Bit 15 keeps width, way, both masks           0000 = 0
+Packet bits 13, 1, 0                          0000 = 0
+Commands 0501, 0001, 0004, 0100               0000 = 0
+Press a key.
+
+7  UNDOCUMENTED: PROCESSOR, MEMORY, PORTS
+REP before DIV, IDIV, MUL, IMUL               0000 = 0
+Segment numbers 4 to 7, stored                0000 = 0
+Segment numbers 4 to 7, loaded                0000 = 0
+LEA, LES, LDS, BOUND with a register          2222 = 8738
+Opcodes C6 /1, C7 /1, 8F /1, F7 /1            3333 = 13107
+Wait after MOV DS, MOV ES, POP ES, MOV SS     0001 = 1
+High flags after POPF of 0000, FEFF           F0FE = 61694
+Undefined flags after DIV                     00D7 = 215
+  after AAM                                   0417 = 1047
+  after DAA                                   0093 = 147
+  after SHL by 4                              0414 = 1044
+Drawing outside the picture, 2/3 us           0AF5 = 2805
+  inside, 40 bytes in a row                   0AA2 = 2722
+  inside, 160 bytes in a row                  0BCB = 3019
+Display register 5: bits that change          0000 = 0
+  interlaced                                  0000 = 0
+Word at A0000                                 FFFF = 65535
+Word at B0000                                 FFFF = 65535
+Word at E0000                                 FFFF = 65535
+Ports 8000 and 8240                           0000 = 0
+Ports 82C0 and 8380                           0000 = 0
+Address lines that port 8322 ignores          0000 = 0
+Press a key.
+
+
+==== Mindset test disk, version 4 ====
+DOS none, started from this disk
+Memory (KB): 256
+Equipment: 1055
+BIOS at F800, sum 8E78
+Last bytes: BA A0 FF B8 3C E0 EF EA 00 00 00 F8 FF FF FF FF
+Port 201: F0  Port 3DA: 09 00 09 00
+
+**** Mouse
+MOUSE TEST, mouse in socket B
+
+                    Across     Down Readings    Small  Seconds
+1 slowly right         200        0      159      124        4
+2 slowly left         -103        0       66       32        4
+3 slowly down            0      200      158      122        4
+4 slowly up              0     -103       67       33        4
+5 fast right           400        0       16        0        1
+6 fast left           -400        0       16        0        1
+
+What came back, if the way there is 100 %:
+Slowly left           51 %  MOVEMENT WAS LOST
+Slowly up             51 %  MOVEMENT WAS LOST
+Fast left            100 %  nothing lost
+
+First readings of step 2, across:
+-1 -2 -1 -2 -1 -2 -1 -2 -1 -2 -1 -3 -2 -1 -2 -1 -2 -1 -2 -1 -2 -1 -2 -1 -2 -1 -2
+ -1 -2 -1 -2 -1 -2 -1 -2 -1 -3 -2 -1 -2
+
+Any key: end
+</script>
+<script id="core">
+var MindsetResults = (function () {
+  "use strict";
+  // ---- Reading the file
+
+  function parse(text) {
+    const r = {starts: [], sections: [], tests: {}, values: {}, speed: [], mouse: {rows: [], back: {}}, notes: [], seen: [], hardware: [], changed: [], stopped: [], lines: 0};
+    let section = null, page = 0, table = null, m;
+    const set = (kind, name, value) => {
+      const k = page + ":" + name, old = r[kind][k];
+      if (old !== undefined && old !== value) r.changed.push({name, old, now: value, page});
+      r[kind][k] = value; r.lines++;
+      delete r[kind === "tests" ? "values" : "tests"][k];
+    };
+    for (const line of text.replace(/[\r\x1a\0]/g, "").split("\n")) {
+      if ((m = /^==== Mindset test disk, version (\d+)/.exec(line))) { r.starts.push({version: +m[1]}); section = null; continue; }
+      if ((m = /^\*\*\*\* (.+)$/.exec(line))) { r.sections.push(section = {title: m[1].trim(), lines: []}); page = 0; table = null; continue; }
+      const start = r.starts[r.starts.length - 1];
+      if (start && !section) {
+        if ((m = /^DOS (.+)$/.exec(line))) start.dos = m[1];
+        if ((m = /^Memory \(KB\): (\d+)/.exec(line))) start.memory = +m[1];
+        if ((m = /^BIOS at ([0-9A-F]{4}), sum ([0-9A-F]{4})/.exec(line))) { start.bios = m[1]; start.sum = m[2]; }
+        if ((m = /^Port 201: (\w\w) +Port 3DA: ([0-9A-F ]+)$/.exec(line))) { start.joystick = m[1]; start.status = m[2].trim().split(" "); }
+      }
+      if (section && line.trim()) section.lines.push(line);
+      if (section && section.title === "Note" && line.trim()) r.notes.push(line.trim());
+      if (section && (m = /^Seen: (right|not sure|WRONG)\.? ?(.*)$/.exec(line))) r.seen.push({title: section.title.split(/[.:]/)[0], answer: m[1], text: m[2]});
+      if ((!section || section.title === "Hardware") && /FAIL|^  Bad:|SOMETHING FAILED/.test(line) && !/ {2}FAIL \w/.test(line)) r.hardware.push(line.trim());
+      if ((m = /^([1-7]) {2}[A-Z]/.exec(line))) { page = +m[1]; table = null; continue; }
+      if (page && (m = /^ *(\S.*?) {2,}(pass|not run|FAIL \w.*)$/.exec(line))) { set("tests", m[1], m[2]); continue; }
+      if (page && (m = /^ *(\S.*?) {2,}([0-9A-F]{4}) = \d+$/.exec(line))) { set("values", m[1], parseInt(m[2], 16)); continue; }
+      if (/^(Microseconds, mode:|\.\.\. until it returns) +0 +1 /.test(line)) {
+        r.speed.push(table = {done: line[0] === "M", rows: [], over: ""}); page = 0; continue; }
+      if (table && (m = /^(.{1,24}?)((?: +[\d-]+){7})$/.exec(line))) {
+        if (line[0] !== " ") table.over = m[1].trim();       // "by the processor" is there twice
+        table.rows.push({name: line[0] === " " ? table.over + ": " + m[1].trim() : table.over, times: m[2].trim().split(/ +/).map(t => /^\d+$/.test(t) ? +t : null)}); r.lines++; continue; }
+      if ((m = /^([1-6]) (slowly|fast) (\w+) +(-?\d+) +(-?\d+) +(\d+) +(\d+) +(\d+)$/.exec(line))) { r.mouse.rows[m[1] - 1] = m.slice(4).map(Number); r.lines++; }
+      if ((m = /^(Slowly left|Slowly up|Fast left) +(?:(\d+) % +)?(\S.*)$/.exec(line))) r.mouse.back[m[1]] = {percent: m[2] === undefined ? null : +m[2], text: m[3]};
+    }
+    for (const s of r.sections) if (!s.lines.length) r.stopped.push(s.title);
+    if (!r.starts.length && !r.lines) throw Error("This is no result of the test disk. The file is called RESULT.TXT");
+    r.machine = r.starts[r.starts.length - 1] || {};
+    r.two = r.machine.sum === "924C" || r.machine.bios === "F000";
+    return r;
+  }
+
+  // RESULT.TXT out of a plain image of the test disk (FAT12)
+  function fromDisk(d) {
+    const w = i => d[i] | d[i + 1] << 8, size = w(11), per = d[13], fat = w(14) * size, dir = fat + d[16] * w(22) * size, data = dir + w(17) * 32;
+    if (size !== 512 || !per || !d[16] || data >= d.length) throw Error("This image is no MS-DOS disk. For .IMD files, save an .IMG with the Disk Builder first");
+    for (let e = dir; e < data && d[e]; e += 32) {
+      if (String.fromCharCode(...d.subarray(e, e + 11)) !== "RESULT  TXT") continue;
+      const length = w(e + 28) + w(e + 30) * 65536, out = [], bytes = per * size;
+      for (let c = w(e + 26); c >= 2 && c < 0xFF0 && out.length < length;) {
+        const at = data + (c - 2) * bytes;
+        if (at + bytes > d.length) break;
+        for (let i = 0; i < bytes; i++) out.push(d[at + i]);
+        const pair = w(fat + (c * 3 >> 1));
+        c = c & 1 ? pair >> 4 : pair & 0xFFF;
+      }
+      if (out.length < length) throw Error("RESULT.TXT on this disk is damaged");
+      return Uint8Array.from(out.slice(0, length));
+    }
+    throw Error("There is no RESULT.TXT on this disk yet. The test disk writes it on the Mindset");
+  }
+
+  function read(data) {
+    const image = data.length >= 163840 && data.length % 512 === 0;
+    if (!image && data.length > 2000000) throw Error("This file is too large for a RESULT.TXT");
+    return Array.from(image ? fromDisk(data) : data, b => String.fromCharCode(b)).join("");
+  }
+
+  // ---- The emulators. Mindset_Rust is the sample; here is what differs from it (docs/accuracy-test.md)
+  const NAMES = ["Mindset_Rust", "MiSTer core", "MAME 0.289"];
+  const OTHER = {                             // [MiSTer core, MAME]; null = the same as Mindset_Rust
+    "1:Unknown opcode returns to +": [1, 1], "1:Bytes fetched in advance": [10, null],
+    "2:Clocks for 100 NOPs": [500, 200], "2:Clocks for 100 words of DMA": [110, 16],
+    "3:Box 160 x 100, microseconds": [1534, 260], "3:until the call returns": [1495, 230],
+    "4:Line 199 to flyback": [2290, 4193], "5:Sound chip takes 10 bytes, microseconds": [null, 336],
+    "5:Ten turns of the disk, ms": [16, null], "5:First repeat of a key, ms": [513, 512], "5:Ten more repeats, ms": [505, 520], "5:Seek over 20 tracks, ms": [0, 119],
+    "6:Rows of memory, density 0 and 3": [null, 0x8800], "6:Status word after drawing": [null, 0x0700],
+    "6:Collision with all but one color": [null, 0x1111], "6:Collision, 8 bits for a dot": [null, 0x0111],
+    "6:Right to left: words written": [null, 0x0045], "6:in fast mode": [null, 0x0045], "6:Waits for width 0, height 0": [0, 0],
+    "7:Segment numbers 4 to 7, loaded": [null, 0x2222], "7:LEA, LES, LDS, BOUND with a register": [0x1112, 0x4335],
+    "7:Opcodes C6 /1, C7 /1, 8F /1, F7 /1": [0x1113, null], "7:Wait after MOV DS, MOV ES, POP ES, MOV SS": [0x1111, null],
+    "7:Undefined flags after DIV": [null, 0x0097], "7:after DAA": [0x00D7, null], "7:after SHL by 4": [0x0416, 0x0416],
+    "7:Drawing outside the picture, 2/3 us": [378, 0], "7:inside, 40 bytes in a row": [378, 0], "7:inside, 160 bytes in a row": [378, 0],
+    "7:Word at A0000": [null, 0], "7:Word at B0000": [null, 0], "7:Word at E0000": [null, 0]
+  };
+  const KEYS = {"5:First repeat of a key, ms": 507, "5:Ten more repeats, ms": 512};             // the sample has no held key
+  const TWO = {"4:Display register 5": 0x0880, "7:Word at A0000": 0, "7:Word at B0000": 0};     // Mindset_Rust on BIOS 2.10
+  const TIMES = /^2:Clocks|^3:(Box|until)|^4:(Frame|interlaced|Line)|^5:(Sound|First|Ten|Seek)|^7:(Drawing|inside)/;
+  // An interrupt can lengthen "until the call returns", and drives differ
+  const slack = key => /^5:Seek/.test(key) ? .4 : /^3:until/.test(key) ? .35 : .12;
+  const near = (key, a, b) => a === b || TIMES.test(key) && Math.abs(a - b) <= Math.max(2, Math.max(a, b) * slack(key));
+
+  // sample = the parsed sample. [{key, page, name, value, others: [3 values, null = not known], same: [true ...]}]
+  function compare(r, sample) {
+    return Object.keys(sample.values).filter(k => r.values[k] !== undefined).concat(Object.keys(r.values).filter(k => !(k in sample.values))).sort((a, b) => a[0] - b[0]).map(key => {
+      const value = r.values[key], base = r.two && key in TWO ? TWO[key] : key in KEYS ? KEYS[key] : sample.values[key], o = OTHER[key] || [null, null];
+      const others = base === undefined ? [null, null, null] : [base, o[0] === null ? base : o[0], r.two ? null : o[1] === null ? base : o[1]];
+      return {key, page: +key[0], name: key.slice(2).replace(/^(?=[a-z])/, "… "), value, others, same: others.map(v => v !== null && near(key, value, v))};
+    });
+  }
+
+  // ---- The questions of docs/open-questions.md
+  const hex = (v, n) => v.toString(16).toUpperCase().padStart(n || 4, "0");
+  const number = v => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ",");
+  const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  const bits = v => [...Array(16).keys()].filter(b => v >> b & 1);
+
+  // One digit for each thing: "LEA and LES: nothing happens. LDS: interrupt 6"
+  function digits(value, things, meaning) {
+    const groups = [];
+    hex(value, 4).slice(4 - things.length).split("").forEach((d, i) => {
+      const says = meaning[d] || "answer " + d, g = groups.find(g => g.says === says);
+      if (g) g.things.push(things[i]); else groups.push({says, things: [things[i]]});
+    });
+    return groups.map(g => list(g.things) + ": " + g.says).join(". ");
+  }
+
+  function questions(r, sample) {
+    const out = [], rows = compare(r, sample), row = {}, v = r.values, start = r.starts.filter(s => s.status).pop();
+    rows.forEach(x => row[x.key] = x);
+    // keys: the values that it needs. The answer is a function of them
+    function ask(question, choice, keys, answer) {
+      const have = keys.filter(k => v[k] !== undefined);
+      if (!have.length) {
+        const skipped = keys.some(k => r.tests[k] === "not run");
+        return out.push({question, answer: null, need: skipped ? "The machine left this out (not run)" : "Not in this file: choice " + choice + " of the test disk", same: []});
+      }
+      const same = NAMES.filter((n, i) => have.every(k => row[k].same[i])), known = NAMES.filter((n, i) => have.some(k => row[k].others[i] !== null));
+      out.push({question, answer: answer(...keys.map(k => v[k])), same, known: known.length > 0});
+    }
+    const other = (question, choice, answer, same, known) => out.push(answer ? {question, answer, same: same || [], known: known !== false}
+      : {question, answer: null, need: "Not in this file: choice " + choice + " of the test disk", same: []});
+    const each = (keys, f) => (...values) => values.map((x, i) => x === undefined ? null : f(keys[i].slice(2), x)).filter(Boolean).join(". ");
+
+    const box = "3:Box 160 x 100, microseconds", whole = r.speed.filter(t => t.done).pop();
+    const time = (name, mode) => { const x = whole && whole.rows.find(x => x.name === name); return x && x.times[mode]; };
+    ask("How fast is the graphics chip?", 1, [box], us => {
+      const screen = time("Whole screen", 2), picture = time("Picture 160 x 100", 2);
+      return "A box of 160 × 100 takes " + number(us) + " µs" + (screen ? ", the whole screen " + number(screen) + " µs" : "") + (picture ? ", a picture of 160 × 100 " + number(picture) + " µs" : "") + (screen || picture ? " (mode 2)" : "");
+    });
+    const results = Object.keys(r.tests).filter(k => k[0] < 6 && !(k in sample.values)), bad = results.filter(k => /^FAIL/.test(r.tests[k]) && !falseAlarm(r, k));
+    other("Are the expected answers of the accuracy test right?", 1, results.length &&
+      results.filter(k => r.tests[k] === "pass").length + " passed, " + bad.length + " failed" + (bad.length ? ": " + list(bad.map(k => k.slice(2) + " (" + r.tests[k].replace(/ {2,}/, ", ") + ")")) : ""),
+      bad.length ? [] : NAMES.slice(0, 2));
+    other("What does a program get when it reads a port of the IBM PC?", 1, start && (() => {
+      const turns = new Set(start.status).size > 1, as = "Port 201: " + start.joystick + ", port 3DA: " + start.status.join(" ") + ". ";
+      return as + (start.joystick === "F0" && start.status.every(x => x === "09" || x === "00") && turns ? "So the BIOS answers, as its code suggests"
+        : new Set(start.status.concat(start.joystick)).size === 1 ? "So the BIOS does not answer. Without a floppy drive in the Expansion Unit that is normal" : "The BIOS alone does not explain this");
+    })(), start && start.joystick === "F0" && start.status.every((x, i, a) => (x === "09" || x === "00") && (!i || x !== a[i - 1])) ? NAMES.slice(0, 1) : [], false);
+    const leftward = ["6:Right to left: words written", "6:in fast mode"];
+    const way = x => x === 0x0340 ? "0340: the address is that of the last word, as we guessed" : x === 0x0045 ? "0045: the direction does not matter" : hex(x) + ": neither of the two that we expected";
+    ask("How does the graphics chip copy from right to left?", 4, leftward, (a, b) =>
+      a === undefined || b === undefined || a === b ? way(a === undefined ? b : a) : way(a) + ". In fast mode " + way(b));
+    ask("How long do 100 NOPs take, and 100 words of DMA?", 1, ["2:Clocks for 100 NOPs", "2:Clocks for 100 words of DMA"], (a, b) =>
+      [a, b].map((x, i) => x === undefined ? null : number(x) + " clocks for the " + ["NOPs", "DMA"][i]).filter(Boolean).join(", "));
+    ask("Does an interrupt wait after every segment register?", 4, ["7:Wait after MOV DS, MOV ES, POP ES, MOV SS"], x =>
+      x === 1 ? "Only after SS, as the manual says" : x === 0x1111 ? "Yes, after all four" : digits(x, ["MOV DS", "MOV ES", "POP ES", "MOV SS"], {0: "does not wait", 1: "waits for one instruction", F: "no interrupt came"}));
+
+    const segments = {0: "the numbers start again", 1: "nothing happens", 2: "interrupt 6", 3: "something else"}, four = ["4", "5", "6", "7"];
+    const odd = {
+      "6:AAM and AAD with 16": x => x === 0x3535 ? "AAM and AAD take other numbers than 10" : x === 0x5323 ? "AAM and AAD always use 10" : "AAM and AAD with 16: " + hex(x),
+      "6:Opcodes D6, F6 /1 and D0 /6": x => digits(x, ["D6", "F6 /1", "D0 /6"], {0: "does nothing", 1: "interrupt 6", 2: "works like SALC, TEST and SHL", 3: "gives FF", 4: "something else"}),
+      "7:REP before DIV, IDIV, MUL, IMUL": x => "REP before " + digits(x, ["DIV", "IDIV", "MUL", "IMUL"], {0: "the REP does nothing", 1: "the other sign", 2: "an interrupt", 3: "something else"}),
+      "7:Segment numbers 4 to 7, stored": x => "Segment registers with number " + digits(x, four, segments),
+      "7:Segment numbers 4 to 7, loaded": x => "Loaded instead of stored, " + digits(x, four, segments),
+      "7:LEA, LES, LDS, BOUND with a register": x => "With a register instead of memory: " + digits(x, ["LEA", "LES", "LDS", "BOUND"], {1: "nothing happens", 2: "interrupt 6", 3: "the register is copied", 4: "something else", 5: "interrupt 5"}),
+      "7:Opcodes C6 /1, C7 /1, 8F /1, F7 /1": x => digits(x, ["C6 /1", "C7 /1", "8F /1", "F7 /1"], {1: "nothing happens", 2: "interrupt 6", 3: "works as with 0", 4: "something else"})
+    };
+    ask("What do opcodes do that are not in the manual?", 4, Object.keys(odd), (...a) => a.map((x, i) => x === undefined ? null : Object.values(odd)[i](x)).filter(Boolean).join(". "));
+    const flags = ["7:High flags after POPF of 0000, FEFF", "7:Undefined flags after DIV", "7:after AAM", "7:after DAA", "7:after SHL by 4"];
+    ask("What is in the flags that the manual calls undefined?", 4, flags, each(flags, (n, x) => n.replace(/^Undefined flags /, "").replace(/^High/, "high") + ": " + hex(x)));
+    ask("What does bit 15 of the drawing packet do?", 4, ["6:Bit 15 keeps width, way, both masks"], x =>
+      x === 0x1111 ? "It keeps the other settings, as we guessed" : x === 0 ? "It does not keep the other settings" : digits(x, ["width", "way of combining", "source mask", "write mask"], {0: "the new one counts", 1: "the old one is kept", 2: "nothing was drawn"}));
+    ask("What do the other bits and commands of the packet do?", 4, ["6:Packet bits 13, 1, 0", "6:Commands 0501, 0001, 0004, 0100"], (a, b) =>
+      [a === undefined ? null : digits(a, ["bit 13", "bit 1", "bit 0"], {0: "no difference", 1: "another picture", 2: "another status", F: "the chip did not finish"}),
+       b === undefined ? null : digits(b, ["0501", "0001", "0004", "0100"], {0: "draws nothing", 1: "the usual picture", 2: "something else", F: "the chip did not finish"})].filter(Boolean).join(". Commands: "));
+    const waits = ["7:Drawing outside the picture, 2/3 us", "7:inside, 40 bytes in a row", "7:inside, 160 bytes in a row"];
+    ask("Does the graphics chip wait while the picture is being shown?", 4, waits, (a, b, c) => {
+      if (!a || !b || !c) return a === 0 ? "The drawing took no time at all" : "Some of the three times are missing";
+      const more = [b, c].map(x => Math.round((x / a - 1) * 100));
+      return (Math.max(...more) >= 4 ? "Yes. " : "No, or hardly. ") + "Compared with the time outside: " + more.map((p, i) => (p < 0 ? "−" + -p : "+" + p) + " % with " + [40, 160][i] + " bytes in a row").join(", ");
+    });
+    ask("Can a program see which line or half picture is being shown?", 4, ["7:Display register 5: bits that change", "7:interlaced"], (a, b) => {
+      const say = x => x ? (bits(x).length > 1 ? "bits " : "bit ") + list(bits(x)) + " changed" : "no bit changed";
+      return "Display register 5: " + say(a || 0) + (b === undefined ? "" : ", interlaced: " + say(b));
+    });
+    const registers = [0, 2, 3, 4, 6, 7].map(n => "6:Display register " + n);
+    ask("What can be read from the other display registers?", 4, registers, (...a) => a.every(x => x === 0) ? "All six give 0"
+      : a.map((x, i) => x === undefined ? null : registers[i].slice(-1) + ": " + hex(x)).filter(Boolean).join(", "));
+    const empty = ["7:Word at A0000", "7:Word at B0000", "7:Word at E0000"];
+    ask("What do empty addresses return?", 4, empty, (...a) => a.map((x, i) => x === undefined ? null : empty[i].slice(-5) + ": " + hex(x)).filter(Boolean).join(", ") + (r.two ? ". The first two are screen memory on a Mindset II" : ""));
+    ask("Does the display chip also answer at other ports?", 4, ["7:Address lines that port 8322 ignores"], x => x ? "Yes. It ignores address " + (bits(x).length > 1 ? "lines " : "line ") + list(bits(x)) : "No, only at its own");
+    ask("How soon does a held key repeat, and how fast?", 1, ["5:First repeat of a key, ms", "5:Ten more repeats, ms"], (a, b) =>
+      [a === undefined ? null : "After " + a + " ms", b ? "about " + Math.round(10000 / b) + " a second" : null].filter(Boolean).join(", then "));
+    ask("How fast is the disk drive?", 1, ["5:Seek over 20 tracks, ms", "5:Ten turns of the disk, ms"], (a, b) =>
+      [a === undefined ? null : a + " ms for 20 tracks", b ? Math.round(600000 / b) + " turns a minute" : null].filter(Boolean).join(", "));
+    const slow = ["Slowly left", "Slowly up"].map(n => r.mouse.back[n]).filter(b => b && b.percent !== null), fast = r.mouse.back["Fast left"];
+    other("Does slow mouse movement to the left or up get lost?", 6, slow.length ? (() => {
+      const lost = slow.some(b => /LOST/.test(b.text)), quick = fast && /LOST/.test(fast.text);
+      return (lost && quick ? "Not clear: the fast movement was short, too. " : lost ? "Yes. " : slow.some(b => /more/.test(b.text)) ? "Not clear: more came back than went there. " : "No. ") +
+        ["Slowly left", "Slowly up", "Fast left"].map(n => r.mouse.back[n] && r.mouse.back[n].percent !== null ? n.toLowerCase() + " " + r.mouse.back[n].percent + " %" : null).filter(Boolean).join(", ") + " came back";
+    })() : Object.keys(r.mouse.back).length ? "Not clear: there was too little movement" : null, slow.length && slow.every(b => /LOST/.test(b.text)) ? NAMES.slice(0, 1) : [], slow.length > 0);
+    if (r.two) ask("What are ports 82C0 and 8380 of the Mindset II?", 4, ["7:Ports 82C0 and 8380"], x => "82C0 gives " + hex(x >> 8, 2) + ", 8380 gives " + hex(x & 255, 2));
+    return out;
+  }
+
+  const BIOS = {"8E78": "1.07, Mindset", "924C": "2.10, Mindset II"};
+  // The test had this fault before version 4 of the test disk
+  const falseAlarm = (r, k) => k === "1:String instructions" && /^FAIL 10 +found 0002/.test(r.tests[k]) && !(r.machine.version >= 4);
+  // Things that a person should look at
+  function problems(r) {
+    const out = [], m = r.machine;
+    if (m.sum && !BIOS[m.sum]) out.push("This BIOS (sum " + m.sum + ") is one that we have not seen. Please report it, whatever else the file says.");
+    for (const t of r.stopped) out.push("The machine stopped in the part “" + t + "”. Nothing was saved from it.");
+    for (const h of r.hardware) if (!/SOMETHING/.test(h)) out.push("Hardware test: " + h.replace(/ {2,}/g, " ") + ". See the Repair Guide.");
+    for (const k in r.tests) if (/^FAIL/.test(r.tests[k])) out.push("Accuracy test: " + k.slice(2) + " — " + r.tests[k].replace(/ {2,}/, ", ") + "." +
+      (falseAlarm(r, k) ? " This is a false alarm: older versions of the test do this now and then." : ""));
+    for (const s of r.seen) if (s.answer !== "right") out.push(s.title + ": " + (s.answer === "WRONG" ? "wrong" : "not sure") + (s.text ? " — " + s.text : ""));
+    for (const c of r.changed) {
+      const t = typeof c.now === "number" && typeof c.old === "number";
+      if (!t || !near(c.page + ":" + c.name, c.old, c.now)) out.push(c.name + " changed from one run to the next: " + (typeof c.old === "number" ? hex(c.old) : c.old) + ", then " + (typeof c.now === "number" ? hex(c.now) : c.now) + ". The last one counts here.");
+    }
+    return out;
+  }
+
+  // Which emulator gives the same answers? [{name, same, of}]
+  function likeness(r, sample) {
+    const rows = compare(r, sample);
+    return NAMES.map((name, i) => ({name, same: rows.filter(x => x.same[i]).length, of: rows.filter(x => x.others[i] !== null).length})).filter(x => x.of);
+  }
+  function verdict(r, sample) {
+    const all = likeness(r, sample);
+    if (!all.length || all[0].of < 15) return "There are too few measured values to compare this file with an emulator.";
+    const nobody = compare(r, sample).filter(x => !x.same.includes(true)).length;
+    const whole = all.find(x => x.same === x.of), told = all.map(x => x.name + " " + x.same + " of " + x.of).join(", ");
+    return (whole ? "Every value is the same as in " + whole.name + ". That is normal if the file comes from there. From a real Mindset, it would be very good news for the emulator."
+      : nobody ? (nobody > 1 ? nobody + " values are" : "One value is") + " different from every emulator."
+      : "Every value is known from some emulator, but none of them gives them all.") + " Values that are the same: " + told + ".";
+  }
+
+  // [{name, times, percent}]: percent compared with the sample
+  function speeds(r, sample) {
+    const mine = r.speed.filter(t => t.done).pop(), base = sample.speed.find(t => t.done);
+    if (!mine) return [];
+    return mine.rows.map(x => {
+      const b = base.rows.find(b => b.name === x.name), logs = b ? x.times.map((t, i) => t && b.times[i] ? Math.log(t / b.times[i]) : null).filter(t => t !== null) : [];
+      return {name: x.name, times: x.times, percent: logs.length ? Math.round(100 * Math.exp(logs.reduce((a, c) => a + c, 0) / logs.length)) : null};
+    });
+  }
+
+  function machine(r) {
+    const m = r.machine, out = [];
+    if (m.sum) out.push(["BIOS", BIOS[m.sum] || "unknown, sum " + m.sum + " at " + m.bios]);
+    if (m.memory) out.push(["Memory", m.memory + " KB"]);
+    if (m.dos) out.push(["MS-DOS", m.dos]);
+    if (m.version) out.push(["Test disk", "version " + m.version + (r.starts.length > 1 ? ", started " + r.starts.length + " times" : "")]);
+    r.notes.forEach(n => out.push(["Note", n]));
+    const good = r.seen.filter(s => s.answer === "right").map(s => s.title);
+    if (good.length) out.push(["Seen as right", good.join(", ")]);
+    return out;
+  }
+  const emulators = q => !q.answer ? "" : q.same.length ? "The same as " + list(q.same) : q.known ? "None gives this" : "";
+
+  function report(r, sample) {
+    const cell = s => String(s).replace(/\|/g, "\\|"), out = ["# Results of a Mindset", ""];
+    machine(r).forEach(([a, b]) => out.push("- **" + a + ":** " + b));
+    out.push("", verdict(r, sample), "");
+    const p = problems(r);
+    if (p.length) out.push("## Look at this", "", ...p.map(x => "- " + x), "");
+    out.push("## Open questions", "", "| Question | Answer | Emulators |", "| :--- | :--- | :--- |");
+    questions(r, sample).forEach(q => out.push("| " + [q.question, q.answer || q.need, emulators(q)].map(cell).join(" | ") + " |"));
+    const v = compare(r, sample), show = (x, y) => y === null ? "–" : TIMES.test(x.key) ? number(y) : hex(y);
+    if (v.length) out.push("", "## Measured values", "", "| Page | Value | Here | " + NAMES.join(" | ") + " |", "| :--- | :--- | ---: | ---: | ---: | ---: |",
+      ...v.map(x => "| " + [x.page, cell(x.name), show(x, x.value), ...x.others.map(y => show(x, y))].join(" | ") + " |"));
+    const s = speeds(r, sample);
+    if (s.length) out.push("", "## Graphics speed, in microseconds", "", "| | 0 | 1 | 2 | 3 | 4 | 5 | 6 | Mindset_Rust = 100 % |", "| :--- |" + " ---: |".repeat(8),
+      ...s.map(x => "| " + [cell(x.name), ...x.times.map(t => t === null ? "–" : number(t)), x.percent === null ? "–" : x.percent + " %"].join(" | ") + " |"));
+    return out.join("\n") + "\n";
+  }
+  return {parse, read, compare, questions, problems, likeness, verdict, speeds, machine, emulators, report, hex, number, isTime: k => TIMES.test(k)};
+})();
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), R = MindsetResults, SAMPLE = R.parse($("sample").textContent);
+let result = null;
+function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : "soft"; }
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function fill(body, rows) { body.replaceChildren(...rows.map(cells => { const tr = el("tr"); tr.append(...cells); return tr; })); }
+
+function show(text, name) {
+  const r = R.parse(text);
+  result = r;
+  $("empty").hidden = true; $("out").hidden = false;
+  $("copy").disabled = $("save").disabled = false;
+  $("machine").replaceChildren(...R.machine(r).flatMap(([a, b]) => [el("dt", a), el("dd", b)]));
+  $("like").textContent = R.verdict(r, SAMPLE);
+  const p = R.problems(r);
+  $("trouble").hidden = !p.length;
+  $("problems").replaceChildren(...p.map(x => el("li", x)));
+  const q = R.questions(r, SAMPLE), done = q.filter(x => x.answer).length;
+  $("count").textContent = "This file has something to say about " + done + " of " + q.length + ".";
+  fill($("answers").tBodies[0], q.map(x => [el("td", x.question), el("td", x.answer || x.need, x.answer ? "" : "soft"), el("td", R.emulators(x), x.same.length ? "soft" : "new")]));
+  values();
+  const s = R.speeds(r, SAMPLE);
+  $("speedPanel").hidden = !s.length;
+  fill($("speed").tHead, [[el("th", "Mode"), ...[0, 1, 2, 3, 4, 5, 6].map(m => el("th", m, "n")), el("th", "Compared", "n")]]);
+  fill($("speed").tBodies[0], s.map(x => [el("td", x.name), ...x.times.map(t => el("td", t === null ? "–" : R.number(t), "n")),
+    el("td", x.percent === null ? "–" : x.percent + " %", x.percent !== null && Math.abs(x.percent - 100) > 12 ? "n new" : "n")]));
+  $("raw").textContent = text.replace(/\r/g, "");
+  say(name);
+}
+function values() {
+  const all = R.compare(result, SAMPLE), rows = all.filter(x => !$("only").checked || x.others.some((v, i) => v !== null && !x.same[i]));
+  $("valuesPanel").hidden = !all.length;
+  const say = (x, v) => v === null ? "–" : R.isTime(x.key) ? R.number(v) : R.hex(v);
+  let page = 0;
+  const out = [];
+  for (const x of rows) {
+    if (x.page !== page) { const h = el("th", "Page " + (page = x.page)); h.colSpan = 5; h.style.paddingTop = "14px"; out.push([h]); }
+    out.push([el("td", x.name), el("td", say(x, x.value), x.same.includes(true) ? "n" : "n new"), ...x.others.map((v, i) => el("td", say(x, v), x.same[i] ? "n soft" : "n"))]);
+  }
+  fill($("values").tBodies[0], out);
+}
+async function load(file) {
+  if (!file) return;
+  try { show(R.read(new Uint8Array(await file.arrayBuffer())), file.name); } catch (e) { say(file.name + ": " + e.message, true); }
+}
+$("open").onclick = () => $("file").click();
+$("file").onchange = () => { load($("file").files[0]); $("file").value = ""; };
+$("example").onclick = () => show($("sample").textContent.trim(), "Example: what the emulator Mindset_Rust gives on BIOS 1.07. It is not from a real Mindset.");
+$("only").onchange = values;
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(R.report(result, SAMPLE)); say("The report is copied. You can paste it into an issue."); }
+  catch (e) { say("The browser did not allow copying. Use Save report", true); }
+};
+$("save").onclick = () => {
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob([R.report(result, SAMPLE)], {type: "text/markdown"}));
+  a.download = "mindset-report.md"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  say("Saved mindset-report.md");
+};
+const main = document.querySelector("main");
+addEventListener("dragover", e => { e.preventDefault(); main.classList.add("over"); });
+addEventListener("dragleave", () => main.classList.remove("over"));
+addEventListener("drop", e => { e.preventDefault(); main.classList.remove("over"); load(e.dataTransfer.files[0]); });
+</script>
+</body>
+</html>

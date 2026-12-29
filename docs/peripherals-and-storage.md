@@ -100,7 +100,7 @@ Bit `8` of rows `K05` (`Caps Lock`) and `K09` (`Scroll Lock`) is sensed on `T1`:
 
 - A program cannot repair this: the steps are gone before the BIOS sees them.
 - The rule was read from the firmware, `kbd_v3.0`. How the counters of a *real* mouse behave is not known, so we cannot say whether owners would notice. If you have one, part 6 of the [test disk](real-mindset-testing.md#3-run-the-tests) finds out.
-- The window of Mindset_Rust sends such steps in pairs, so nothing is lost there. This is newer than version 0.1.3.
+- The window of Mindset_Rust sends such steps in pairs, so nothing is lost there. This is new in version 0.1.4.
 
 ---
 

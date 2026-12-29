@@ -1019,6 +1019,7 @@ interrupted:
         jae     .no
         cmp     si,copy_from            ; not before the first byte: that proves nothing
         je      .no
+        jcxz    .no                     ; nor after the last one: the copy is complete
         mov     [cs:trap_ip],ax
 .no:    outw    EOI,8000h
         pop     dx

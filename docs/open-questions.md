@@ -17,7 +17,7 @@ If you know something, please open an [issue](https://github.com/thePublicer/min
 
 ## With the Test Disk
 
-Make the [test disk](real-mindset-testing.md#2-make-the-test-disk) and [run it](real-mindset-testing.md#3-run-the-tests). It writes every answer to a file. The choices are those of its menu. Choice 4 can stop the machine, so do it last.
+Make the [test disk](real-mindset-testing.md#2-make-the-test-disk) and [run it](real-mindset-testing.md#3-run-the-tests). It writes every answer to a file, and the [Result Reader](https://thepublicer.github.io/mindset_computer_doc/tools/results.html) puts them into words. The choices are those of its menu. Choice 4 can stop the machine, so do it last.
 
 ### The most important ones
 
