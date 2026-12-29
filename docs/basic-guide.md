@@ -176,6 +176,9 @@ Give an object up to eight pictures, and set number 5:
 
 On a Mindset II, use `SCREEN 1` for games with objects. We measured this in the emulator; a real Mindset II may differ.
 
+- **`COLLISION ON` costs time too**, even if nothing touches. It halved the speed of the main loop in [Dragon](second-basic-game.md#step-4-fire).
+- **Setting an object takes about 35 ms, reading one of its numbers about 10 ms**, with four objects in motion in `SCREEN 1`. Keep in variables what you need often.
+
 ---
 
 ## Sound
@@ -189,6 +192,8 @@ On a Mindset II, use `SCREEN 1` for games with objects. We measured this in the 
 
 - **`PLAY`** takes up to **four** texts, one for each voice, which play together. Notes, `O`, `L`, `T`, `P`, `<`, `>`, `MF`, `MB` work as in other GW-BASICs. New are `V0` to `V255` for the volume and `QS0` to `QS7` for the kind of sound.
 - **`SOUND` hz, length, volume, voice.** 18.2 is one second. The volume goes from 0 to 255 and the voice from 0 to 3. The last two can be left out.
+- **`ON PLAY(3) GOSUB 200`** and `PLAY ON` go to line 200 when fewer than three notes are left. Play the tune again there, and the music never stops. Use a tune for one voice: with two, our program ran at less than half the speed.
+- **Do not use `SOUND` while `PLAY` runs in the background.** It waits for the music, or hangs. For a noise, use a free voice: `PLAY "","","","MB O4 L64 CE"`.
 
 ---
 
@@ -223,7 +228,7 @@ tools/basic.py tools/examples/catch.txt -o catch.bas
 
 Copy it to a disk, and start it in BASIC with `RUN "CATCH"`. It is made for the first Mindset. On a Mindset II the basket reacts slowly, for the reason above.
 
-[Your First BASIC Game](basic-game.md) builds a second one, Wallball, which is equally good on both.
+[Your First BASIC Game](basic-game.md) builds another one, Wallball, and [Your Second BASIC Game](second-basic-game.md) a bigger one, Dragon. Both are equally good on both machines.
 
 BASIC's own disk has two more examples from Mindset: `AT.BAS` and `SATURN.BAS`.
 
@@ -276,5 +281,6 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 
 - The *Mindset GW-BASIC Reference Manual* (1984), `100213-001`, on [Bitsavers](resources-and-preservation.md) and in the [Internet Archive](https://archive.org/details/bitsavers_mindset100nceManual1984_12461824)
 - [Your First BASIC Game](basic-game.md): Wallball, built step by step
+- [Your Second BASIC Game](second-basic-game.md): Dragon, with music and a best score
 - [Your First Game](first-game.md): the next step, in assembly
 - [C Starter Kit](c-starter-kit.md)

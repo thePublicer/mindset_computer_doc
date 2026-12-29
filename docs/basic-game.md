@@ -183,7 +183,7 @@ If the ball arrives on the left, the paddle has missed it. Line 520 then goes to
 
 Line 910 has been there since step 2. It turns the events off before the end, or they would still jump into your program.
 
-**That is the whole game.** The best way to learn more is to change it.
+**That is the whole game.** The best way to learn more is to change it. After that, build [a bigger one](second-basic-game.md).
 
 ---
 
@@ -228,6 +228,7 @@ Every step, the finished game and all the ideas above were run in Mindset_Rust w
 
 ## See Also
 
+- **[Your Second BASIC Game: Dragon](second-basic-game.md)**: animation, several enemies, music, and a best score on the disk
 - [Mindset BASIC Guide](basic-guide.md): all commands for objects, sound and the joystick
 - [BASIC Editor](../tools/guides/programming.md#basic-editor-in-the-browser)
-- [Your First Game: Star Catcher](first-game.md): the next step, in assembly
+- [Your First Game: Star Catcher](first-game.md): in assembly

@@ -109,7 +109,7 @@ Open `basiceditor.html` in a web browser, or choose it on the start page, `start
 | Part | What it does |
 | :--- | :--- |
 | Editor | Colors the program as you type. The Mindset's own words, such as `OBJECT`, are pink. `Return` at the end of a line writes the next number; `Return` on an empty line stops that |
-| `Example` | Five short programs from the [Mindset BASIC Guide](../../docs/basic-guide.md), and two games: Catch, and Wallball from [Your First BASIC Game](../../docs/basic-game.md) |
+| `Example` | Five short programs from the [Mindset BASIC Guide](../../docs/basic-guide.md), and three games: Catch, Wallball from [Your First BASIC Game](../../docs/basic-game.md), and Dragon from [the second](../../docs/second-basic-game.md) |
 | `Renumber` | Gives the lines the numbers 10, 20, 30 … and changes every `GOTO`, `GOSUB` and `THEN` to match |
 | List on the right | Lines without a number, double numbers, lines that are too long, and jumps to lines that do not exist. Click one to go there |
 | `Open` | A `.BAS` program, a text, or a disk image. An image shows its `.BAS` files, and your program is then added to a copy of that disk |

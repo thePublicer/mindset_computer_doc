@@ -3222,8 +3222,9 @@ class BasicEditor(unittest.TestCase):
         self.assertEqual(re.search(r'<script id="disk-core">(.*?)</script>', page, re.S).group(1), page_core("diskbuilder.html"))
         with open(os.path.join(TOOLS, "examples", "catch.txt"), encoding="utf-8") as f:
             known = [f.read()]
-        with open(os.path.join(TOOLS, "examples", "wallball.txt"), encoding="utf-8") as f:
-            known += [f.read()]
+        for game in ("wallball.txt", "dragon.txt"):
+            with open(os.path.join(TOOLS, "examples", game), encoding="utf-8") as f:
+                known += [f.read()]
         with open(os.path.join(TOOLS, "..", "docs", "basic-guide.md"), encoding="utf-8") as f:
             known += re.findall(r"```basic\n(.*?)```", f.read(), re.S)
         examples = dict(re.findall(r'<script type="text/plain" id="ex-(\w+)">\n(.*?)</script>', page, re.S))
@@ -3586,22 +3587,36 @@ class GameLoaderPage(unittest.TestCase):
 
 
 class BasicGame(unittest.TestCase):
-    """The steps of docs/basic-game.md, one after the other, are tools/examples/wallball.txt."""
-    def test_steps(self):
-        with open(os.path.join(TOOLS, "..", "docs", "basic-game.md"), encoding="utf-8") as f:
+    """The steps of a BASIC tutorial, one after the other, are the finished game in tools/examples."""
+    def check(self, guide, example, steps):
+        with open(os.path.join(TOOLS, "..", "docs", guide), encoding="utf-8") as f:
             blocks = re.findall(r"```basic\n(.*?)```", f.read(), re.S)
         lines = {}
-        for block in blocks[:5]:
+        for block in blocks[:steps]:
             for line in block.splitlines():
                 number = int(line.split()[0])
                 self.assertNotIn(number, lines)                         # nothing has to be replaced
                 lines[number] = line
             text = "".join(lines[n] + "\n" for n in sorted(lines))
             self.assertEqual(basic.to_program(text.encode())[1], [])     # no jump to a line of a later step
-        with open(os.path.join(TOOLS, "examples", "wallball.txt"), encoding="utf-8") as f:
+        with open(os.path.join(TOOLS, "examples", example), encoding="utf-8") as f:
             self.assertEqual(text, f.read())
-        lines.update((int(line.split()[0]), line) for line in blocks[5].splitlines())
+        return lines, blocks[steps:]
+
+    def test_first(self):
+        lines, ideas = self.check("basic-game.md", "wallball.txt", 5)
+        lines.update((int(line.split()[0]), line) for line in ideas[0].splitlines())
         self.assertEqual(basic.to_program("\n".join(lines.values()).encode())[1], [])
+
+    def test_second(self):
+        lines, _ = self.check("second-basic-game.md", "dragon.txt", 6)
+        rows = [line.split('"')[1] for n, line in sorted(lines.items()) if 2000 < n < 2600 and "DATA" in line]
+        sizes = [(int(w), int(h)) for w, h in re.findall(r"W=(\d+):H=(\d+)", "".join(lines.values()))]
+        for (width, height), pictures in zip(sizes, (2, 2, 1)):          # every picture has the size that GET takes
+            for row in rows[:height * pictures]:
+                self.assertRegex(row, r"^[.123]{%d}$" % width)
+            del rows[:height * pictures]
+        self.assertEqual(rows, [])
 
 
 class Unpack(unittest.TestCase):
