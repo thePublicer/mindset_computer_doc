@@ -38,7 +38,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | Tool | What it does |
 | :--- | :--- |
 | [`makesound.py`](makesound.py) | Notes, sound effects, songs, MIDI files and digitized sound for the Custom Sound Processor |
-| [`playground.html`](playground.html) | Design sound effects and songs in a web browser, open MIDI files, and hear them as you adjust |
+| [`playground.html`](playground.html) | Design sound effects and songs in a web browser, open MIDI files, hear them as you adjust, and save tunes for BASIC programs |
 
 ### Graphics
 

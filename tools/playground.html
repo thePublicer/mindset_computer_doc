@@ -71,6 +71,7 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
     <button data-save="asm" title="Register table for yasm or nasm">Save .ASM</button>
     <button data-save="h" title="Register table for C programs">Save .H</button>
     <button data-save="txt" id="save-txt" title="Song file for makesound.py">Save .TXT</button>
+    <button data-save="bas" id="save-bas" title="PLAY lines for the Mindset's own BASIC">Save .BAS</button>
   </div>
   <p id="status" role="status"></p>
 
@@ -114,6 +115,13 @@ textarea { width: 100%; height: 250px; font: 14px/1.6 ui-monospace, monospace; b
       <textarea id="text" spellcheck="false"></textarea>
       <p class="soft">Each numbered line is a voice. Write notes as <code>C4/2</code> (note, octave, beats) and rests as <code>R</code>.
         Use <code>mode 1</code> for four smooth voices or <code>mode 3</code> for six harsher ones. <code>mode 2</code> has three, and a game can play sound effects at the same time.</p>
+    </section>
+    <section>
+      <h2>For BASIC</h2>
+      <div class="row"><label>Program <select id="b-kind" style="width:auto"><option value="">All voices, BASIC waits<option value="1">Melody only, plays during a game</select></label>
+        <button id="b-copy">Copy</button><span class="soft" id="b-report" role="status"></span></div>
+      <p class="soft" style="margin-top:8px">A program with <code>PLAY</code> lines for the Mindset's own GW-BASIC. Paste it into the <a href="basiceditor.html" target="_blank">BASIC Editor</a>, or save it for <code>LOAD</code>.
+        It sounds a little different: BASIC does not fade the notes.</p>
     </section>
   </div>
 
@@ -250,7 +258,7 @@ var Mindset = (function () {
         notes.push([voice, start, stop, count, volume, decay[voice] || 0]);
       }
     }
-    return compileNotes(notes, mode, volume, end);
+    return Object.assign(compileNotes(notes, mode, volume, end), {tempo});
   }
   function compileNotes(notes, mode, volume, end) {
     const lead = mode === 3 ? SWELL * 2 : 0;
@@ -353,7 +361,7 @@ var Mindset = (function () {
     const fixed = !!(division & 0x8000);    // SMPTE: ticks are real time
     let perTick = fixed ? 1 / ((256 - (division >> 8)) * Math.max(1, division & 0xFF)) : .5 / division;
     let now = 0, last = 0, drums = 0;
-    const notes = [], held = new Map(), pedal = new Map(), control = {};
+    const tempos = [[0, fixed ? .5 : perTick * division]], notes = [], held = new Map(), pedal = new Map(), control = {};
     const get = (ch, what, other) => control[ch * 256 + what] === undefined ? other : control[ch * 256 + what];
     const release = key => {
       if (held.has(key)) notes.push([held.get(key)[0], now, key & 255, held.get(key)[1], (key >> 8) + 1]);
@@ -363,7 +371,10 @@ var Mindset = (function () {
       now += (tick - last) * perTick;
       last = tick;
       if (status === 0x51) {
-        if (!fixed) perTick = args.reduce((a, b) => a * 256 + b, 0) / 1e6 / division;
+        if (!fixed) {
+          perTick = args.reduce((a, b) => a * 256 + b, 0) / 1e6 / division;
+          if (perTick) tempos.push([now, perTick * division]);
+        }
         continue;
       }
       const kind = status >> 4, ch = status & 15, key = ch * 256 + args[0];
@@ -390,7 +401,7 @@ var Mindset = (function () {
     }
     for (const k of [...held.keys()]) release(k);
     notes.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
-    return {notes, drums};
+    return {notes, drums, tempos};         // tempos: [[from this second, seconds per beat]]
   }
   function midiChannels(d) {                // [[channel, number of notes]]
     const count = {};
@@ -469,6 +480,171 @@ var Mindset = (function () {
       for (let i = 0; i < words.length; i += 12) lines.push(`${v}: ` + words.slice(i, i + 12).join(" "));
     }
     return lines.join("\n") + "\n";
+  }
+
+  // ---- PLAY lines for the Mindset's own BASIC
+  const WHOLE = 192, LENGTHS = [];          // [units, "4"]: every length that PLAY can write exactly
+  for (const n of [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64]) {
+    LENGTHS.push([WHOLE / n, String(n)]);
+    if (n > 1 && WHOLE * 3 / n % 2 === 0) LENGTHS.push([WHOLE * 1.5 / n, n + "."]);
+  }
+  LENGTHS.sort((a, b) => b[0] - a[0]);
+  const GRIDS = [24, 16, 12, 8, 6, 4, 3], LINE = 220, QUEUE = 30;       // BASIC's queue holds 34 notes
+  const longest = (units, grid) => LENGTHS.find(l => l[0] <= units && l[0] % grid === 0);     // the rest stays on the grid
+  function rests(units, grid) {
+    let out = "";
+    for (let l; (l = longest(units, grid)); units -= l[0]) out += "P" + l[1];
+    return out;
+  }
+  // [[from, to, key]] of one voice, in units from the start of the line -> PLAY text and its number of notes
+  function playText(notes, end, grid) {
+    const out = [];
+    let at = 0, octave = null, length = null, count = 0;
+    const words = notes.map(n => longest(n[1] - n[0], grid));
+    notes.forEach(([from, to, key], i) => {
+      let word = "";
+      if (from > at) { word = rests(from - at, grid); count += word.split("P").length - 1; }
+      const o = Math.floor(key / 12) - 3, [units, name] = words[i];
+      if (o !== octave) word += octave !== null && o === octave + 1 ? ">" : octave !== null && o === octave - 1 ? "<" : "O" + o;
+      octave = o;
+      const dot = name.endsWith("."), plain = dot ? name.slice(0, -1) : name;
+      if (plain !== length && words[i + 1] && words[i + 1][1].replace(".", "") === plain) { word += "L" + plain; length = plain; }
+      out.push(word + "CCDDEFFGGAAB"[key % 12] + (" # #  # # # "[key % 12]).trim() + (plain === length ? "" : plain) + (dot ? "." : ""));
+      count++;
+      at = from + units;
+    });
+    if (at < end) { const last = rests(end - at, grid); out.push(last); count += last.split("P").length - 1; }
+    return [out.join(""), count];
+  }
+  // One voice from many: the highest note wins, and the accompaniment does not fill its rests
+  function melody(notes) {
+    const top = [], sorted = [...notes].sort((a, b) => a[0] - b[0] || b[2] - a[2]);
+    const pick = low => {
+      top.length = 0;
+      for (const [start, stop, key, loud] of sorted) {
+        const last = top[top.length - 1];
+        if (key < low || last && last[2] > start && last[3] >= key) continue;
+        if (last) last[2] = Math.min(last[2], start);
+        top.push([1, start, stop, key, loud]);
+      }
+    };
+    pick(0);
+    pick(top.map(n => n[3]).sort((a, b) => a - b)[top.length >> 1] - 12);
+    return {fitted: top, dropped: notes.length - top.length, shortened: 0};
+  }
+  // Adding notes to a queue makes BASIC drop the one that plays. So a line for the background ends with a
+  // tiny rest, taken from its last note: that gets dropped, and is about as long as BASIC needs.
+  function giveWay(notes, end, grid) {
+    const tail = grid % 3 ? 4 : 3, rest = rests(tail, tail), stop = end - tail, last = notes[notes.length - 1];
+    if (last && last[1] > stop && last[0] + tail > stop) return playText(notes, end, grid)[0] + rest;     // too short to share
+    return playText(notes.map(n => [n[0], Math.min(n[1], stop), n[2]]), stop, tail)[0] + rest;
+  }
+  // source: {midi: bytes, ...opts of midiSong} or {song: text}. background: one voice that plays while a game runs.
+  function toBasic(source, name, background) {
+    let raw, tempos;
+    if (source.midi) {
+      const found = readMidi(source.midi, source.channels), first = found.notes.length ? found.notes[0][0] : 0;
+      raw = found.notes.map(([a, b, key, loud]) => [a - first, b - first, key + (source.transpose || 0), loud, 0]);
+      tempos = found.tempos.map(([at, beat]) => [at - first, beat]);
+      while (tempos.length > 1 && tempos[1][0] <= 0) tempos.shift();
+      tempos[0] = [0, tempos[0][1]];
+    } else {
+      const song = parseSong(source.song);
+      raw = song.notes.map(([voice, a, b, count, loud]) =>
+        [a / FRAME_HZ, b / FRAME_HZ, round(69 + 12 * Math.log2(Math.max(count, 1) / DIVISOR[song.mode] / 440)), loud, voice]);
+      if (background && raw.length) { const top = Math.min(...raw.map(n => n[4])); raw = raw.filter(n => n[4] === top); }
+      tempos = [[0, 60 / song.tempo]];
+    }
+    if (!raw.length) throw Error("no notes to play");
+    // T goes from 32 to 255: outside it, count two or four beats as one
+    const typical = tempos.map((t, i) => [t[1], (i + 1 < tempos.length ? tempos[i + 1][0] : Math.max(...raw.map(n => n[1]))) - t[0]])
+      .sort((a, b) => b[1] - a[1])[0][0];
+    let scale = 1;
+    while (60 / typical * scale > 255) scale /= 2;
+    while (60 / typical * scale < 32) scale *= 2;
+    let beats = 0;
+    const map = tempos.map(([at, beat], i) => {
+      if (i) beats += (at - tempos[i - 1][0]) / tempos[i - 1][1] * scale;
+      return [at, beat / scale, beats * WHOLE / 4];
+    });
+    const place = (at, i) => map.reduce((a, m) => m[i] <= at ? m : a);
+    const units = t => { const m = place(t, 0); return m[2] + (t - m[0]) / m[1] * WHOLE / 4; };
+    const seconds = u => { const m = place(u, 2); return m[0] + (u - m[2]) * 4 / WHOLE * m[1]; };
+    // The coarsest grid that moves (almost) no note by more than 20 ms
+    const starts = raw.map(n => units(n[0]));
+    const off = grid => starts.map(u => Math.abs(seconds(round(u / grid) * grid) - seconds(u))).sort((a, b) => a - b);
+    const near = grid => off(grid)[Math.floor(starts.length * .995)];
+    const grid = GRIDS.find(g => near(g) <= .02) || GRIDS.reduce((a, b) => near(b) < near(a) ? b : a);
+    let moved = 0;
+    const fitting = raw.map(([a, b, key, loud, voice]) => {
+      const start = round(units(a) / grid) * grid;
+      while (key < 36) { key += 12; moved++; }
+      while (key > 119) { key -= 12; moved++; }
+      return [start, Math.max(round(units(b) / grid) * grid, start + grid), key, loud, voice];
+    });
+    // Songs keep their voices if there are at most four
+    const own = !source.midi && Math.max(...raw.map(n => n[4])) <= 4;
+    const {fitted, dropped, shortened} = own ? {fitted: fitting.map(([a, b, key, loud, v]) => [background ? 1 : v, a, b, key, loud]), dropped: 0, shortened: 0}
+      : background ? melody(fitting) : fitVoices(fitting, [1, 2, 3, 4]);
+    const used = [...new Set(fitted.map(n => n[0]))].sort((a, b) => a - b), loudest = Math.max(...fitted.map(n => n[4])) || 1;
+    const voices = used.map(v => {
+      const mine = fitted.filter(n => n[0] === v).sort((a, b) => a[1] - b[1]).map(n => [n[1], n[2], n[3], n[4]]);
+      mine.forEach((n, i) => {              // no overlaps, and no rests that are only the end of a key press
+        const next = i + 1 < mine.length ? mine[i + 1][0] : Infinity;
+        if (n[1] > next || next < Infinity && next - n[1] <= Math.max(0, (next - n[0]) / 4)) n[1] = next;
+      });
+      return mine.filter(n => n[1] > n[0]);
+    });
+    const volume = voices.map(v => Math.max(1, round((source.midi ? 230 : loudest) * v.reduce((a, n) => a + n[3], 0) / v.length / loudest)));
+    // One PLAY after the other: cut where few notes sound, best at a bar, and before a text gets too long
+    const end = Math.max(...voices.flat().map(n => n[1])), rows = [];
+    let window = voices;                    // the notes that the next line can reach
+    const cut = (from, to) => window.map(v => v.filter(n => n[0] < to && n[1] > from)
+      .map(n => [Math.max(n[0], from) - from, Math.min(n[1], to) - from, n[2]]));
+    const fits = (from, to) => cut(from, to).every(v => {
+      const [text, count] = playText(v, to - from, grid);
+      return text.length <= LINE - 20 && (!background || count <= QUEUE);
+    });
+    const crossing = t => window.reduce((a, v) => a + v.some(n => n[0] < t && n[1] > t), 0);
+    let tempo = null;
+    for (let from = 0; from < end;) {
+      let best = null;
+      window = voices.map(v => v.filter(n => n[1] > from && n[0] <= from + 2 * WHOLE));
+      for (let to = from + grid; to <= Math.min(end, from + 2 * WHOLE) && fits(from, to); to += grid) {
+        const bad = crossing(to) * 8 + (to === end || to % WHOLE === 0 ? 0 : to % (WHOLE / 4) === 0 ? 3 : 6) - (to - from) / WHOLE * 2;
+        if (!best || bad <= best[0]) best = [bad, to];
+      }
+      const to = best ? best[1] : Math.min(end, from + grid);
+      const t = Math.min(255, Math.max(32, round((to - from) * 4 / WHOLE * 60 / (seconds(to) - seconds(from)))));
+      const head = t === tempo ? "" : "T" + t;
+      rows.push(cut(from, to).map((v, i) => (background ? "MB" : "") + (rows.length ? "" : "V" + volume[i]) + head +
+        (background ? giveWay(v, to - from, grid) : v.length || i === 0 ? playText(v, to - from, grid)[0] : "")));
+      tempo = t; from = to;
+    }
+    const n = voices.length, title = `${name}: made with the Mindset Sound Playground`, code = [];
+    if (background) {
+      // The volume has to be there again when the tune starts from the front, and so has the tempo
+      code.push(`10 ' ----- ${title} -----`, "20 GOSUB 9000", "30 PRINT \"BASIC GOES ON. PRESS A KEY\"", "40 IF INKEY$=\"\" THEN 40",
+        "50 PLAY OFF:END", "9000 ' ----- Start the tune. It repeats until PLAY OFF -----",
+        "9010 RESTORE 9100:READ TUNES:DIM TUNE$(TUNES)", "9020 FOR TUNE=1 TO TUNES:READ TUNE$(TUNE):NEXT:TUNE=0",
+        "9030 ON PLAY(1) GOSUB 9040:GOSUB 9040:PLAY ON:RETURN", "9040 TUNE=TUNE+1:IF TUNE>TUNES THEN TUNE=1",
+        "9050 PLAY TUNE$(TUNE):RETURN", `9100 DATA ${rows.length}`);
+      rows.forEach((r, i) => code.push(`${9110 + i * 10} DATA "${r[0]}"`));
+    } else {
+      const names = ["A$", "B$", "C$", "D$"].slice(0, n).join();
+      code.push(`10 ' ----- ${title} -----`, "20 ' Esc stops it. PLAY waits until the notes are over",
+        `30 READ TUNES:FOR I=1 TO TUNES:READ ${names}`, `40 PLAY ${names}:IF INKEY$=CHR$(27) THEN END`, "50 NEXT",
+        `100 DATA ${rows.length}`);
+      rows.forEach((r, i) => r.forEach((t, v) => code.push(`${110 + (i * n + v) * 10} DATA "${t}"`)));
+    }
+    if (Number(code[code.length - 1].split(" ")[0]) > 65000) throw Error("too long for a BASIC program");
+    const text = code.join("\r\n") + "\r\n";
+    if (text.length > 50000) throw Error("too long for a BASIC program");
+    let report = `${n === 1 ? "1 voice" : n + " voices"}, ${text.length} bytes`;
+    const late = Math.round(1000 * off(grid)[starts.length - 1]);
+    if (late > 5) report += `, notes moved by up to ${late} ms`;
+    for (const [k, what] of [[dropped, "left out"], [shortened, "cut short"], [moved, "octave changes"]]) if (k) report += `, ${k} ${what}`;
+    return {text, report, rows};
   }
 
   // ---- output
@@ -591,7 +767,7 @@ ${name}_data:
 ` + sound.events.map(([frame, mask, table]) => line("dw", 4, [frame, mask]) + line("db", 2, table)).join("")
       + `${name}_end:\n` + line("dw", 4, [sound.frames]);
   }
-  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, midiChannels, midiSong, pitch, render, toCom, toWav, toHeader, toAsm};
+  return {FRAME_HZ, RATE, DIVISOR, VOICES, PRESETS, COM_TITLE, effect, parseSong, midiChannels, midiSong, pitch, render, toCom, toWav, toHeader, toAsm, toBasic};
 })();
 </script>
 
@@ -612,7 +788,7 @@ const FULL = {at: 0, hz: 440, vol: 200, attack: 0, decay: 0, am: 0, fm: 0, ramp:
 const LIMITS = {hz: [1, MAX_HZ], vol: [0, 255], attack: [0, 255], decay: [0, 255], am: [0, 255], fm: [0, 255],
                 ramp: [-2000, 2000], noise: [0, 255], mask: [0, 255]};
 let midi = null;                            // an open MIDI file: {data, name, channels: [[channel, notes]]}
-let tab = "effect", fx, step = 0, sound = null, wave = null, source = null, ctx = null, began = 0, timer = 0;
+let tab = "effect", fx, step = 0, sound = null, basic = null, wave = null, source = null, ctx = null, began = 0, timer = 0;
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || 0));
 function clean(e) {                         // presets and links -> a complete, valid effect
@@ -740,6 +916,15 @@ function refresh(silent) {
   } catch (e) { sound = null; say(e.message, true); }
   document.querySelectorAll("[data-save]").forEach(b => b.disabled = !sound && (b.dataset.save !== "txt" || !!midi));
   $("m-edit").disabled = !sound;
+  basic = null;
+  if (tab === "song") try {
+    $("b-report").textContent = "";
+    if (sound) {
+      basic = M.toBasic(midi ? {midi: midi.data, ...midiOptions()} : {song: $("text").value}, saveName().toUpperCase(), $("b-kind").value);
+      $("b-report").textContent = basic.report;
+    }
+  } catch (e) { $("b-report").textContent = e.message; }
+  $("save-bas").disabled = $("b-copy").disabled = !basic;
   $("play").disabled = !sound;
   draw();
   clearTimeout(timer);
@@ -861,19 +1046,25 @@ function tryIt(name, data) {
   }
   say("The emulator opens in another tab. It needs your own boot.rom");
 }
+function saveName() { return ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "sound").slice(0, 8); }
 document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
-  const kind = b.dataset.save, base = ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "sound").slice(0, 8);
+  const kind = b.dataset.save, base = saveName();
   const cName = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
   try {
     if (kind === "try") return tryIt(`${base}.com`, Uint8Array.from(M.toCom(sound)));
     const body = kind === "com" ? M.toCom(sound) : kind === "wav" ? M.toWav(sound) :
-      kind === "h" ? M.toHeader(sound, cName) : kind === "asm" ? M.toAsm(sound, cName) : midi ? sound.text : $("text").value;
+      kind === "h" ? M.toHeader(sound, cName) : kind === "asm" ? M.toAsm(sound, cName) :
+      kind === "bas" ? basic.text : midi ? sound.text : $("text").value;
     const url = URL.createObjectURL(new Blob([body])), a = document.createElement("a");
     a.href = url; a.download = `${base}.${kind}`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     say(`Saved ${base}.${kind}`);
   } catch (e) { say(e.message, true); }
 });
+$("name").onchange = () => { if (tab === "song") refresh(true); };    // the BASIC program has the name in it
+$("b-kind").onchange = () => refresh(true);
+$("b-copy").onclick = () => navigator.clipboard.writeText(basic.text.replace(/\r/g, "")).then(
+  () => say("Copied. Paste it into the BASIC Editor"), () => say("This browser does not let the page copy. Use Save .BAS", true));
 // ---- MIDI and song files
 function midiOptions() {
   const on = [...$("m-channels").querySelectorAll("input:checked")].map(i => Number(i.value));
@@ -939,7 +1130,7 @@ function show(which) {
   $("song-text").hidden = !!midi;
   $("keyboard").hidden = tab === "song" && !!midi;
   $("auto-label").hidden = tab !== "effect";
-  $("save-txt").hidden = $("len-label").hidden = tab !== "song";
+  $("save-txt").hidden = $("save-bas").hidden = $("len-label").hidden = tab !== "song";
   $("key-help").textContent = tab === "effect" ? "Plays your effect at each pitch. The A to ; keys work too."
     : "Adds notes to the song at the cursor.";
   refresh(true);

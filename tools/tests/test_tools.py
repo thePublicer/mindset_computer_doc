@@ -259,6 +259,88 @@ class Playground(unittest.TestCase):
             self.assertEqual(*pitches, i)
         self.assertGreater(good, 50)
 
+    def play(self, program):
+        """Read a program from "For BASIC" back: [[start, end, MIDI note, voice]] in seconds, and its length."""
+        self.assertEqual(basic.to_program(program.encode())[1], [])
+        self.assertLess(max(map(len, program.splitlines())), 250)
+        texts, used = re.findall(r'DATA "(.*)"', program), re.search(r"READ (A\$[B-D$,]*)", program)
+        voices, at, notes = len(used[1].split(",")) if used else 1, 0, []
+        state = [{"T": 120, "L": 4} for _ in range(voices)]
+        self.assertEqual(len(texts) % voices, 0)
+        for i, text in enumerate(texts):
+            v, mine, queue = i % voices, state[i % voices], 0
+            now = at if v else 0
+            if not v:
+                at = now = end if i else 0
+            for m in re.finditer(r"(MB)|([TVLO])(\d+)|([<>])|([A-GP])(#?)(\d*)(\.?)|(.)", text):
+                self.assertIsNone(m[9], text)
+                if m[2]:
+                    mine[m[2]] = int(m[3])
+                elif m[4]:
+                    mine["O"] += 1 if m[4] == ">" else -1
+                elif m[5]:
+                    length, queue = 240 / mine["T"] / int(m[7] or mine["L"]) * (1.5 if m[8] else 1), queue + 1
+                    if m[5] != "P":
+                        self.assertIn(mine["O"], range(7))
+                        notes.append([now, now + length, 36 + 12 * mine["O"] + "C D EF G A B".index(m[5]) + len(m[6]), v])
+                    now += length
+            self.assertTrue(mine["T"] in range(32, 256) and mine["V"] in range(256))
+            if not v:
+                end = now
+            self.assertLessEqual(now, end + 1e-6)                        # voice 1 is as long as any
+            if not used:
+                self.assertLessEqual(queue, 34)
+                self.assertRegex(text, "P(64|48)$")                       # BASIC drops this one
+        return sorted(notes), end
+
+    def test_basic(self):
+        """The PLAY texts have the notes of the file, at the right time."""
+        r, files = random.Random(3), []
+        for i in range(12):
+            tracks, want = [], []
+            for ch in range(1 + i % 4):
+                track, at = b"", 0
+                for _ in range(60):
+                    key, beats = r.randint(40 + ch * 12, 51 + ch * 12), r.choice((24, 48, 48, 96, 144) if i % 2 else (32, 32, 96))
+                    track += bytes((0, 0x90 | ch, key, 100, beats - 8, 0x80 | ch, key, 0)) if beats < 128 else \
+                        bytes((0, 0x90 | ch, key, 100, 0x81, beats - 8 - 128, 0x80 | ch, key, 0))
+                    track += b"\x08\xB0\x01\x00"
+                    want.append((at, key))
+                    at += beats
+                tracks.append(track)
+            files.append((smf(*tracks, division=96), sorted(want)))
+        got = self.js("return %s.map(d => ['', '1'].map(b => Mindset.toBasic({midi: new Uint8Array(d)}, 'T', b).text));"
+                      % json.dumps([list(d) for d, _ in files]))
+        for (_, want), (every, melody) in zip(files, got):
+            notes, _ = self.play(every)
+            heard = {(round(a * 192), key) for a, _, key, _ in notes}   # 96 ticks are half a second
+            self.assertLessEqual(set(want), heard)
+            tune, _ = self.play(melody)
+            self.assertLessEqual({(round(a * 192), key) for a, _, key, _ in tune}, set(want) | heard)
+
+    def test_basic_from_a_song(self):
+        got = self.js("""return %s.map(t => { try { return Mindset.toBasic({song: t}, "T", "").text; } catch (e) { return e.message; } });"""
+                      % json.dumps(self.SONGS + ["1: R/4", "tempo 999\n1: C4/.01 C4", "tempo 5\n1: C4 C8", "1: C0 C4"]))
+        notes, end = self.play(got[0])
+        self.assertEqual([n[2] for n in notes if n[3] == 0][:8], [64, 64, 65, 67, 67, 65, 64, 62])
+        self.assertAlmostEqual(end, 60 / 132 * 32, delta=.1)
+        self.assertEqual(got[4], "no notes to play")
+        for program in got[1:4] + got[5:]:
+            self.play(program)
+
+    def test_basic_damaged(self):
+        """Whatever a file holds, there is a program that works or a message."""
+        got = self.js("""return %s.map(([d, o]) => ["", "1"].map(b => { try { return Mindset.toBasic({midi: new Uint8Array(d), ...o}, "T", b).text; }
+                                      catch (e) { return e.message; } }));""" % json.dumps([[list(d), o] for d, o in self.midi_files()]))
+        good = 0
+        for text in sum(got, []):
+            if text.startswith("10 "):
+                self.play(text)
+                good += 1
+            else:
+                self.assertRegex(text, "MIDI|no notes|too long|out of range")
+        self.assertGreater(good, 100)
+
     def test_midi_channels(self):
         note = b"\x00%c\x45\x40\x60%c\x45\x00"
         data = smf(note % (0x90, 0x80), note % (0x99, 0x89) * 2, note % (0x92, 0x82))
@@ -3617,6 +3699,17 @@ class BasicGame(unittest.TestCase):
                 self.assertRegex(row, r"^[.123]{%d}$" % width)
             del rows[:height * pictures]
         self.assertEqual(rows, [])
+
+
+class BasicCookbook(unittest.TestCase):
+    def test_programs(self):
+        with open(os.path.join(TOOLS, "..", "docs", "basic-cookbook.md"), encoding="utf-8") as f:
+            programs = re.findall(r"```basic\n(.*?)```", f.read(), re.S)
+        self.assertGreater(len(programs), 10)
+        for text in programs:
+            self.assertEqual(basic.to_program(text.encode())[1], [], text)
+            numbers = [int(line.split()[0]) for line in text.splitlines()]
+            self.assertEqual(numbers, sorted(set(numbers)))
 
 
 class Unpack(unittest.TestCase):

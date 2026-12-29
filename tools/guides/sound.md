@@ -22,7 +22,7 @@ Open `playground.html` in a web browser, or choose it on the start page, `start.
 - **Song**: type a [song](#song-files) or add notes from the on-screen keyboard.
 - **MIDI**: on the *Song* tab, open a `.mid` file or drop it on the page. See [below](#midi-files-in-the-browser).
 
-It saves the same `.COM`, `.WAV`, `.ASM` and `.H` files as `makesound.py`, plus `.TXT` songs that `makesound.py song` can read. The page address holds your current sound, so you can bookmark or share it.
+It saves the same `.COM`, `.WAV`, `.ASM` and `.H` files as `makesound.py`, plus `.TXT` songs that `makesound.py song` can read, and [`.BAS` programs](#tunes-for-basic). The page address holds your current sound, so you can bookmark or share it.
 
 ## MIDI files
 
@@ -43,6 +43,26 @@ The [Sound Playground](#sound-playground) reads MIDI files too, with the same se
 - All notes get one volume, because a song has only one.
 - It uses `tempo 899.1`, where one beat is 4 frames. That keeps the timing exact, but a quarter note is not one beat.
 - For a tune that plays together with sound effects, change `mode 1` to `mode 2` and delete the lines of voice 4, which mode 2 does not have, and of voice 1, which the effects need. Then listen: a voice you delete takes its notes with it.
+
+### Tunes for BASIC
+
+On the *Song* tab, *For BASIC* turns the song or the open MIDI file into a program for the Mindset's own GW-BASIC. *Copy* it into the [BASIC Editor](programming.md#basic-editor-in-the-browser), or use *Save .BAS*: a plain text file that BASIC reads with `LOAD`.
+
+| Program | What it does | Use it for |
+| :--- | :--- | :--- |
+| All voices, BASIC waits | Plays up to four voices once. `Esc` stops it after the current line | Title screens |
+| Melody only, plays during a game | Repeats one voice while your program goes on | Games |
+
+**In your own game**, keep the lines from 9000 on, and call `GOSUB 9000` once. `PLAY OFF` ends the music. Your own `DATA` must be read before that, or use `RESTORE` with a line number after it.
+
+What gets lost:
+
+- **More than four notes at once.** The highest and lowest stay, as in the other files. The melody takes the highest note of a MIDI file, or the first voice of a song. If it picks the wrong ones, turn off channels.
+- **Fading**, and the volume of single notes. Each voice has one volume.
+- **Small differences in time.** Notes move to the nearest step that BASIC can write. The line next to *Copy* says how far, if it is more than 5 ms.
+- **Notes below C2 or above B8** move by an octave.
+
+Why only one voice during a game? In BASIC, a tune for several voices in the background [comes out wrong](../../docs/basic-guide.md#sound) when more notes are added.
 
 ## Stereo
 

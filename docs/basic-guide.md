@@ -192,8 +192,11 @@ On a Mindset II, use `SCREEN 1` for games with objects. We measured this in the 
 
 - **`PLAY`** takes up to **four** texts, one for each voice, which play together. Notes, `O`, `L`, `T`, `P`, `<`, `>`, `MF`, `MB` work as in other GW-BASICs. New are `V0` to `V255` for the volume and `QS0` to `QS7` for the kind of sound.
 - **`SOUND` hz, length, volume, voice.** 18.2 is one second. The volume goes from 0 to 255 and the voice from 0 to 3. The last two can be left out.
-- **`ON PLAY(3) GOSUB 200`** and `PLAY ON` go to line 200 when fewer than three notes are left. Play the tune again there, and the music never stops. Use a tune for one voice: with two, our program ran at less than half the speed.
-- **Do not use `SOUND` while `PLAY` runs in the background.** It waits for the music, or hangs. For a noise, use a free voice: `PLAY "","","","MB O4 L64 CE"`.
+- **`ON PLAY(1) GOSUB 200`** and `PLAY ON` go to line 200 when the last note begins. Play the tune again there, and the music never stops. Use a tune for one voice: with two or more, notes were cut short, and our program ran at less than half the speed.
+- **Adding notes drops the one that is playing.** So end a tune that repeats with a short rest, `P64`: then only that gets lost. The queue holds 34 notes. If a text has more, BASIC waits.
+- **Do not use `SOUND` while `PLAY` runs in the background.** It waits for the music, or hangs. For a noise, use a free voice: `PLAY "","","","MB O4 L64 CE"`. The tune then skips a note.
+
+The [Sound Playground](../tools/guides/sound.md#tunes-for-basic) writes `PLAY` programs for you, from a MIDI file or a song.
 
 ---
 
@@ -264,7 +267,7 @@ What BASIC cannot do, a few bytes of machine code can. This follows an example f
 50 A$=INPUT$(1):SCREEN 0
 ```
 
-The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf`. Ask for `VARPTR` right before `CALL`, since new variables can move the array. The [BIOS Reference](bios-reference.md) lists all calls.
+The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf`. The cookbook has another example: [any of the 512 colors](basic-cookbook.md#your-own-colors). Ask for `VARPTR` right before `CALL`, since new variables can move the array. The [BIOS Reference](bios-reference.md) lists all calls.
 
 ---
 
@@ -282,5 +285,6 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 - The *Mindset GW-BASIC Reference Manual* (1984), `100213-001`, on [Bitsavers](resources-and-preservation.md) and in the [Internet Archive](https://archive.org/details/bitsavers_mindset100nceManual1984_12461824)
 - [Your First BASIC Game](basic-game.md): Wallball, built step by step
 - [Your Second BASIC Game](second-basic-game.md): Dragon, with music and a best score
+- [BASIC Cookbook](basic-cookbook.md): short programs to copy into your own
 - [Your First Game](first-game.md): the next step, in assembly
 - [C Starter Kit](c-starter-kit.md)

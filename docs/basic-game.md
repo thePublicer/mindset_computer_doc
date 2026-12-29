@@ -229,6 +229,7 @@ Every step, the finished game and all the ideas above were run in Mindset_Rust w
 ## See Also
 
 - **[Your Second BASIC Game: Dragon](second-basic-game.md)**: animation, several enemies, music, and a best score on the disk
+- [BASIC Cookbook](basic-cookbook.md): short programs to copy into your own
 - [Mindset BASIC Guide](basic-guide.md): all commands for objects, sound and the joystick
 - [BASIC Editor](../tools/guides/programming.md#basic-editor-in-the-browser)
 - [Your First Game: Star Catcher](first-game.md): in assembly

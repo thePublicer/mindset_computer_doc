@@ -240,7 +240,7 @@ Line 370 gives the fire a target (`3=60`) before the first shot. Otherwise it wo
 
 ```basic
 190 READ TUNE$
-390 LIVES=5:GOSUB 860:GOSUB 980:ON PLAY(3) GOSUB 980:PLAY ON
+390 LIVES=5:GOSUB 860:GOSUB 980:ON PLAY(1) GOSUB 980:PLAY ON
 445 IF LIVES=0 THEN 1000
 605 IF LIVES>0 AND FALLS(N)=0 THEN GOSUB 770
 770 ' ----- Bat N got past the dragon -----
@@ -252,16 +252,18 @@ Line 370 gives the fire a target (`3=60`) before the first shot. Otherwise it wo
 1040 LOCATE 10,16:PRINT "GAME OVER"
 1050 FOR I=1 TO 2000:NEXT
 2600 ' ----- The tune -----
-2610 DATA "MB V90 T130 O3 L8 ACEAGEDC DFAFEDC<B >CEAECEAG FEDCDC<BG"
+2610 DATA "MB V90 T130 O3 L8 ACEAGEDC DFAFEDC<B >CEAECEAG FEDCDC<BG16.P64"
 ```
 
 Now every bat that gets past you costs a life. Line 605 knows about it: a bat only starts again when it was hit or when it got through.
 
-**The music plays by itself.** `MB` in line 2610 means "in the background". `ON PLAY(3)` jumps to line 980 when fewer than three notes are left, and that line adds the whole tune again. So there is never a gap.
+**The music plays by itself.** `MB` in line 2610 means "in the background". `ON PLAY(1)` jumps to line 980 when the last note of the tune begins, and that line adds the whole tune again.
+
+**The last note is a rest, `P64`, and that is on purpose.** When BASIC adds notes, it drops the one that is playing. So we give it a tiny rest to drop. Without it, the tune would lose a note each time.
 
 Two rules for sound with music:
 
-- **Use `PLAY` for the noises too, and give them their own voice.** In lines 695, 750 and 780 the three empty texts skip the first three voices, and the noise uses the fourth.
+- **Use `PLAY` for the noises too, and give them their own voice.** In lines 695, 750 and 780 the three empty texts skip the first three voices, and the noise uses the fourth. A noise also makes the tune skip a note. In a game you hardly notice.
 - **Do not use `SOUND` while music plays.** It waits until the music has ended, or for ever.
 
 A tune for two voices works too, but not with `ON PLAY`: then our main loop ran at less than half the speed.
@@ -309,7 +311,7 @@ The file goes to the drive where you started BASIC, normally B. In the emulator 
 | Easier or harder | `390`: the number of lives. `610`: `V=60+SCORE/8` for faster bats |
 | Other colors | `50 PALETTE 1,12:PALETTE 2,11:PALETTE 3,15` gives a red dragon, light blue bats and a white moon |
 | Your own animals | Change the digits in the `DATA` lines. Keep the size of the picture |
-| Another tune | `2610 DATA "MB V90 T160 O2 L8 CEGEFAGE CEGEFAGE"` |
+| Another tune | `2610 DATA "MB V90 T160 O2 L8 CEGEFAGE CEGEFAGE16.P64"` |
 
 To draw with the mouse instead, use the [Sprite Editor](https://thepublicer.github.io/mindset_computer_doc/tools/spriteeditor.html). It saves a BASIC program with your pictures in it.
 
@@ -331,12 +333,13 @@ More in the [first tutorial](basic-game.md#when-it-goes-wrong).
 
 ## What Has Been Tested
 
-Every step, the finished game and the ideas were run in Mindset_Rust with Mindset GW-BASIC 2.01: the game on BIOS 1.07 and 2.10, the ideas on 1.07. A copy that steers itself played for two and a half minutes on each without a problem. Best score, play again and the error when saving were tried on 1.07. The finished game was also played with the keys in the browser emulator. All speeds here were measured in Mindset_Rust. **Nobody has run it on a real Mindset yet**, and the joystick was not tried in this game.
+Every step, the finished game and the ideas were run in Mindset_Rust with Mindset GW-BASIC 2.01: the game on BIOS 1.07 and 2.10, the ideas on 1.07. A copy that steers itself played for two and a half minutes on each without a problem. Best score, play again and the error when saving were tried on 1.07. The finished game was also played with the keys in the browser emulator. All speeds here were measured in Mindset_Rust. The tune was recorded in the emulator and compared note by note. **Nobody has run it on a real Mindset yet**, and the joystick was not tried in this game.
 
 ---
 
 ## See Also
 
+- **[BASIC Cookbook](basic-cookbook.md)**: short programs for menus, effects, scrolling and more
 - [Mindset BASIC Guide](basic-guide.md): all commands for objects and sound
 - [Your First Game: Star Catcher](first-game.md): the next step, in assembly
 - [C Starter Kit](c-starter-kit.md)
