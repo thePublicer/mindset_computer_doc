@@ -106,18 +106,18 @@ BIOS 2.10 takes up to 0.4% longer. Each program checks its answer. `0.0` means t
 | `NOP` | 3 | 3.1 | 5.0 | 2.0 |
 | `MOV` register, register | 2 | 4.4 | 5.0 | 2.0 |
 | Load from an odd address | 13 | 15.4 | 13.0 | 9.0 |
-| `MUL` word | 35–37 | 35.0 | 5.0 | 35.0 |
-| `DIV` word | 38 | 38.0 | 5.4 | 38.0 |
-| `INT` and `IRET` | 75 | 75.0 | 62.0 | 38.0 |
-| `REP MOVSW`, each word | 8 | 8.8 | 2.6 | 16.0 |
-| – odd addresses | 16 | 17.5 | 3.4 | 16.0 |
-| Sieve, ms | – | 233 | 180 | 178 |
+| `MUL` word | 35–37 | 35.0 | 35.0 | 35.0 |
+| `DIV` word | 38 | 38.0 | 38.0 | 38.0 |
+| `INT` and `IRET` | 75 | 75.0 | 75.0 | 38.0 |
+| `REP MOVSW`, each word | 8 | 8.8 | 8.0 | 16.0 |
+| – odd addresses | 16 | 17.5 | 16.0 | 16.0 |
+| Sieve, ms | – | 233 | 190 | 178 |
 | Sort, ms | – | 163 | 159 | 140 |
 | CRC, ms | – | 209 | 199 | 175 |
-| Decimals of e, ms | – | 173 | 92 | 158 |
+| Decimals of e, ms | – | 173 | 173 | 158 |
 
 - **MAME** takes Intel's clocks for most instructions, but nothing for fetching them or for memory refresh. So its programs run faster. Its `REP` instructions are too slow.
-- **The MiSTer core** gives almost every short instruction 5 clocks, and also multiplication and division, which need seven times as many. Its `REP` instructions are about three to ten times too fast. Programs that calculate or copy a lot run too fast there.
+- **The MiSTer core** gives almost every short instruction 5 clocks. That is too many for `NOP` and `MOV`, but it leaves out fetching and memory refresh. Multiplication, division, `INT` and `REP` take Intel's clocks since version [723a68e](https://github.com/thePublicer/Mindset_MiSTer/commit/723a68ef4f06279c12738dcd8b357aa7f9977c05). Before that they were much too fast: `MUL` took 5 clocks, and `REP MOVSW` 2.6 for each word.
 
 So the numbers of a real Mindset are worth a lot. They would show which emulator is closest.
 
@@ -155,7 +155,7 @@ It is also on the [test disk](help-us-test.md) from version 7 on, where choice `
 - Each instruction stands 100 times in a row and is called ten times, with interrupts off. Timer 1 counts once every 4 clocks. The time for an empty call is taken off.
 - For memory, one `REP` instruction handles 1000 words. The few clocks for starting it are included.
 - The small programs run with interrupts on, as any program does. Timer 0 measures them.
-- `cpuspeed` was run in Mindset_Rust from a cartridge and from the test disk on BIOS 1.07 and 2.10, in MAME from MS-DOS on 1.07, and in the simulator of the MiSTer core from a cartridge on 1.07. It has **not** been run on a real Mindset.
+- `cpuspeed` was run in Mindset_Rust from a cartridge and from the test disk on BIOS 1.07 and 2.10, in MAME from MS-DOS on 1.07, and in the simulator of the MiSTer core (version `723a68e`) from a cartridge on 1.07. It was not run on a real MiSTer. It has **not** been run on a real Mindset.
 - The source is [`examples/cpuspeed.asm`](../tools/examples/cpuspeed.asm).
 
 ---

@@ -32,7 +32,7 @@ If you know something, please open an [issue](https://github.com/thePublicer/min
 
 | Question | What we have so far | Answered by |
 | :--- | :--- | :--- |
-| **How fast is the processor?** The [Processor Speed Guide](processor-speed.md) depends on it | The emulators disagree: `REP MOVSW` takes 8.8, 2.6 or 16 clocks for each word. Intel says 8, without memory refresh | Choice 1: the part `Processor speed`, from test disk 7 on |
+| **How fast is the processor?** The [Processor Speed Guide](processor-speed.md) depends on it | The emulators disagree: `REP MOVSW` takes 8.8, 8 or 16 clocks for each word. Intel says 8, without memory refresh | Choice 1: the part `Processor speed`, from test disk 7 on |
 | How long do 100 `NOP`s take, and 100 words of DMA? | 296–320, about 500 or 200 clocks, and 880–900, about 110 or 16 | Choice 1, measured values of page 1 and 2 |
 | Does an interrupt wait after every segment register, or only after `SS`? | The manual names `SS`. The emulators are split | Choice 4: `Wait after MOV DS …` |
 | What do opcodes do that are not in the manual, such as `D6`? | Each emulator has its own answer | Choice 4: the lines with `Opcodes`, `LEA`, `Segment numbers`, `REP` |

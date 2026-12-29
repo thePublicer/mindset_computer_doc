@@ -346,7 +346,7 @@ From version 5 on, the test disk has neither. Page 8 is new in version 6. The [R
 | Collisions | pass | FAIL 1 | Never reported |
 | Interrupt after drawing | pass | FAIL 1 | Never called |
 
-Measured values that differ:
+Measured values that differ. Those of the MiSTer core are from before its version `723a68e`, which changed the [speed of the processor](processor-speed.md#the-emulators-disagree):
 
 | Value | Mindset_Rust | MiSTer core | MAME 0.289 |
 | :--- | ---: | ---: | ---: |
