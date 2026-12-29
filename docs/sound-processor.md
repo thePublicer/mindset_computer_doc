@@ -148,5 +148,6 @@ Independent of the CSP, the Mindset also includes a simple internal system beepe
 
 ## See Also
 
+- [Music Guide](music-guide.md): tunes in BASIC, MIDI files, and music in a game
 - [Hardware Architecture](hardware-architecture.md)
 - [ROM BIOS Reference](bios-reference.md)

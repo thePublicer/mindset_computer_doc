@@ -140,6 +140,28 @@ GW-BASIC saves programs in a packed form. `basic.py` turns them into text that y
 
 [`examples/catch.txt`](../examples/catch.txt) is a small game. The [Mindset BASIC Guide](../../docs/basic-guide.md) explains the language.
 
+### The BASIC cookbook disk
+
+**[Download `basicbook.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/basic-cookbook-1.0/basicbook.img)**, or build it yourself:
+
+```bash
+./cookdisk.py --basic basicbook.img
+```
+
+This floppy has the 14 programs of the [BASIC Cookbook](../../docs/basic-cookbook.md) and a menu. You need your own BASIC disk, because [BASIC runs only from its original](../../docs/basic-guide.md#starting):
+
+1. Start BASIC as usual.
+2. Take the BASIC disk out and put this one in the same drive. BASIC stays in memory.
+3. Type `RUN "MENU"`.
+
+| Key | What it does |
+| :--- | :--- |
+| `Up`, `Down`, `Return`, or a letter | Run an example. A key brings you back, or what the screen says |
+| `1` | Load it, so that you can read it with `LIST` and change it |
+| `Esc` | Leave |
+
+The programs are those of the cookbook page, with one difference: where they would end, they jump to line 9999, which goes back to the menu. Do not write-protect the disk, because two of them save a file.
+
 ## Disassembler
 
 ```bash

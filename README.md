@@ -59,6 +59,7 @@ Games and other programs, from the first steps to a finished cartridge.
 | [**Your First BASIC Game**](docs/basic-game.md) | The easiest start: a ball game in the Mindset's own BASIC, in five steps, written in the browser |
 | [**Your Second BASIC Game**](docs/second-basic-game.md) | A dragon, three bats, music and a best score on the disk, and how to keep BASIC fast |
 | [**BASIC Cookbook**](docs/basic-cookbook.md) | Short BASIC programs to copy: a menu, big letters, your own colors, scrolling hills, sound effects, a high-score table |
+| [**Music Guide**](docs/music-guide.md) | Get music out of a Mindset: a tune in BASIC, a MIDI file, music in a game, six or twelve voices, and the notes of a game back as MIDI |
 | [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
 | [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
 | [**Your Third Game**](docs/third-game.md) | A scrolling game made with the browser tools: a moving reef, animated sprites, your own letters, music and effects together, and finding late frames |

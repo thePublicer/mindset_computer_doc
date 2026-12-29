@@ -133,7 +133,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`makegames.py`](makegames.py) | The three games of the tutorials as cartridges, programs and a floppy that starts by itself |
-| [`cookdisk.py`](cookdisk.py) | A floppy that starts by itself and shows the 16 examples of the [BIOS Cookbook](../docs/bios-cookbook.md) with their sources ([how](guides/cartridges.md#the-cookbook-disk), [download](https://github.com/thePublicer/mindset_computer_doc/releases/download/cookbook-1.0/cookbook.img)) |
+| [`cookdisk.py`](cookdisk.py) | A floppy with a menu for the 14 programs of the [BASIC Cookbook](../docs/basic-cookbook.md) ([how](guides/programming.md#the-basic-cookbook-disk)), or one that starts by itself and shows the 16 examples of the [BIOS Cookbook](../docs/bios-cookbook.md) with their sources ([how](guides/cartridges.md#the-cookbook-disk), [download](https://github.com/thePublicer/mindset_computer_doc/releases/download/cookbook-1.0/cookbook.img)) |
 | [`testdisk.py`](testdisk.py) | One floppy that starts by itself, tests a real Mindset and writes the results to a file |
 | [`results.html`](results.html) | Reads that file in a web browser: which open questions it answers, and how it compares with the emulators ([how](../docs/real-mindset-testing.md#4-send-the-results)) |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |

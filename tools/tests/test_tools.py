@@ -3855,6 +3855,36 @@ class BasicGame(unittest.TestCase):
 
 
 class BasicCookbook(unittest.TestCase):
+    def test_disk(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout"):
+            path = os.path.join(d, "b.img")
+            with mock.patch("sys.argv", ["cookdisk.py", "--basic", path]):
+                cookdisk.main()
+                with self.assertRaises(ToolError):
+                    cookdisk.main()                             # never replaces a file unasked
+            with open(path, "rb") as f:
+                files = {e[0]: e[3] for e in makedisk.Disk(f.read()).walk()}
+        self.assertEqual(files.pop("COOKBOOK.TXT").decode().replace("\r\n", "\n"), cookdisk.BASIC_README)
+        listing = lambda data: b"\n".join(basic.to_text(data)).decode()
+        menu = listing(files.pop("MENU.BAS"))
+        listed = re.findall(r'^10[2-9]\d DATA (\w+),"(.*)"|^11\d\d DATA (\w+),"(.*)"', menu, re.M)
+        listed = {(a or c) + ".BAS": b or d for a, b, c, d in listed}
+        self.assertEqual(set(listed), set(files))
+        self.assertIn(f"1010 DATA {len(files)}\n", menu)
+        self.assertLess(len(files), 17)                         # lines 3 to 18 of the menu
+        for name, program in files.items():
+            text = listing(program)
+            self.assertTrue(text.rstrip().endswith('RUN "MENU"'), name)
+            code = re.sub(r'"[^"\n]*"?|\'.*', "", text)
+            self.assertNotRegex(code, r"\bEND\b", name)         # every way out leads to the menu
+        self.assertIn('ESC ENDS"', listing(files["EFFECTS.BAS"]))
+        self.assertTrue(all(len(line) < 80 for line in cookdisk.BASIC_README.splitlines()))
+
+    def test_music_guide(self):
+        with open(os.path.join(TOOLS, "..", "docs", "music-guide.md"), encoding="utf-8") as f:
+            for text in re.findall(r"```basic\n(.*?)```", f.read(), re.S):
+                self.assertEqual(basic.to_program(text.encode())[1], [], text)
+
     def test_programs(self):
         with open(os.path.join(TOOLS, "..", "docs", "basic-cookbook.md"), encoding="utf-8") as f:
             programs = re.findall(r"```basic\n(.*?)```", f.read(), re.S)

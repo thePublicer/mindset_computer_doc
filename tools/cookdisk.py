@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Make a floppy that shows the 16 examples of the BIOS Cookbook.
+"""Make a floppy that shows the examples of the BIOS Cookbook, or those of the BASIC Cookbook.
 
-  cookdisk.py cookbook.img         one 360 KB disk
+  cookdisk.py cookbook.img                the BIOS Cookbook, one 360 KB disk
+  cookdisk.py --basic basicbook.img       the BASIC Cookbook
 
-Put it in drive A and switch the Mindset on; it needs no MS-DOS. The menu runs each example and
+The first one starts by itself in drive A, without MS-DOS. The menu runs each example and
 shows its source, in assembly and in C. The sources are on the disk as files, too.
-Needs yasm or nasm, and the two pages docs/bios-cookbook.md and docs/c-cookbook.md.
+It needs yasm or nasm. The programs come from the cookbook pages in docs.
+
+The second one needs the Mindset's own BASIC, which is not included and runs from its own disk
+only. Start BASIC, put this disk in the same drive in its place, and type RUN "MENU".
 """
 import argparse
 import os
@@ -14,6 +18,7 @@ import struct
 import tempfile
 import time
 
+import basic
 import makedisk
 from makegames import assemble
 from mindset import ToolError, run
@@ -66,6 +71,49 @@ https://github.com/thePublicer/mindset_computer_doc/issues
 They are explained here:
 https://github.com/thePublicer/mindset_computer_doc
 """
+
+# The BASIC Cookbook. title: file, does it wait for a key before it ends?
+BASIC_EXAMPLES = {
+    "Big Letters": ("LETTERS", True),
+    "Moving Colors": ("COLORS", True),
+    "Your Own Colors": ("OWNCOLOR", True),
+    "Save and Load a Screen": ("SCREEN", True),
+    "A Level from Text": ("LEVEL", True),
+    "A Menu": ("CHOICE", True),
+    "Steer with Keys or Joystick": ("STEER", True),
+    "Scrolling Hills": ("HILLS", True),
+    "Ask until the Answer Is Right": ("ASK", False),
+    "Sound Effects": ("EFFECTS", True),
+    "Music": ("MUSIC", True),
+    "A Countdown": ("TIMER", False),
+    "Shuffle Cards": ("CARDS", False),
+    "A High-Score Table": ("SCORES", True),
+}
+BACK = 9999                                             # the line that goes back to the menu
+BASIC_README = """MINDSET BASIC COOKBOOK
+
+%d short programs to change into your own: big letters, moving colors, a
+level, a menu, steering, scrolling hills, sound, a high-score table.
+
+They need the Mindset's own GW-BASIC, which is not on this disk.
+
+1. Start BASIC from its own disk.
+2. Take that disk out and put this one in the same drive.
+3. Type  RUN "MENU"
+
+BASIC stays in memory, so you do not need its disk again.
+
+The programs are explained here, with one difference: on this disk, line
+%d goes back to the menu, and programs jump there instead of ending.
+https://github.com/thePublicer/mindset_computer_doc
+
+SCREEN.BAS writes DRAWING.PIC and SCORES.BAS writes SCORES.DAT to the disk,
+so do not write-protect it.
+
+They were tried in the emulator Mindset_Rust with BIOS 1.07 and 2.10.
+Nobody has run them on a real Mindset yet. If you do, please tell us:
+https://github.com/thePublicer/mindset_computer_doc/issues
+""" % (len(BASIC_EXAMPLES), BACK)
 
 
 def page(name):
@@ -156,12 +204,51 @@ def image():
     return system[:makedisk.SECTOR] + disk[makedisk.SECTOR:]
 
 
+def with_way_back(text, waits):
+    """A program that goes back to the menu where it would end."""
+    lines = []
+    for line in text.rstrip("\n").split("\n"):
+        parts = re.split(r'("[^"]*"?)', line)            # leave texts alone
+        lines.append("".join(p if p.startswith('"') else re.sub(r"\bEND\b", f"GOTO {BACK}", p) for p in parts))
+    ask = "" if waits else 'PRINT:PRINT "PRESS A KEY":K$=INPUT$(1):'
+    return "\n".join(lines) + f'\n{BACK} {ask}RUN "MENU"\n'
+
+
+def basic_files():
+    """[(name, bytes)] for the disk of the BASIC Cookbook"""
+    found = {title: re.findall("```basic\n(.*?)```", text, re.S) for title, text in page("basic-cookbook.md").items()}
+    if [t for t in found if found[t]] != list(BASIC_EXAMPLES) or any(len(p) > 1 for p in found.values()):
+        raise ToolError("the cookbook has other examples than this tool")
+    with open(os.path.join(HERE, "examples", "basicmenu.txt"), encoding="ascii") as f:
+        texts = {"MENU": f.read() + f"1010 DATA {len(found := {t: found[t][0] for t in BASIC_EXAMPLES})}\n"
+                 + "".join(f'{1020 + i * 10} DATA {BASIC_EXAMPLES[t][0]},"{t.upper()}"\n' for i, t in enumerate(found))}
+    for title, text in found.items():
+        name, waits = BASIC_EXAMPLES[title]
+        texts[name] = with_way_back(text, waits)
+    out = []
+    for name, text in texts.items():
+        program, mistakes = basic.to_program(text.encode("ascii"))
+        if mistakes:
+            raise ToolError(f"{name}: {mistakes[0]}")
+        out.append((name + ".BAS", program))
+    return out + [("COOKBOOK.TXT", BASIC_README.replace("\n", "\r\n").encode("ascii"))]
+
+
+def basic_image():
+    return makedisk.create([(name, data, DATE) for name, data in basic_files()])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", help="the new .img or .imd file")
     p.add_argument("--force", action="store_true", help="replace an existing image")
+    p.add_argument("--basic", action="store_true", help="the BASIC Cookbook")
     a = p.parse_args()
+    if a.basic:
+        makedisk.store(a.image, basic_image(), a.force)
+        print(f"wrote {a.image}. Start BASIC from its own disk, put this one in the same drive and type RUN \"MENU\".")
+        return
     makedisk.store(a.image, image(), a.force)
     print(f"wrote {a.image}. Put it in drive A and switch the Mindset on, or type COOK in MS-DOS.")
 

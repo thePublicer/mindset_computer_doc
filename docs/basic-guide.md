@@ -222,14 +222,14 @@ On a Mindset II, use `SCREEN 1` for games with objects. We measured this in the 
 40 PRINT "BASIC goes on while the music plays"
 ```
 
-- **`PLAY`** takes up to **four** texts, one for each voice, which play together. The highest note is D#8 (`O6 D#`): higher ones come out at that pitch. `E+`, `B+`, `C-` and `F-` are errors, so write `F`, `C`, `B` and `E`. Notes, `O`, `L`, `T`, `P`, `<`, `>`, `MF`, `MB` work as in other GW-BASICs. New are `V0` to `V255` for the volume and `QS0` to `QS7` for the kind of sound.
+- **`PLAY`** takes up to **four** texts, one for each voice, which play together. The highest note is D#8 (`O6 D#`): higher ones come out at that pitch. `E+`, `B+`, `C-` and `F-` are errors, so write `F`, `C`, `B` and `E`. Notes, `O`, `L`, `T`, `P`, `<`, `>`, `MF`, `MB` work as in other GW-BASICs. New are `V0` to `V255` for the volume and `QS0` to `QS7` for [how a note fades](music-guide.md#how-a-note-fades). Each voice has its own `T`, `O`, `L` and `V`.
 - **`SOUND` hz, length, volume, voice.** 18.2 is one second. The volume goes from 0 to 255 and the voice from 0 to 3. The last two can be left out. For a pause, use volume 0: `SOUND 32767` is silent on a PC, but the Mindset plays a very high note.
 - **A `PLAY` right after a `SOUND` cuts it off.** BASIC goes on while the last `SOUND` plays. Add a second one with volume 0, such as `SOUND 440,1,0`: it waits for the first.
 - **`ON PLAY(1) GOSUB 200`** and `PLAY ON` go to line 200 when the last note begins. Play the tune again there, and the music never stops. Use a tune for one voice: with two or more, notes were cut short, and our program ran at less than half the speed.
 - **Adding notes drops the one that is playing.** So end a tune that repeats with a short rest, `P64`: then only that gets lost. The queue holds 34 notes. If a text has more, BASIC waits.
 - **Do not use `SOUND` while `PLAY` runs in the background.** It waits for the music, or hangs. For a noise, use a free voice: `PLAY "","","","MB O4 L64 CE"`. The tune then skips a note.
 
-The [Sound Playground](../tools/guides/sound.md#tunes-for-basic) writes `PLAY` programs for you, from a MIDI file or a song. It also goes the other way, and [turns the music of a BASIC program into MIDI](../tools/guides/sound.md#music-from-a-basic-program).
+The [Music Guide](music-guide.md) explains all letters of `PLAY` and has a tune for three voices. The [Sound Playground](../tools/guides/sound.md#tunes-for-basic) writes `PLAY` programs for you, from a MIDI file or a song. It also goes the other way, and [turns the music of a BASIC program into MIDI](../tools/guides/sound.md#music-from-a-basic-program).
 
 ---
 
@@ -309,7 +309,6 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 - All programs on this page were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. The game was also tried by a copy that plays by itself.
 - We also checked in the emulator, on BIOS 1.07: all `SCREEN` modes, 16 objects, eight pictures, stopping and starting, arrivals, edges and collisions, four voices, both joysticks, and the mouse.
 - `BLOAD` was tried in all seven modes. Why it hangs comes from a trace of BASIC 2.01 in the emulator and from its code.
-- From the manual only: the kinds of sound `QS0` to `QS7`. They are accepted, but we did not compare how they sound.
 - **Nothing was run on a real Mindset.** The rule about odd colors fits BASIC's own code and the chip's description, but we only saw it in the emulator.
 
 ---

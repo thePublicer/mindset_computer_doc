@@ -16,6 +16,8 @@ Short BASIC programs to change into your own: a menu, big letters, scrolling hil
 
 ## How to Use Them
 
+**See them run:** the [BASIC cookbook disk](../tools/guides/programming.md#the-basic-cookbook-disk) has all 14 with a menu. [Download it](https://github.com/thePublicer/mindset_computer_doc/releases/download/basic-cookbook-1.0/basicbook.img), and use it with your own BASIC disk.
+
 Each example is a whole program. Paste it into the [BASIC Editor](https://thepublicer.github.io/mindset_computer_doc/tools/basiceditor.html) and click `Try it`, or type it in.
 
 To use one in your own program, take the lines that you need and give them other numbers. The editor's `Renumber` does that, and changes every `GOTO` and `GOSUB` to match.
@@ -307,7 +309,8 @@ Line 30 is the fair way to shuffle: it takes each card and swaps it with one tha
 
 ```basic
 10 DIM S(5),N$(5):GOSUB 100
-20 INPUT "YOUR SCORE";S:GOSUB 200:GOSUB 300:GOTO 20
+20 INPUT "YOUR SCORE (0 ENDS)";S:IF S=0 THEN END
+30 GOSUB 200:GOSUB 300:GOTO 20
 100 ' ----- Read the table. The first time there is none -----
 110 ON ERROR GOTO 150:OPEN "SCORES.DAT" FOR INPUT AS #1
 120 FOR I=1 TO 5:INPUT #1,S(I):LINE INPUT #1,N$(I):NEXT:CLOSE #1
@@ -330,7 +333,7 @@ The five best are in the file `SCORES.DAT`. The first time there is no file, and
 
 ## What Has Been Tested
 
-All 14 programs were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. For the menu, a copy with letters in place of the arrow keys was used. Steering was tried with a joystick and with such a copy. **Nobody has run them on a real Mindset yet**, and the colors of a real monitor may differ.
+All 14 programs were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10. All were also started from the disk's menu, with the real arrow keys for the menu and for steering, and each came back to it. Steering was tried with a joystick, too. **Nobody has run them on a real Mindset yet**, and the colors of a real monitor may differ.
 
 ---
 

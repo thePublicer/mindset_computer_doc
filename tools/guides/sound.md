@@ -2,7 +2,7 @@
 
 [← All tools](../README.md)
 
-Notes, sound effects, songs, MIDI files, digitized sound and stereo. Run the commands in the `tools` folder.
+Notes, sound effects, songs, MIDI files, digitized sound and stereo. New to music on the Mindset? Start with the [Music Guide](../../docs/music-guide.md). Run the commands in the `tools` folder.
 
 `-o` picks the output by extension: `.wav` (preview), `.com` (runs on the Mindset), or `.h` and `.asm` (register table for C and assembly; not for digitized sound).
 
