@@ -148,7 +148,7 @@ Run the tests, because they often show more than the problem itself:
 
 - [`hwtest`](../tools/guides/bios-and-testing.md#hardware-tester) for a real Mindset
 - [`diskcheck.py`](../tools/guides/disks-and-cable.md#disk-checker) for a disk image
-- [`bootrom.py check`](../tools/README.md) for a `boot.rom`
+- The [BIOS Workshop](https://thepublicer.github.io/mindset_computer_doc/tools/biosworkshop.html) in your browser, or [`bootrom.py check`](../tools/README.md), for a `boot.rom`
 
 Then ask in an [issue](https://github.com/thePublicer/mindset_computer_doc/issues). Say:
 

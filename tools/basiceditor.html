@@ -1534,7 +1534,7 @@ function put(data, name) {
   $("name").oninput();
   say(`Opened ${name}`);
 }
-async function open(file) {
+async function openFiles(file) {
   if (file.size > 0x400000) return say(`${file.name} is too big`, true);
   const data = new Uint8Array(await file.arrayBuffer());
   try {
@@ -1567,7 +1567,7 @@ function tryIt(name, data) {
   say(`The disk is in drive B of the emulator, in the other tab. When BASIC says Ok, type ${run()}`);
 }
 $("open").onclick = () => $("file").click();
-$("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) open(f); };
+$("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) openFiles(f); };
 $("example").onchange = () => { const id = $("example").value; $("example").value = ""; if (!id) return;
   put($("ex-" + id).textContent.slice(1), id.toUpperCase());
   const more = $(`${id.toUpperCase()}.SPR`) || $(`${id.toUpperCase()}.LVL`);           // the pictures or the level that it needs
@@ -1582,7 +1582,7 @@ for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e =
   if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
   e.preventDefault();
   document.querySelector("main").classList.toggle("over", type === "dragover");
-  if (type === "drop" && e.dataTransfer.files.length) open(e.dataTransfer.files[0]);
+  if (type === "drop" && e.dataTransfer.files.length) openFiles(e.dataTransfer.files[0]);
 });
 $("words").append(...HELP.map(([title, list], i) => {
   const d = document.createElement("details");

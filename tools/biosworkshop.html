@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset BIOS Workshop</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 72px; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 0; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+main { max-width: 760px; }
+#drop { border: 2px dashed var(--line); border-radius: 8px; padding: 30px 16px; text-align: center; }
+main.over #drop, main.over #done { border-color: var(--accent); }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 14px 16px 16px; margin-top: 16px; }
+.panel p + p, .panel .row + p, .panel .row { margin-top: 10px; }
+.panel button { background: var(--case); } .panel button.main { background: var(--accent); }
+#done > .panel:first-child { margin-top: 0; } #name { overflow-wrap: anywhere; }
+#facts { margin: 0; padding-left: 20px; } #facts li + li { margin-top: 4px; } #facts .bad { color: var(--accent); font-weight: 600; }
+.fix { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; padding: 8px 0; }
+.fix + .fix { border-top: 1px solid var(--line); } .fix input { margin: 5px 0 0; width: 16px; height: 16px; accent-color: var(--accent); }
+.fix label { font-weight: 600; } .fix p { grid-column: 2; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a></p>
+  <h1>Mindset BIOS Workshop</h1>
+  <p class="soft">Check your own <b>boot.rom</b>, fix flaws of the BIOS, add a boot menu, and make files for EPROM chips.</p>
+  <div class="row bar"><button class="main" id="open">Open ROM files</button></div>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="file" aria-label="ROM files" multiple hidden>
+
+  <p id="drop">Drop a <b>boot.rom</b> here, or all files read from single chips together.<br><span class="soft">They stay on your computer, and the files themselves are not changed.</span></p>
+  <div id="done" hidden>
+    <section class="panel"><h2 id="name"></h2><ul id="facts"></ul></section>
+    <section class="panel" id="fixes"><h2>Changes</h2><div id="list"></div></section>
+    <section class="panel"><h2>Your new BIOS</h2>
+      <p id="what"></p>
+      <div class="row"><button class="main" id="save">Save</button><button id="chips">Save EPROM files (.zip)</button><button id="try" title="Starts it in the emulated Mindset in your browser">Try it</button></div>
+      <p class="soft" id="about"></p>
+    </section>
+  </div>
+
+  <section class="panel"><h2>Good to know</h2>
+    <p>These changes were tested in an emulator only, never on a real Mindset. Keep the old chips.
+      <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/real-mindset-testing.md" target="_blank">How to put a new BIOS into a real Mindset</a></p>
+    <p>This page contains no BIOS. You need the ROM of your own machine, version 1.07 (M1001) or 2.10 (Mindset II).</p>
+    <p>The <a href="logoeditor.html" target="_blank">Logo Editor</a> changes the turning logo. You can do that before or after the changes here.</p>
+  </section>
+</main>
+
+<script id="core">
+"use strict";
+// What biospatch.py and bootrom.py do. tools/tests compares the results.
+var Bios = (function () {
+  const PARTS = [["1.7_lo.u60", 0x4000, 0x00474DC1], ["1.7_hi.u59", 0x4000, 0x1434AF10], ["253002-001.u17", 0x800, 0x69DA82C9],
+                 ["253006-001.u16", 0x800, 0x7BEA5EDD], ["kbd_v3.0.bin", 0x800, 0x1C6AA433]];
+  const VERSIONS = {0x3D8445CE: "1.07 (M1001)", 0x82A211DB: "2.10 (Mindset II)"};
+  // where the logo is: address and length. NO_LOGO: checksums with zeros there
+  const LOGO = {0x10000: [[0x1B32, 1], [0x1B5B, 1], [0x1B62, 2], [0x1BC9, 1], [0x1C48, 2], [0x1C58, 2], [0x1C68, 2], [0x1C78, 2], [0x1D2F, 50], [0x2080, 1762]], 0x8000: [[0x1B5E, 1], [0x1B87, 1], [0x1B8E, 2], [0x1BF5, 1], [0x1C74, 2], [0x1C84, 2], [0x1C94, 2], [0x1CA4, 2], [0x1D5B, 50], [0x20B0, 1762]]};
+  const NO_LOGO = {0xCEC72FB1: "1.07 (M1001)", 0x93B5D2C2: "2.10 (Mindset II)"};
+  // what is changed, by size of the BIOS: [address, old bytes, new bytes]. "" is free space, which holds FFh
+  const PATCHES = {
+    joystick: {0x8000: [[0x14DE, "7417", "7418"],
+        [0x14F5, "cd09ec", "e87869"],
+        [0x7E70, "", "0633c08ec026a12600078cca3bc2741b803e483f00750db08ce8c49580e4f080fc6075079c0ee8ac87eb02cd09ba8282ecc3"]],
+      0x10000: [[0x145E, "7417", "7418"],
+        [0x1475, "cd09ec", "e80873"],
+        [0x8780, "", "0633c08ec026a12600078cca3bc2741b803e483f00750db08ce82d8c80e4f080fc6075079c0ee8677eeb02cd09ba8282ecc3"]]},
+    ports: {0x8000: [[0x0E64, "fb1e5052b84000", "e9497090909090"],
+        [0x656F, "fbe80100cf", "e966199090"],
+        [0x7EB0, "", "5250ba28ffed500c91efba22ffb80c00ef9c0ee8080058ba28ffef585acffb1e5052b84000e9938f50558bec5250ba28ffed8946020c91ef585afbe886e6fa8bec5250ba28ff8b4602ef585a5d83c402cf"]],
+      0x10000: [[0x0E76, "fb1e5052b84000", "e9477990909090"],
+        [0x6CA3, "fbe80100cf", "e9421b9090"],
+        [0x87C0, "", "5250ba28ffed500c91efba22ffb80c00ef9c0ee8080058ba28ffef585acffb1e5052b84000e9958650558bec5250ba28ffed8946020c91ef585afbe8aae4fa8bec5250ba28ff8b4602ef585a5d83c402cf"]]},
+    bootmenu: {0x8000: [[0x1044, "f6c3207502b304", "e8ba6e90909090"],
+        [0x7F01, "", "f6c3207502b30453bf6f7fe8570033c9b401cd167504e2f85bc33c1b75fa32e4cd16bf897fe83d00b000bf977fe82500b001bfa77fe81d00bfb77fe8270032e4cd163c1b74d22c313c0373f2bb6c7f2ed75b8ad8c3b414cdee0ac0740d80e11180f91175050e07e95884c30401090d0a50726573732045736320666f7220626f6f74206d656e75000d0a53746172742066726f6d3a000d0a31204361727472696467652031000d0a32204361727472696467652032000d0a3320466c6f707079206469736b0d0a00"]],
+      0x10000: [[0x103A, "f6c3207502b304", "e8e37790909090"],
+        [0x8820, "", "f6c3207502b30453bfc088e8890033c9b401cd167504e2f85bc33c1b75fa32e4cd16bfda88e86f00b000bfe888e85700b001bff888e84f00bf0889e859001eb840008ed8833e7600ff1f7406bf1a89e8450032e4cd163c1b74be2c313c0473f23c037409bbbd882ed75b8ad8c3e80200ebe0505351521e06b840008ed833d28ec2bb007ce9ccf6b414cdee0ac0740d80e11180f91175050e07e9137cc30401090d0a50726573732045736320666f7220626f6f74206d656e75000d0a53746172742066726f6d3a000d0a31204361727472696467652031000d0a32204361727472696467652032000d0a3320466c6f707079206469736b0d0a00342048617264206469736b0d0a00"]]},
+    cartstart: {0x10000: [[0x0083, "6a0806", "066a08"],
+        [0x039F, "6a0806", "066a08"]]},
+    columns: {0x8000: [[0x29F5, "26a24b00", "26a26a00"],
+        [0x2B87, "268a1e4b00", "268a1e6a00"],
+        [0x2BD2, "a04b00", "a06a00"],
+        [0x457C, "a24b00", "a26a00"],
+        [0x53AD, "268a1e4b00", "268a1e6a00"],
+        [0x53F6, "26803e4b0002", "26803e6a0002"]]}};
+  const hex = t => Uint8Array.from(t.match(/../g) || [], h => parseInt(h, 16));
+  const edits = (size, name) => (PATCHES[name][size] || []).map(([at, old, now]) => [at, old ? hex(old) : new Uint8Array(now.length / 2).fill(255), hex(now)]);
+  const table = Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n >>> 0; });
+  const crc32 = d => { let c = -1; for (const b of d) c = table[(c ^ b) & 255] ^ c >>> 8; return ~c >>> 0; };
+  const join = parts => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+
+  function biosOf(d) {                       // the BIOS in a boot.rom, or a BIOS alone. null: neither
+    const size = {0x9800: 0x8000, 0x11800: 0x10000, 0x8000: 0x8000, 0x10000: 0x10000}[d.length];
+    return size && d.subarray(size - 16, size).includes(0xEA) ? d.slice(0, size) : null;     // the reset code ends in a far jump
+  }
+  const wordSum = b => { let n = 0; for (let i = 0; i < b.length; i += 2) n += b[i] | b[i + 1] << 8; return n & 0xFFFF; };
+  function fixChecksum(b) {                  // the last word is not used for anything else
+    const out = b.slice(), at = b.length - 2, last = (out[at] | out[at + 1] << 8) - wordSum(b) & 0xFFFF;
+    out[at] = last; out[at + 1] = last >> 8;
+    return out;
+  }
+  function state(bios, name) {               // "applied", "not applied", "not needed" or "does not fit"
+    const list = edits(bios.length, name), has = nth => list.every(e => e[nth].every((b, i) => bios[e[0] + i] === b));
+    return !list.length ? "not needed" : has(2) ? "applied" : has(1) ? "not applied" : "does not fit";
+  }
+  function set(bios, names) {                // exactly these patches, and no other
+    const out = bios.slice();
+    for (const name of Object.keys(PATCHES)) {
+      const now = state(bios, name), want = names.includes(name);
+      if (want && (now === "not needed" || now === "does not fit")) throw Error(`${name} does not fit this BIOS`);
+      if (now === "applied" && !want || now === "not applied" && want) for (const [at, old, to] of edits(bios.length, name)) out.set(want ? to : old, at);
+    }
+    return fixChecksum(out);
+  }
+  function withoutLogo(bios) {
+    const out = bios.slice();
+    for (const [at, n] of [...LOGO[bios.length] || [], [bios.length - 2, 2]]) out.fill(0, at, at + n);
+    return out;
+  }
+  function version(bios) {                   // also with patches or another logo. null: unknown
+    const plain = set(bios, []);
+    return VERSIONS[crc32(plain)] || NO_LOGO[crc32(withoutLogo(plain))] || null;
+  }
+  const ownLogo = bios => crc32(set(bios, [])) in VERSIONS;                    // still the one it came with?
+  function apply(bios, names) {
+    if (!version(bios)) throw Error("this BIOS is not one the patches were made for (1.07 or 2.10)");
+    return set(bios, names);
+  }
+
+  // ---- files: [{name, data}] -> the bytes of a boot.rom, or of a BIOS alone
+  function open(files) {
+    if (files.length === 1) {
+      const {name, data} = files[0];
+      if (biosOf(data)) return data;
+      if (/\.(zip|7z)$/i.test(name)) throw Error("unpack the archive first, then open all ROM files in it together");
+      if (data.length === 0x4000 || data.length === 0x800) throw Error("this is one of several chips. Open all of them together");
+      throw Error("not a boot.rom or a complete BIOS of 32 or 64 KB");
+    }
+    const small = files.filter(f => f.data.length === 0x800), halves = files.filter(f => f.data.length === 0x4000 || f.data.length === 0x8000);
+    const other = files.find(f => !small.includes(f) && !halves.includes(f));
+    if (other) throw Error(`${other.name} is not one of the ROM chips`);
+    if (halves.length !== 2 || halves[0].data.length !== halves[1].data.length) throw Error("it takes the two BIOS chips, low and high, of the same size");
+    const ways = [halves, [halves[1], halves[0]]].map(([lo, hi]) => ({lo, bios: Uint8Array.from({length: lo.data.length * 2}, (_, i) => (i & 1 ? hi : lo).data[i >> 1])}))
+      .filter(w => biosOf(w.bios));
+    const right = ways.find(w => version(w.bios)) || ways.find(w => !wordSum(w.bios)) || ways.find(w => /lo|even|u60/i.test(w.lo.name));
+    if (!right) throw Error("these two chips do not belong together");
+    if (!small.length) return right.bios;
+    const rest = PARTS.slice(2).map(([name, , crc]) => {
+      const f = small.find(f => crc32(f.data) === crc) || small.find(f => f.name.toLowerCase().includes(name.split(/[-_.]/)[0]));
+      if (!f) throw Error(`${name} is missing, or it is another version. The two BIOS chips alone will do as well`);
+      return f.data;
+    });
+    if (new Set(rest).size < 3) throw Error("two of the small chips are the same");
+    return join([right.bios, ...rest]);
+  }
+  function chips(rom) {                      // [{name, data, good}] good: true, false, or null for the BIOS
+    const bios = biosOf(rom), half = odd => bios.filter((_, i) => (i & 1) === odd), size = 0x800;
+    return [{name: "bios_lo.bin", data: half(0), good: null}, {name: "bios_hi.bin", data: half(1), good: null},
+      ...(rom.length > bios.length ? PARTS.slice(2).map(([name, , crc], i) => {
+        const data = rom.slice(bios.length + i * size, bios.length + (i + 1) * size);
+        return {name, data, good: crc32(data) === crc};
+      }) : [])];
+  }
+  function zip(files) {                      // without compression
+    const two = n => [n & 255, n >> 8 & 255], four = n => [...two(n & 0xFFFF), ...two(n >>> 16)], out = [], list = [];
+    let at = 0;
+    for (const f of files) {
+      const name = Array.from(f.name, c => c.charCodeAt(0));
+      const info = [...two(20), 0, 0, 0, 0, 0, 0, ...two(33), ...four(crc32(f.data)), ...four(f.data.length), ...four(f.data.length), ...two(name.length), 0, 0];
+      out.push([0x50, 0x4B, 3, 4, ...info], name, f.data);
+      list.push([0x50, 0x4B, 1, 2, ...two(20), ...info, ...new Array(10).fill(0), ...four(at)], name);
+      at += 30 + name.length + f.data.length;
+    }
+    const size = list.reduce((n, p) => n + p.length, 0);
+    return join([...out, ...list, [0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...two(files.length), ...two(files.length), ...four(size), ...four(at), 0, 0]]);
+  }
+  return {PARTS, VERSIONS, LOGO, NO_LOGO, PATCHES, crc32, join, biosOf, wordSum, fixChecksum, state, set, version, ownLogo, apply, open, chips, zip};
+})();
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const say = (words, bad) => { $("status").textContent = words; $("status").className = bad ? "bad" : "soft"; };
+const attempt = work => { try { work(); } catch (e) { say(e.message[0].toUpperCase() + e.message.slice(1), true); } };
+function save(data, name) {
+  const url = URL.createObjectURL(new Blob([data])), a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  say(`Saved ${name}`);
+}
+async function readAll(files) {
+  if (files.some(f => f.size > 0x100000)) throw Error("this is too big for a ROM");
+  return Promise.all(files.map(async f => ({name: f.name, data: new Uint8Array(await f.arrayBuffer())})));
+}
+// "Try it": emulator.html opens in its own tab, finds the ROM in this browser's storage and does not keep it
+function tryIt(data) {
+  const text = btoa(Array.from(data, b => String.fromCharCode(b)).join(""));
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name: "boot.rom", data: text, at: Date.now(), rom: true}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the ROM and open it in the Mindset Emulator"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say("The changed BIOS is in the emulator, in the other tab");
+}
+const FIXES = {
+  ports: ["PC programs no longer hang through PC ports", "Some PC programs use a port of the PC in their timer or keyboard handler, or change the video mode through one. The BIOS imitates these ports, but can hang the machine."],
+  joystick: ["Joystick and mouse are not taken for keys", "When a PC program takes over the keyboard, it gets joystick and mouse movement as if keys were pressed. This leaves it only the real keys."],
+  columns: ["PC programs get the right number of columns", "Programs that read it as two bytes get 80 instead of 848. A Mindset program that reads the screen mode directly from memory at 0040:004B gets 0."],
+  cartstart: ["Cartridges marked RB or XB can start early", "Without this change they hang the machine. All other cartridges start as before."],
+  bootmenu: ["Boot menu", "Press Esc at power-on to choose between cartridge 1, cartridge 2 and the floppy disk, on version 2.10 also the hard disk. It waits three seconds for that key."],
+};
+let rom = null, base = "boot";               // the opened file
+const chosen = () => [...document.querySelectorAll("#list input:checked")].map(i => i.value);
+function result() {
+  const bios = Bios.biosOf(rom), now = Bios.version(bios) ? Bios.apply(bios, chosen()) : Bios.fixChecksum(bios);
+  return Bios.join([now, rom.subarray(bios.length)]);
+}
+const whole = () => rom.length !== Bios.biosOf(rom).length;
+function refresh() {
+  const same = result().every((b, i) => b === rom[i]), n = chosen().length;
+  $("what").textContent = n ? `With ${n} change${n === 1 ? "" : "s"} from the list${same ? ", the same as the opened file" : ""}.` : same ? "The same as the opened file. Choose changes above." : "The checksum is repaired.";
+}
+function show(name) {
+  const bios = Bios.biosOf(rom), version = Bios.version(bios), right = !Bios.wordSum(bios), facts = [];
+  facts.push(version ? [`BIOS ${version}`] : [`A BIOS of ${bios.length >> 10} KB, but not 1.07 or 2.10 as we know them`, true]);
+  facts.push(right ? ["The checksum is right"] : ["The checksum is wrong. If you changed this BIOS yourself, saving it here repairs the checksum. If not, the file is damaged: read the chips again", true]);
+  if (version && right) facts.push([Bios.ownLogo(bios) ? "No damage: apart from the changes marked below, every byte is as expected" : "It has another logo. Everything outside the logo is as expected"]);
+  if (whole()) {
+    const odd = Bios.chips(rom).filter(c => c.good === false).map(c => c.name);
+    facts.push(odd.length ? [`Not the known version, or damaged: ${odd.join(", ")}`, true] : ["The three small chips are good too"]);
+  } else facts.push(["This is the BIOS alone, without the three small chips. An emulator needs a whole boot.rom"]);
+  $("name").textContent = name;
+  $("facts").replaceChildren(...facts.map(([text, bad]) => { const li = document.createElement("li"); li.textContent = text; li.className = bad ? "bad" : ""; return li; }));
+  $("list").replaceChildren(...Object.entries(FIXES).filter(([id]) => version && Bios.state(bios, id) !== "not needed").map(([id, [title, about]]) => {
+    const div = document.createElement("div"), box = document.createElement("input"), label = document.createElement("label"), p = document.createElement("p");
+    div.className = "fix"; box.type = "checkbox"; box.id = "fix-" + id; box.value = id; box.checked = Bios.state(bios, id) === "applied"; box.onchange = refresh;
+    label.htmlFor = box.id; label.textContent = title; p.className = "soft"; p.textContent = about;
+    div.append(box, label, p);
+    return div;
+  }));
+  $("fixes").hidden = !version;
+  $("save").textContent = whole() ? "Save boot.rom" : "Save BIOS (.bin)";
+  $("try").disabled = !whole();
+  $("about").textContent = "In the ZIP file, bios_lo.bin (even bytes) and bios_hi.bin (odd bytes) are for the two BIOS chips" + (bios.length === 0x8000 ? ", U60 and U59 on the M1001." : ".") + (whole() ? " The other three files are the small chips, which do not change." : "");
+  $("done").hidden = false; $("drop").hidden = true;
+  refresh();
+}
+async function openFiles(files) {
+  try {
+    const all = await readAll(files), data = Bios.open(all);
+    rom = data; base = all.length > 1 ? "boot" : all[0].name.replace(/\.[^.]*$/, "");
+    show(all.length > 1 ? `${all.length} files, joined` : all[0].name);
+    say(all.length > 1 ? "The chips fit together" : "Your ROM is open");
+  } catch (e) { say(`${files.length > 1 ? "These files do not work" : files[0].name}: ${e.message}`, true); }
+}
+$("save").onclick = () => attempt(() => save(result(), base + (whole() ? "-new.rom" : "-new.bin")));
+$("chips").onclick = () => attempt(() => save(Bios.zip(Bios.chips(result())), base + "-eproms.zip"));
+$("try").onclick = () => attempt(() => tryIt(result()));
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => { const files = [...e.target.files]; e.target.value = ""; if (files.length) openFiles(files); };
+for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
+  e.preventDefault();
+  document.querySelector("main").classList.toggle("over", type === "dragover");
+  if (type === "drop" && e.dataTransfer.files.length) openFiles([...e.dataTransfer.files]);
+});
+</script>
+</body>
+</html>

@@ -971,7 +971,7 @@ $("merge").onclick = () => {
     say(`Saved ${name}`);
   } catch (e) { outcome([...(e.lines || []), upper(e.message)]); }
 };
-async function open(files) {
+async function openFiles(files) {
   const todo = files.filter(f => /\.(img|ima|dsk|imd)$/i.test(f.name));
   if (!todo.length) return say(files.some(f => /\.(zip|7z|lzh|arc)$/i.test(f.name)) ? "Unpack the archive first, then open the images in it"
     : files.some(f => /\.(scp|hfe|td0|ipf|kf|raw)$/i.test(f.name)) ? "Convert it to .imd first, for example with Greaseweazle" : "No .IMD or .IMG file there", true);
@@ -989,7 +989,7 @@ async function open(files) {
   say(n === 1 ? `${results[0].name}: ${results[0].error ? "cannot be checked" : results[0].report.good ? "no problems found" : "has problems"}` : `${n} images. ${bad ? `${bad} with problems` : "No problems found"}. Click one for the details`);
 }
 $("open").onclick = () => $("file").click();
-$("file").onchange = e => { const list = Array.from(e.target.files); e.target.value = ""; if (list.length) open(list); };
+$("file").onchange = e => { const list = Array.from(e.target.files); e.target.value = ""; if (list.length) openFiles(list); };
 $("clear").onclick = () => { results = []; $("list").replaceChildren(); $("copies").replaceChildren(); $("list").hidden = $("several").hidden = $("outcome").hidden = true; $("drop").hidden = false; say(""); };
 $("copy").onclick = async () => {
   if (!results.length) return say("Open an image first", true);
@@ -1000,7 +1000,7 @@ for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e =
   if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
   e.preventDefault();
   document.querySelector("main").classList.toggle("over", type === "dragover");
-  if (type === "drop") open(Array.from(e.dataTransfer.files));
+  if (type === "drop") openFiles(Array.from(e.dataTransfer.files));
 });
 </script>
 </body>

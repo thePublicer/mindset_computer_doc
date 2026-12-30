@@ -208,6 +208,8 @@ Only do this if you have worked with chips in sockets before. With a wrong BIOS 
 
 5. **Burn, check, swap.** Mark the notch of the old chip on a photo before you pull it out. Keep the old chips in antistatic foam: they are your way back.
 
+The [BIOS Workshop](https://thepublicer.github.io/mindset_computer_doc/tools/biosworkshop.html) does steps 2 and 4 in your browser: open both chip files together.
+
 What to look for with each [patch](../tools/guides/bios-and-testing.md#bios):
 
 | Patch | Check |

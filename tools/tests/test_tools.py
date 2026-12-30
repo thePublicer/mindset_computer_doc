@@ -5,6 +5,7 @@ import contextlib
 import copy
 import html
 import io
+import itertools
 import json
 import os
 import random
@@ -26,7 +27,7 @@ import zlib
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, TOOLS)
 import accuracy, animate, basic, biospatch, blitinfo, bootrom, cartspeed, commander, cookdisk, cpuspeed, debugger, disasm, diskcheck, gameloader, gfxspeed, gif, hangfind, hwtest, imd, logo, makecart, makedisk, makefont, makegames, makeimage, makelevel, makesound, midi, nvram, palette, pccheck, ramcart, testdisk, transfer, unpack  # noqa: E401,E402
-from mindset import (MODES, ToolError, pack_rows, palette_word, read_png,  # noqa: E402
+from mindset import (MODES, ToolError, pack_rows, palette_word, read_png, to3,  # noqa: E402
                      unpack_rows, word_rgb, write_png)
 ASSEMBLER = shutil.which("yasm") or shutil.which("nasm")
 
@@ -968,6 +969,20 @@ class Emulator(unittest.TestCase):
         self.assertIn('disk: starts(state.disk) ? "start" : "files"', builder)
         self.assertIn('t.disk ? t.disk === "start" ? 0 : 1 : 2', emulator)
 
+    def test_try_bios(self):
+        """A changed BIOS is only borrowed: the stored ROM and its settings stay."""
+        pages = {}
+        for name in ("biosworkshop", "logoeditor", "emulator"):
+            with open(os.path.join(TOOLS, name + ".html"), encoding="utf-8") as f:
+                pages[name] = f.read()
+        parts = {re.search(r'// "Try it": .*?\n}\n', pages[n], re.S).group(0) for n in ("biosworkshop", "logoeditor")}
+        self.assertEqual(len(parts), 1)
+        self.assertIn("rom: true", parts.pop())
+        self.assertIn("if (t.rom && P.isBoot(data)) borrowRom(data);", pages["emulator"])
+        borrow = re.search(r"function borrowRom\(d\) \{.*?\n}\n", pages["emulator"], re.S).group(0)
+        self.assertNotIn("store.set", borrow)
+        self.assertIn("frames > 600 && !borrowed", pages["emulator"])
+
     def test_keys(self):
         """A short tap is held long enough, and both Shift keys are different keys."""
         got = self.js("""const log = [], k = MindsetPage.keyboard((r, c, d) => log.push([r, c, d]));
@@ -1133,6 +1148,12 @@ class StartPage(unittest.TestCase):
         self.assertEqual(set(re.findall(r'<h2><a href="([^"]+)" target="_blank">', page)), pages)
         for name in pages:
             self.assertIn('<a href="start.html" target="_blank">All tools</a>', self.read(name), name)
+
+    def test_browser_functions(self):
+        """A function open() of a page would hide window.open, which "Try it" needs."""
+        for name in os.listdir(TOOLS):
+            if name.endswith(".html"):
+                self.assertIsNone(re.search(r"^(async )?function (open|close|focus|print|find|alert|confirm|scroll)\b", self.read(name), re.M), name)
 
     def test_guides_exist(self):
         for path, anchor in re.findall(r'href="https://github.com/thePublicer/mindset_computer_doc/blob/main/([^"#]+)#?([^"]*)"',
@@ -1450,6 +1471,24 @@ class BiosPatch(unittest.TestCase):
                     for at, old, _ in versions.get(size, []) for i in range(at, at + len(old))]
             self.assertEqual(len(used), len(set(used)))         # no two patches share a byte
 
+    def test_another_logo(self):
+        """Patches and a new logo go together, in any order."""
+        for size in (0x8000, 0x10000):
+            rom = bytearray(self.fake(size))
+            for at, code, _ in logo.PLACES.values():
+                code, at = bytes.fromhex(code), at + logo.VERSIONS[size]
+                rom[at:at + len(code)] = code
+            rom = logo.write(rom, logo.from_text("AB C", LogoTool.COLORS))
+            crc = zlib.crc32(biospatch.without_logo(rom))
+            biospatch.NO_LOGO[crc] = "test"
+            self.addCleanup(biospatch.NO_LOGO.pop, crc)
+            new, names = logo.from_text("HELLO", LogoTool.COLORS), ["joystick", "ports", "bootmenu"]
+            one, two = biospatch.apply(logo.write(rom, new), names), logo.write(biospatch.apply(rom, names), new)
+            self.assertEqual((one, biospatch.version(one)), (two, "test"))
+            broken = bytearray(one)
+            broken[0x100] ^= 1
+            self.assertIsNone(biospatch.version(bytes(broken)))
+
     def test_cartstart_is_only_for_210(self):
         rom = self.fake(0x8000)
         self.assertEqual(biospatch.state(rom, "cartstart"), "not needed")
@@ -1624,6 +1663,122 @@ class LogoTool(unittest.TestCase):
                 self.assertEqual(tool("extract", dst, "-o", os.path.join(d, "x." + kind)), 0)
             self.assertEqual(len(list(gif.read(os.path.join(d, "x.gif")))), logo.VIEWS)
             self.assertNotEqual(tool("extract", dst, "-o", os.path.join(d, "x.txt")), 0)
+
+
+def js_hex(data):
+    return "Uint8Array.from('%s'.match(/../g), h => parseInt(h, 16))" % bytes(data).hex()
+
+
+class BiosWorkshop(unittest.TestCase):
+    """biosworkshop.html does the same as biospatch.py and bootrom.py."""
+    fake = BiosPatch.fake
+
+    def js(self, body):
+        return run_js(self, page_core("biosworkshop.html"), body)
+
+    def test_same_data(self):
+        got = self.js("return [Bios.PARTS, Bios.VERSIONS, Bios.NO_LOGO, Bios.LOGO, Bios.PATCHES];")
+        self.assertEqual(got[0], [list(r) for r in bootrom.ROMS])
+        self.assertEqual([{int(k): v for k, v in d.items()} for d in got[1:3]], [biospatch.VERSIONS, biospatch.NO_LOGO])
+        self.assertEqual({int(k): [tuple(p) for p in v] for k, v in got[3].items()}, biospatch.LOGO)
+        want = {name: {size: [(at, bytes(old), bytes(new)) for at, old, new in edits] for size, edits in versions.items()}
+                for name, (_, versions) in biospatch.PATCHES.items()}
+        self.assertEqual({name: {int(size): [(at, bytes.fromhex(old) or b"\xFF" * (len(new) // 2), bytes.fromhex(new)) for at, old, new in edits]
+                                 for size, edits in versions.items()} for name, versions in got[4].items()}, want)
+
+    def test_every_choice(self):
+        for size in (0x8000, 0x10000):
+            rom = self.fake(size)
+            names = [n for n, (_, versions) in biospatch.PATCHES.items() if size in versions]
+            choices = [c for n in range(len(names) + 1) for c in itertools.combinations(names, n)]
+            got = self.js("""const rom = %s, names = Object.keys(Bios.PATCHES);
+                Bios.VERSIONS[Bios.crc32(rom)] = "test";
+                return %s.map(c => { const now = Bios.apply(rom, c); return [Bios.crc32(now), Bios.version(now), names.map(n => Bios.state(now, n)), Bios.crc32(Bios.apply(now, []))]; });"""
+                          % (js_hex(rom), json.dumps(choices)))
+            for choice, mine in zip(choices, got):
+                now = biospatch.apply(rom, choice) if choice else rom
+                self.assertEqual(mine, [zlib.crc32(now), "test", [biospatch.state(now, n) for n in biospatch.PATCHES], zlib.crc32(rom)], choice)
+
+    def test_chips(self):
+        """Files of the chips in any order give the boot.rom, and the other way round."""
+        r, rom = random.Random(8), self.fake(0x8000)
+        whole = rom + bytes(r.randrange(256) for _ in range(0x1800))
+        got = self.js("""const rom = %s, bios = Bios.biosOf(rom), said = f => { try { return Bios.crc32(Bios.open(f)); } catch (e) { return e.message; } };
+            [0, 1, 2].forEach(i => Bios.PARTS[2 + i][2] = Bios.crc32(rom.slice(0x8000 + i * 0x800, 0x8800 + i * 0x800)));
+            const chips = Bios.chips(rom), one = (name, n) => ({name, data: new Uint8Array(n)});
+            return [chips.map(c => [c.name, Bios.crc32(c.data), c.good]), said([4, 1, 3, 0, 2].map(i => chips[i])), said([chips[1], chips[0]]), said([{name: "boot.rom", data: rom}]),
+              Array.from(Bios.zip(chips)), said([chips[0]]), said(chips.slice(0, 4)), said([chips[0], chips[0]]), said([one("a.txt", 9), ...chips]), said([one("x.rom", 0x8000)])];""" % js_hex(whole))
+        parts = [rom[::2], rom[1::2]] + [whole[at:at + 0x800] for at in range(0x8000, 0x9800, 0x800)]
+        names = ["bios_lo.bin", "bios_hi.bin"] + [r[0] for r in bootrom.ROMS[2:]]
+        self.assertEqual(got[0], [[n, zlib.crc32(p), None if i < 2 else True] for i, (n, p) in enumerate(zip(names, parts))])
+        self.assertEqual(got[1:4], [zlib.crc32(d) for d in (whole, rom, whole)])
+        with zipfile.ZipFile(io.BytesIO(bytes(got[4]))) as z:
+            self.assertIsNone(z.testzip())
+            self.assertEqual({n: z.read(n) for n in z.namelist()}, dict(zip(names, parts)))
+        for text, part in zip(got[5:], ("one of several chips", "kbd_v3.0.bin is missing", "do not belong together", "a.txt is not", "not a boot.rom")):
+            self.assertIn(part, text)
+
+    def test_no_rom_inside(self):
+        """Only the short places that change may come from the BIOS."""
+        for size in (0x8000, 0x10000):
+            for name, (_, versions) in biospatch.PATCHES.items():
+                for _, old, _ in versions.get(size, []):
+                    self.assertTrue(len(old) <= 8 or set(old) == {255}, name)
+        for page in ("biosworkshop.html", "logoeditor.html"):
+            with open(os.path.join(TOOLS, page), encoding="utf-8") as f:
+                self.assertLess(max(map(len, re.findall(r"[A-Za-z0-9+/=]{100,}", f.read()))), 600, page)
+
+
+class LogoEditor(unittest.TestCase):
+    """logoeditor.html makes the same logos and files as logo.py."""
+    COLORS = LogoTool.COLORS
+    fake = LogoTool.fake
+
+    def js(self, body):
+        with open(os.path.join(TOOLS, "logoeditor.html"), encoding="utf-8") as f:
+            bios = re.search(r'<script id="bios-core">(.*?)</script>', f.read(), re.S).group(1)
+        self.assertEqual(bios, page_core("biosworkshop.html"))
+        return run_js(self, bios + page_core("logoeditor.html"), body)
+
+    def test_same_letters_and_colors(self):
+        values = [(i & 255, i * 3 & 255, i * 11 & 255) for i in range(0, 4096, 13)]
+        got = self.js("return [Logo.FONT, Logo.STANDARD, %s.map(c => Logo.word(...c))];" % json.dumps(values))
+        self.assertEqual(got[:2], [logo.FONT, self.COLORS])
+        self.assertEqual(got[2], [palette_word(*map(to3, c)) for c in values])
+
+    def test_same_files(self):
+        texts = ["MINDSET", "I", "a b", "Hi! 1-2", "R8+.", "WELCOME", "BBBBBBB"] + ["".join(logo.FONT)[i:i + 5] for i in range(0, len(logo.FONT), 5)]
+        roms = [self.fake(size) for size in (0x8000, 0x10000)]
+        got = self.js("""const roms = [%s], crc = d => Bios.crc32(Uint8Array.from(d)), text = t => crc(Array.from(t, c => c.charCodeAt(0)));
+            return %s.map((t, i) => {
+              const l = Logo.fromText(t, Logo.STANDARD), turns = Array.from({length: 36}, (_, n) => n);
+              return [text(Logo.toJson(l)), text(Logo.toJson(Logo.fromJson(Logo.toJson(l)))), text(Logo.toObj(l)), crc(turns.flatMap(n => Logo.picture(l, n).flatMap(r => Array.from(r)))),
+                turns.map(n => Logo.paletteAt(l, n)), i < 2 ? Bios.crc32(Logo.toGif(l)) : 0,
+                roms.map(r => { try { const now = Logo.write(r, l); return [Bios.crc32(now), text(Logo.toJson(Logo.read(now)))]; } catch (e) { return e.message.slice(0, 40); } })];
+            });""" % (", ".join(map(js_hex, roms)), json.dumps(texts)))
+        for i, (word, mine) in enumerate(zip(texts, got)):
+            l, picture = logo.from_text(word, self.COLORS), 0
+            with tempfile.TemporaryDirectory() as d:
+                if i < 2:
+                    logo.save(os.path.join(d, "x.gif"), l)
+                    with open(os.path.join(d, "x.gif"), "rb") as f:
+                        picture = zlib.crc32(f.read())
+            text = zlib.crc32(logo.to_json(l).encode())
+            new = []
+            for rom in roms:
+                try:
+                    now = logo.write(rom, l)
+                    new.append([zlib.crc32(now), zlib.crc32(logo.to_json(logo.read(now)).encode())])
+                except ToolError as e:
+                    new.append(str(e)[:40])
+            self.assertEqual(mine, [text, text, zlib.crc32(logo.to_obj(l).encode()), zlib.crc32(bytes(c for n in range(36) for row in logo.picture(l, n) for c in row)),
+                                    [list(logo.palette_at(l, n)) for n in range(36)], picture, new], word)
+
+    def test_refuses(self):
+        got = self.js("""const said = f => { try { f(); return ""; } catch (e) { return e.message; } }, C = Logo.STANDARD;
+            return [() => Logo.fromText("", C), () => Logo.fromText("EIGHTEEN", C), () => Logo.fromText("a?", C), () => Logo.read(new Uint8Array(0x8000)),
+              ...["[]", "{", '{"colors": {}, "letters": []}', '{"colors": {}, "letters": [{"x": 200, "z": 0, "faces": []}]}'].map(t => () => Logo.fromJson(t))].map(said);""")
+        self.assertTrue(all(got), got)
 
 
 class Cartridge(unittest.TestCase):

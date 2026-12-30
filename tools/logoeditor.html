@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Logo Editor</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 72px; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 0; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+main { max-width: 860px; }
+main.over #stage { border-color: var(--accent); }
+#stage { border: 1px solid var(--line); border-radius: 8px; background: #000; padding: 12px; }
+#screen { display: block; width: 100%; max-width: 720px; margin: 0 auto; image-rendering: pixelated; }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 14px 16px 16px; margin-top: 16px; }
+.panel p + p, .panel .row + p, .panel .row { margin-top: 10px; }
+.panel button { background: var(--case); } .panel button.main { background: var(--accent); }
+#text { font-size: 20px; padding: 6px 10px; width: 100%; max-width: 340px; text-transform: uppercase; }
+#colors { gap: 8px 18px; } #colors label { display: flex; align-items: center; gap: 6px; }
+input[type=color] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--line); border-radius: 5px; background: var(--case); cursor: pointer; }
+#turn { flex: 1; max-width: 340px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a></p>
+  <h1>Mindset Logo Editor</h1>
+  <p class="soft">Type a word and watch it turn like the logo that a Mindset shows when there is nothing to start from.</p>
+  <p id="status" role="status" class="soft"></p>
+  <input type="file" id="file" aria-label="ROM files or a saved logo" multiple hidden>
+
+  <div id="stage"><canvas id="screen" width="120" height="33" role="img" aria-label="The turning logo"></canvas></div>
+  <div class="row bar"><button id="play">Stop</button><label for="turn">Turn</label><input type="range" id="turn" min="0" max="35" value="0"></div>
+
+  <section class="panel"><h2><label for="text">Your word</label></h2>
+    <input type="text" id="text" maxlength="16" autocomplete="off" spellcheck="false" value="HELLO">
+    <p class="soft" id="room"></p>
+    <h2 style="margin-top:14px">Colors</h2>
+    <div class="row" id="colors"></div>
+    <div class="row"><button id="standard">Mindset colors</button></div>
+  </section>
+
+  <section class="panel"><h2>Save it</h2>
+    <div class="row"><button id="gif">Animation (.gif)</button><button id="obj" title="For 3D programs such as Blender">3D model (.obj)</button><button id="json" title="To change it later, here or with logo.py">Logo (.json)</button></div>
+  </section>
+
+  <section class="panel"><h2>Put it into your BIOS</h2>
+    <p id="which">Open your own <b>boot.rom</b>, version 1.07 or 2.10, or drop it here. It stays on your computer, and the file itself is not changed.</p>
+    <div class="row"><button id="open">Open boot.rom or logo</button><button id="own" hidden>Show the logo in it</button></div>
+    <div class="row" id="made" hidden><button class="main" id="save">Save</button><button id="try" title="Starts it in the emulated Mindset in your browser">Try it</button></div>
+    <p class="soft">The <a href="biosworkshop.html" target="_blank">BIOS Workshop</a> makes EPROM files of the new ROM, and can fix flaws of the BIOS. This was tested in an emulator only, never on a real Mindset.</p>
+  </section>
+  <p class="soft" style="margin-top:14px">This page contains no BIOS and not the original logo, which belongs to its owners like the rest of the ROM. The letters for your own words are ours.</p>
+</main>
+
+<!-- The same as in biosworkshop.html. tools/tests checks that. -->
+<script id="bios-core">
+"use strict";
+// What biospatch.py and bootrom.py do. tools/tests compares the results.
+var Bios = (function () {
+  const PARTS = [["1.7_lo.u60", 0x4000, 0x00474DC1], ["1.7_hi.u59", 0x4000, 0x1434AF10], ["253002-001.u17", 0x800, 0x69DA82C9],
+                 ["253006-001.u16", 0x800, 0x7BEA5EDD], ["kbd_v3.0.bin", 0x800, 0x1C6AA433]];
+  const VERSIONS = {0x3D8445CE: "1.07 (M1001)", 0x82A211DB: "2.10 (Mindset II)"};
+  // where the logo is: address and length. NO_LOGO: checksums with zeros there
+  const LOGO = {0x10000: [[0x1B32, 1], [0x1B5B, 1], [0x1B62, 2], [0x1BC9, 1], [0x1C48, 2], [0x1C58, 2], [0x1C68, 2], [0x1C78, 2], [0x1D2F, 50], [0x2080, 1762]], 0x8000: [[0x1B5E, 1], [0x1B87, 1], [0x1B8E, 2], [0x1BF5, 1], [0x1C74, 2], [0x1C84, 2], [0x1C94, 2], [0x1CA4, 2], [0x1D5B, 50], [0x20B0, 1762]]};
+  const NO_LOGO = {0xCEC72FB1: "1.07 (M1001)", 0x93B5D2C2: "2.10 (Mindset II)"};
+  // what is changed, by size of the BIOS: [address, old bytes, new bytes]. "" is free space, which holds FFh
+  const PATCHES = {
+    joystick: {0x8000: [[0x14DE, "7417", "7418"],
+        [0x14F5, "cd09ec", "e87869"],
+        [0x7E70, "", "0633c08ec026a12600078cca3bc2741b803e483f00750db08ce8c49580e4f080fc6075079c0ee8ac87eb02cd09ba8282ecc3"]],
+      0x10000: [[0x145E, "7417", "7418"],
+        [0x1475, "cd09ec", "e80873"],
+        [0x8780, "", "0633c08ec026a12600078cca3bc2741b803e483f00750db08ce82d8c80e4f080fc6075079c0ee8677eeb02cd09ba8282ecc3"]]},
+    ports: {0x8000: [[0x0E64, "fb1e5052b84000", "e9497090909090"],
+        [0x656F, "fbe80100cf", "e966199090"],
+        [0x7EB0, "", "5250ba28ffed500c91efba22ffb80c00ef9c0ee8080058ba28ffef585acffb1e5052b84000e9938f50558bec5250ba28ffed8946020c91ef585afbe886e6fa8bec5250ba28ff8b4602ef585a5d83c402cf"]],
+      0x10000: [[0x0E76, "fb1e5052b84000", "e9477990909090"],
+        [0x6CA3, "fbe80100cf", "e9421b9090"],
+        [0x87C0, "", "5250ba28ffed500c91efba22ffb80c00ef9c0ee8080058ba28ffef585acffb1e5052b84000e9958650558bec5250ba28ffed8946020c91ef585afbe8aae4fa8bec5250ba28ff8b4602ef585a5d83c402cf"]]},
+    bootmenu: {0x8000: [[0x1044, "f6c3207502b304", "e8ba6e90909090"],
+        [0x7F01, "", "f6c3207502b30453bf6f7fe8570033c9b401cd167504e2f85bc33c1b75fa32e4cd16bf897fe83d00b000bf977fe82500b001bfa77fe81d00bfb77fe8270032e4cd163c1b74d22c313c0373f2bb6c7f2ed75b8ad8c3b414cdee0ac0740d80e11180f91175050e07e95884c30401090d0a50726573732045736320666f7220626f6f74206d656e75000d0a53746172742066726f6d3a000d0a31204361727472696467652031000d0a32204361727472696467652032000d0a3320466c6f707079206469736b0d0a00"]],
+      0x10000: [[0x103A, "f6c3207502b304", "e8e37790909090"],
+        [0x8820, "", "f6c3207502b30453bfc088e8890033c9b401cd167504e2f85bc33c1b75fa32e4cd16bfda88e86f00b000bfe888e85700b001bff888e84f00bf0889e859001eb840008ed8833e7600ff1f7406bf1a89e8450032e4cd163c1b74be2c313c0473f23c037409bbbd882ed75b8ad8c3e80200ebe0505351521e06b840008ed833d28ec2bb007ce9ccf6b414cdee0ac0740d80e11180f91175050e07e9137cc30401090d0a50726573732045736320666f7220626f6f74206d656e75000d0a53746172742066726f6d3a000d0a31204361727472696467652031000d0a32204361727472696467652032000d0a3320466c6f707079206469736b0d0a00342048617264206469736b0d0a00"]]},
+    cartstart: {0x10000: [[0x0083, "6a0806", "066a08"],
+        [0x039F, "6a0806", "066a08"]]},
+    columns: {0x8000: [[0x29F5, "26a24b00", "26a26a00"],
+        [0x2B87, "268a1e4b00", "268a1e6a00"],
+        [0x2BD2, "a04b00", "a06a00"],
+        [0x457C, "a24b00", "a26a00"],
+        [0x53AD, "268a1e4b00", "268a1e6a00"],
+        [0x53F6, "26803e4b0002", "26803e6a0002"]]}};
+  const hex = t => Uint8Array.from(t.match(/../g) || [], h => parseInt(h, 16));
+  const edits = (size, name) => (PATCHES[name][size] || []).map(([at, old, now]) => [at, old ? hex(old) : new Uint8Array(now.length / 2).fill(255), hex(now)]);
+  const table = Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n >>> 0; });
+  const crc32 = d => { let c = -1; for (const b of d) c = table[(c ^ b) & 255] ^ c >>> 8; return ~c >>> 0; };
+  const join = parts => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+
+  function biosOf(d) {                       // the BIOS in a boot.rom, or a BIOS alone. null: neither
+    const size = {0x9800: 0x8000, 0x11800: 0x10000, 0x8000: 0x8000, 0x10000: 0x10000}[d.length];
+    return size && d.subarray(size - 16, size).includes(0xEA) ? d.slice(0, size) : null;     // the reset code ends in a far jump
+  }
+  const wordSum = b => { let n = 0; for (let i = 0; i < b.length; i += 2) n += b[i] | b[i + 1] << 8; return n & 0xFFFF; };
+  function fixChecksum(b) {                  // the last word is not used for anything else
+    const out = b.slice(), at = b.length - 2, last = (out[at] | out[at + 1] << 8) - wordSum(b) & 0xFFFF;
+    out[at] = last; out[at + 1] = last >> 8;
+    return out;
+  }
+  function state(bios, name) {               // "applied", "not applied", "not needed" or "does not fit"
+    const list = edits(bios.length, name), has = nth => list.every(e => e[nth].every((b, i) => bios[e[0] + i] === b));
+    return !list.length ? "not needed" : has(2) ? "applied" : has(1) ? "not applied" : "does not fit";
+  }
+  function set(bios, names) {                // exactly these patches, and no other
+    const out = bios.slice();
+    for (const name of Object.keys(PATCHES)) {
+      const now = state(bios, name), want = names.includes(name);
+      if (want && (now === "not needed" || now === "does not fit")) throw Error(`${name} does not fit this BIOS`);
+      if (now === "applied" && !want || now === "not applied" && want) for (const [at, old, to] of edits(bios.length, name)) out.set(want ? to : old, at);
+    }
+    return fixChecksum(out);
+  }
+  function withoutLogo(bios) {
+    const out = bios.slice();
+    for (const [at, n] of [...LOGO[bios.length] || [], [bios.length - 2, 2]]) out.fill(0, at, at + n);
+    return out;
+  }
+  function version(bios) {                   // also with patches or another logo. null: unknown
+    const plain = set(bios, []);
+    return VERSIONS[crc32(plain)] || NO_LOGO[crc32(withoutLogo(plain))] || null;
+  }
+  const ownLogo = bios => crc32(set(bios, [])) in VERSIONS;                    // still the one it came with?
+  function apply(bios, names) {
+    if (!version(bios)) throw Error("this BIOS is not one the patches were made for (1.07 or 2.10)");
+    return set(bios, names);
+  }
+
+  // ---- files: [{name, data}] -> the bytes of a boot.rom, or of a BIOS alone
+  function open(files) {
+    if (files.length === 1) {
+      const {name, data} = files[0];
+      if (biosOf(data)) return data;
+      if (/\.(zip|7z)$/i.test(name)) throw Error("unpack the archive first, then open all ROM files in it together");
+      if (data.length === 0x4000 || data.length === 0x800) throw Error("this is one of several chips. Open all of them together");
+      throw Error("not a boot.rom or a complete BIOS of 32 or 64 KB");
+    }
+    const small = files.filter(f => f.data.length === 0x800), halves = files.filter(f => f.data.length === 0x4000 || f.data.length === 0x8000);
+    const other = files.find(f => !small.includes(f) && !halves.includes(f));
+    if (other) throw Error(`${other.name} is not one of the ROM chips`);
+    if (halves.length !== 2 || halves[0].data.length !== halves[1].data.length) throw Error("it takes the two BIOS chips, low and high, of the same size");
+    const ways = [halves, [halves[1], halves[0]]].map(([lo, hi]) => ({lo, bios: Uint8Array.from({length: lo.data.length * 2}, (_, i) => (i & 1 ? hi : lo).data[i >> 1])}))
+      .filter(w => biosOf(w.bios));
+    const right = ways.find(w => version(w.bios)) || ways.find(w => !wordSum(w.bios)) || ways.find(w => /lo|even|u60/i.test(w.lo.name));
+    if (!right) throw Error("these two chips do not belong together");
+    if (!small.length) return right.bios;
+    const rest = PARTS.slice(2).map(([name, , crc]) => {
+      const f = small.find(f => crc32(f.data) === crc) || small.find(f => f.name.toLowerCase().includes(name.split(/[-_.]/)[0]));
+      if (!f) throw Error(`${name} is missing, or it is another version. The two BIOS chips alone will do as well`);
+      return f.data;
+    });
+    if (new Set(rest).size < 3) throw Error("two of the small chips are the same");
+    return join([right.bios, ...rest]);
+  }
+  function chips(rom) {                      // [{name, data, good}] good: true, false, or null for the BIOS
+    const bios = biosOf(rom), half = odd => bios.filter((_, i) => (i & 1) === odd), size = 0x800;
+    return [{name: "bios_lo.bin", data: half(0), good: null}, {name: "bios_hi.bin", data: half(1), good: null},
+      ...(rom.length > bios.length ? PARTS.slice(2).map(([name, , crc], i) => {
+        const data = rom.slice(bios.length + i * size, bios.length + (i + 1) * size);
+        return {name, data, good: crc32(data) === crc};
+      }) : [])];
+  }
+  function zip(files) {                      // without compression
+    const two = n => [n & 255, n >> 8 & 255], four = n => [...two(n & 0xFFFF), ...two(n >>> 16)], out = [], list = [];
+    let at = 0;
+    for (const f of files) {
+      const name = Array.from(f.name, c => c.charCodeAt(0));
+      const info = [...two(20), 0, 0, 0, 0, 0, 0, ...two(33), ...four(crc32(f.data)), ...four(f.data.length), ...four(f.data.length), ...two(name.length), 0, 0];
+      out.push([0x50, 0x4B, 3, 4, ...info], name, f.data);
+      list.push([0x50, 0x4B, 1, 2, ...two(20), ...info, ...new Array(10).fill(0), ...four(at)], name);
+      at += 30 + name.length + f.data.length;
+    }
+    const size = list.reduce((n, p) => n + p.length, 0);
+    return join([...out, ...list, [0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...two(files.length), ...two(files.length), ...four(size), ...four(at), 0, 0]]);
+  }
+  return {PARTS, VERSIONS, LOGO, NO_LOGO, PATCHES, crc32, join, biosOf, wordSum, fixChecksum, state, set, version, ownLogo, apply, open, chips, zip};
+})();
+</script>
+<script id="core">
+"use strict";
+// The same as logo.py, whose comments explain it. tools/tests compares every number and file.
+var Logo = (function () {
+  const LETTERS = 7, SPACE = 1762, RAM_START = 0x3F0, RAM_END = 0x1840, VIEWS = 36, WIDTH = 120, HEIGHT = 33, ORIGIN = [53, 16];
+  const quarter = [0, 17, 34, 50, 64, 77, 87, 94, 98, 100], half = [...quarter, ...quarter.slice(0, -1).reverse()];
+  const SINE = [...half, ...half.slice(1, -1).map(v => -v)];
+  const SIDES = 1, TOP = 2, FRONT = 3, COLORS = ["sides", "top", "front", "bottom", "back"];
+  const STANDARD = {sides: 0x7124, top: 0xA072, front: 0xB1F0, bottom: 0xD1C7, back: 0xE03F};
+  const MOVE = {0x8000: 0x2C, 0x10000: 0};
+  const PLACES = {letters2: [0x1B30, [0x83, 0xFD], 1], letters4: [0x1B59, [0x83, 0xFD], 1], letters: [0x1B61, [0xB9], 2], letters4b: [0x1BC7, [0x83, 0xFA], 1],
+    bottom: [0x1C44, [0xC7, 6, 2, 0], 2], top: [0x1C54, [0xC7, 6, 2, 0], 2], back: [0x1C64, [0xC7, 6, 2, 0], 2], front: [0x1C74, [0xC7, 6, 2, 0], 2]};
+  const PALETTE = 0x1D2F, TABLE = 0x1D37, POINTERS = 0x1D53, MODELS = 0x2080;
+  const FONT = {"A": "0 0 7 2; 0 2 2 10; 5 2 7 10; 2 4 5 6",
+    "B": "0 0 2 10; 2 0 6 2; 2 4 6 6; 2 8 6 10; 5 2 7 4; 5 6 7 8",
+    "C": "0 0 2 10; 2 0 7 2; 2 8 7 10",
+    "D": "0 0 2 10; 2 0 5 2; 2 8 5 10; 5 0 7 2 7 8 5 10",
+    "E": "0 0 2 10; 2 0 7 2; 2 4 6 6; 2 8 7 10",
+    "F": "0 0 2 10; 2 0 7 2; 2 4 6 6",
+    "G": "0 0 2 10; 2 0 7 2; 2 8 7 10; 5 5 7 8",
+    "H": "0 0 2 10; 5 0 7 10; 2 4 5 6",
+    "I": "0 0 2 10",
+    "J": "5 0 7 10; 2 8 5 10; 0 6 2 10",
+    "K": "0 0 2 10; 2 3.5 4.5 0 7 0 2 5; 2 5 7 10 4.5 10 2 6.5",
+    "L": "0 0 2 10; 2 8 7 10",
+    "M": "0 0 2 10; 6 0 8 10; 2 0 4 3.5 4 6.5 2 3; 6 0 6 3 4 6.5 4 3.5",
+    "N": "0 0 2 10; 5 0 7 10; 2 0 5 6.5 5 10 2 3.5",
+    "O": "0 0 2 10; 5 0 7 10; 2 0 5 2; 2 8 5 10",
+    "P": "0 0 2 10; 2 0 7 2; 5 2 7 4; 2 4 7 6",
+    "Q": "0 0 2 8; 5 0 7 8; 2 0 5 2; 2 6 5 8; 4 8 7 10",
+    "R": "0 0 2 10; 2 0 7 2; 5 2 7 4; 2 4 7 6; 3 6 5 6 7 10 5 10",
+    "S": "0 0 7 2; 0 2 2 4; 0 4 7 6; 5 6 7 8; 0 8 7 10",
+    "T": "0 0 7 2; 2.5 2 4.5 10",
+    "U": "0 0 2 10; 5 0 7 10; 2 8 5 10",
+    "V": "0 0 2 0 3.5 6 3.5 10; 5 0 7 0 3.5 10 3.5 6",
+    "W": "0 0 2 10; 6 0 8 10; 2 7 4 3.5 4 6.5 2 10; 6 7 6 10 4 6.5 4 3.5",
+    "X": "0 0 2.2 0 7 10 4.8 10; 4.8 0 7 0 4.6 5 3.5 2.70833333; 2.4 5 3.5 7.29166667 2.2 10 0 10",
+    "Y": "0 0 2 0 3.5 3 2.5 5; 5 0 7 0 4.5 5 3.5 3; 2.5 5 3.5 3 3.5 10 2.5 10; 3.5 3 4.5 5 4.5 10 3.5 10",
+    "Z": "0 0 7 2; 4.6 2 7 2 2.4 8 0 8; 0 8 7 10",
+    "0": "0 0 2 10; 5 0 7 10; 2 0 5 2; 2 8 5 10",
+    "1": "2 0 4 10; 0 2 2 0 2 2.5 0 4.5",
+    "2": "0 0 7 2; 5 2 7 4; 0 4 7 6; 0 6 2 8; 0 8 7 10",
+    "3": "5 0 7 10; 0 0 5 2; 2 4 5 6; 0 8 5 10",
+    "4": "5 0 7 10; 0 0 2 6; 2 4 5 6",
+    "5": "0 0 7 2; 0 2 2 4; 0 4 7 6; 5 6 7 8; 0 8 7 10",
+    "6": "0 0 2 10; 2 0 7 2; 2 4 7 6; 5 6 7 8; 2 8 7 10",
+    "7": "0 0 7 2; 4.6 2 7 2 4.2 10 1.8 10",
+    "8": "0 0 2 10; 5 0 7 10; 2 0 5 2; 2 4 5 6; 2 8 5 10",
+    "9": "5 0 7 10; 0 0 5 2; 0 2 2 4; 0 4 5 6; 0 8 5 10",
+    "!": "0 0 2 6; 0 8 2 10",
+    "-": "0 4 5 6",
+    ".": "0 8 2 10",
+    "+": "2 2 4 8; 0 4 2 6; 4 4 6 6"};
+  const RGBI = [[0, 0, 0], [0, 0, 170], [0, 170, 0], [0, 170, 170], [170, 0, 0], [170, 0, 170], [170, 85, 0], [170, 170, 170], [85, 85, 85], [85, 85, 255],
+                [85, 255, 85], [85, 255, 255], [255, 85, 85], [255, 85, 255], [255, 255, 85], [255, 255, 255]];
+  const whole = Number.isInteger, small = list => list.every(v => whole(v) && v >= -128 && v <= 127);
+  const signed = b => b > 127 ? b - 256 : b;
+  const even = v => { const f = Math.floor(v), d = v - f; return d < .5 ? f : d > .5 ? f + 1 : f % 2 ? f + 1 : f; };     // Python's round()
+
+  // ---- colors
+  const expand = c => c << 5 | c << 2 | c >> 1;
+  const rgb = w => [w & 7, w >> 3 & 7, w >> 6 & 7].map(expand);
+  function word(r, g, b) {                   // 0 to 255 each -> palette word, with the nearest color for a Monitor
+    const to = [r, g, b].map(v => Math.min(7, Math.max(0, even(v * 7 / 255)))), c = to.map(expand);
+    const far = RGBI.map(p => 3 * (p[0] - c[0]) ** 2 + 6 * (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2);
+    return far.indexOf(Math.min(...far)) << 12 | to[2] << 6 | to[1] << 3 | to[0];
+  }
+
+  // ---- a logo: {letters: [{x, z, faces: [[color, [[x, y, z] * 4]]]}], colors}, letters from right to left
+  function check(logo) {
+    for (const {x, z, faces} of logo.letters) {
+      if (!small([x, z]) || !Array.isArray(faces) || !faces.length || faces.some(([c, p]) => ![1, 2, 3].includes(c) || p.length !== 4 || p.some(q => q.length !== 3 || !small(q))))
+        throw Error("a face needs a color from 1 to 3 and four corners of three numbers, -128 to 127");
+    }
+    if (Object.keys(logo.colors).sort().join() !== [...COLORS].sort().join() || Object.values(logo.colors).some(v => !whole(v) || v < 0 || v > 0xFFFF))
+      throw Error(`a logo needs these colors as palette words: ${COLORS.join(", ")}`);
+    return logo;
+  }
+
+  // ---- the ROM
+  function places(bios) {
+    const move = MOVE[bios.length], found = {};
+    for (const [name, [base, code, size]] of Object.entries(PLACES)) {
+      const at = base + (move || 0);
+      if (move === undefined || code.some((b, i) => bios[at + i] !== b)) throw Error("no logo found; this needs BIOS 1.07 or 2.10");
+      found[name] = [at + code.length, size];
+    }
+    return {found, move};
+  }
+  function read(bios) {
+    const {found, move} = places(bios), word = at => bios[at] | bios[at + 1] << 8, count = word(found.letters[0]), letters = [];
+    if (count < 1 || count > LETTERS) throw Error("the logo in this BIOS is damaged");
+    for (let i = 0; i < count; i++) {
+      let at = word(POINTERS + move + 2 * i);
+      const corners = bios[at++], points = Array.from({length: corners}, (_, j) => [0, 1, 2].map(k => signed(bios[at + 3 * j + k])));
+      const t = TABLE + move + 4 * i;
+      letters.push({x: signed(bios[t + 2]), z: signed(bios[t + 3]),
+        faces: Array.from({length: corners >> 2}, (_, j) => [bios[at + corners * 3 + j], points.slice(4 * j, 4 * j + 4)])});
+    }
+    const p = PALETTE + move, colors = {sides: word(p + 2), top: word(p + 4), front: word(p + 6)};
+    for (const name of ["bottom", "back"]) colors[name] = word(found[name][0]);
+    return check({letters, colors});
+  }
+  const room = letters => ({used: letters.reduce((n, l) => n + l.faces.length, 0), of: Math.floor((SPACE - letters.length) / 13)});
+  function sizes(logo) {
+    const faces = logo.letters.map(l => l.faces.length), most = Math.max(...faces), sum = l => l.reduce((a, b) => a + b, 0);
+    if (!faces.length || faces.length > LETTERS) throw Error(`the logo can have 1 to ${LETTERS} characters, not counting spaces`);
+    const {used, of} = room(logo.letters);
+    if (used > of) throw Error(`these letters need ${used} faces and there is room for ${of}. Use fewer letters, or simpler ones such as I, L and T`);
+    for (const list of [faces.map(n => 200 * ((n >> 3) + 1)), faces.map(n => 25 * n + 2)])
+      if (most <= 63 && RAM_START + 25 * most + 2 <= RAM_END - sum(list)) return {used: sum(faces.map(n => 13 * n + 1)), list};
+    throw Error("one letter has too many faces");
+  }
+  function write(bios, logo) {               // the BIOS with this logo, its checksum repaired
+    const {used, list} = sizes(logo), {found, move} = places(bios), out = bios.slice(), n = logo.letters.length, models = MODELS + (move ? 0x30 : 0);
+    const word = (at, v) => { out[at] = v; out[at + 1] = v >> 8; };
+    const put = (name, v) => { const [at, size] = found[name]; out[at] = v; if (size > 1) out[at + 1] = v >> 8; };
+    put("letters", n); put("letters2", 2 * n); put("letters4", 4 * n); put("letters4b", 4 * n);
+    out.fill(255, models, models + SPACE);
+    let ram = RAM_END, at = models + used;
+    logo.letters.forEach(({x, z, faces}, i) => {
+      ram -= list[i];
+      const t = TABLE + move + 4 * i;
+      word(t, ram); out[t + 2] = x; out[t + 3] = z;
+      const data = [4 * faces.length, ...faces.flatMap(f => f[1].flat()), ...faces.map(f => f[0])];
+      at -= data.length;                     // the last letter comes first
+      data.forEach((b, j) => out[at + j] = b);
+      word(POINTERS + move + 2 * i, at);
+    });
+    [0, ...COLORS.slice(0, 3).map(c => logo.colors[c])].forEach((v, i) => word(PALETTE + move + 2 * i, v));
+    for (const name of COLORS.slice(1)) put(name, logo.colors[name]);
+    return Bios.fixChecksum(out);
+  }
+
+  // ---- letters
+  function outline(pieces) {                 // the edges of all pieces, without the parts where two pieces touch
+    const edges = pieces.flatMap(p => p.map((q, i) => [q, p[(i + 1) % 4]])), out = [];
+    for (const [a, b] of edges) {
+      const dx = b[0] - a[0], dy = b[1] - a[1], length = dx * dx + dy * dy;
+      let parts = [[0, 1]];
+      for (const [c, d] of edges) {
+        if ((d[0] - c[0]) * dx + (d[1] - c[1]) * dy >= 0) continue;
+        if ([c, d].some(q => Math.abs((q[0] - a[0]) * dy - (q[1] - a[1]) * dx) > 1e-4)) continue;
+        const [hi, lo] = [c, d].map(q => ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / length);
+        parts = parts.flatMap(([u, v]) => [[u, Math.min(v, lo)], [Math.max(u, hi), v]].filter(([s, e]) => e - s > 1e-4));
+      }
+      for (const [s, e] of parts) out.push([[a[0] + s * dx, a[1] + s * dy], [a[0] + e * dx, a[1] + e * dy]]);
+    }
+    const joinOne = () => {                  // one edge of two that continue each other
+      for (let i = 0; i < out.length; i++) for (let j = 0; j < out.length; j++) {
+        const [a, b] = out[i], [c, d] = out[j];
+        if (i !== j && Math.abs(b[0] - c[0]) + Math.abs(b[1] - c[1]) < 1e-4 && Math.abs((b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])) < 1e-4) {
+          out[i] = [a, d];
+          out.splice(j, 1);
+          return true;
+        }
+      }
+      return false;
+    };
+    while (joinOne());
+    return out;
+  }
+  function glyph(char) {
+    const pieces = FONT[char].split(";").map(text => {
+      let v = text.trim().split(/\s+/).map(Number);
+      if (v.length === 4) v = [v[0], v[1], v[2], v[1], v[2], v[3], v[0], v[3]];
+      return [0, 2, 4, 6].map(i => [v[i], v[i + 1]]);
+    });
+    return {pieces, width: Math.max(...pieces.flat().map(q => q[0]))};
+  }
+  function solid(pieces, width, scale, depth) {
+    const at = (q, z) => [even((q[0] - width / 2) * scale) + 0, even((q[1] - 5) * 4) + 0, z], left = f => f[1].reduce((n, q) => n + q[0], 0);
+    const sides = outline(pieces).map(([a, b]) => [Math.abs(b[0] - a[0]) * scale > Math.abs(b[1] - a[1]) * 4 ? TOP : SIDES,
+      [at(a, depth), at(a, -depth), at(b, -depth), at(b, depth)]]).sort((f, g) => left(g) - left(f));
+    return [...sides, ...pieces.map(p => [FRONT, p.map(q => at(q, depth))]), ...pieces.map(p => [FRONT, [...p].reverse().map(q => at(q, -depth))])];
+  }
+  function fromText(text, colors) {
+    text = text.trim().toUpperCase();
+    const bad = [...new Set(text)].filter(c => c !== " " && !Object.hasOwn(FONT, c)).sort();
+    if (bad.length || !text) throw Error(`${text ? "cannot draw " + bad.join(" ") : "type a word"}; there are A-Z, 0-9 and ! - . +`);
+    const count = text.replaceAll(" ", "").length, shapes = [];
+    if (count > LETTERS) throw Error(`the logo can have ${LETTERS} characters, not counting spaces; this has ${count}`);
+    let right = 0;
+    for (const c of text) {
+      if (c === " ") { right += 4; continue; }
+      const {pieces, width} = glyph(c);
+      shapes.push([right + width / 2, pieces, width]);
+      right += width + 1;
+    }
+    const total = right - 1, scale = Math.min(4, 204 / total);
+    return {letters: shapes.map(([middle, pieces, width], i) => {
+      const t = count > 1 ? i / (count - 1) : .5;
+      return {x: even((middle - total / 2) * scale / 2) + 4, z: even(6 * t - 3) + 0, faces: solid(pieces, width, scale, 4 + even(12 * t))};
+    }).reverse(), colors: {...colors}};
+  }
+
+  // ---- drawing
+  const divide = (a, b) => Math.trunc(a / b) + 0;
+  const rounded = (v, by) => { const q = divide(v, by); return q + divide(2 * (v - q * by), by); };
+  function view(logo, turn) {
+    const sin = SINE[turn % 36], cos = SINE[(turn + 9) % 36], out = [];
+    for (const l of logo.letters) for (const [color, corners] of l.faces) {
+      const p = corners.map(([x, y, z]) => {
+        x = divide(x, 2) + l.x; y = divide(y, 2); z = divide(z, 2) + l.z;
+        return [x * 100, y * cos - z * sin, y * sin + z * cos];
+      });
+      const [a, b] = [0, 1].map(i => p[i + 1].map((q, k) => q - p[i][k]));
+      if (a[1] * b[2] - a[2] * b[1] + (a[2] * b[0] - a[0] * b[2]) - 2 * (a[0] * b[1] - a[1] * b[0]) < 0)
+        out.push([color, p.map(([x, y, z]) => { const far = rounded(z, 200); return [rounded(x, 100) + far + ORIGIN[0], rounded(y, 100) + far + ORIGIN[1]]; })]);
+    }
+    return out;
+  }
+  function edge(a, b) {                      // the way the BIOS draws a polygon's edges
+    if (a[1] > b[1]) [a, b] = [b, a];
+    const dx = Math.abs(b[0] - a[0]), dy = b[1] - a[1], way = b[0] > a[0] ? 1 : -1, out = [];
+    if (dx <= dy) for (let i = 0; i <= dy; i++) out.push([dy ? a[0] + way * Math.floor((2 * i * dx + dy) / (2 * dy)) : a[0], a[1] + i]);
+    else for (let i = 0; i <= dx; i++) out.push([a[0] + way * i, a[1] + Math.floor((2 * i * dy + dx) / (2 * dx))]);
+    return out;
+  }
+  function picture(logo, turn) {             // color numbers, the same to the dot as on the screen
+    const rows = Array.from({length: HEIGHT}, () => new Uint8Array(WIDTH));
+    for (const [color, p] of view(logo, turn)) {
+      const spans = new Map();
+      p.forEach((q, i) => { for (const [x, y] of edge(q, p[(i + 1) % 4])) { const s = spans.get(y); if (s) { s[0] = Math.min(s[0], x); s[1] = Math.max(s[1], x); } else spans.set(y, [x, x]); } });
+      for (const [y, [from, to]] of spans) if (y >= 0 && y < HEIGHT) for (let x = Math.max(0, from); x <= Math.min(WIDTH - 1, to); x++) rows[y][x] = color;
+    }
+    return rows;
+  }
+  const paletteAt = ({colors: c}, turn) => [0, c.sides, turn >= 3 && turn < 21 ? c.bottom : c.top, turn >= 12 && turn < 30 ? c.back : c.front];
+
+  // ---- files
+  const list = v => Array.isArray(v) ? `[${v.map(list).join(", ")}]` : String(v);
+  const toJson = logo => `{\n "colors": {${Object.entries(logo.colors).map(([k, v]) => `"${k}": ${v}`).join(", ")}},\n "letters": [\n`
+    + logo.letters.map(l => `  {"x": ${l.x}, "z": ${l.z}, "faces": [\n${l.faces.map(f => "   " + list(f)).join(",\n")}\n  ]}`).join(",\n") + "\n ]\n}\n";
+  function fromJson(text) {
+    let logo;
+    try {
+      const d = JSON.parse(text);
+      logo = {letters: d.letters.map(l => ({x: l.x, z: l.z, faces: l.faces.map(([c, p]) => [c, p.map(q => [...q])])})), colors: {...d.colors}};
+    } catch (e) { throw Error("this is not a logo saved here or by logo.py"); }
+    return check(logo);
+  }
+  function toObj(logo) {
+    const out = ["# Mindset logo"];
+    let n = 1;
+    [...logo.letters].reverse().forEach((l, i) => {
+      out.push(`o letter${i + 1}`);
+      for (const [color, p] of l.faces) {
+        for (const [x, y, z] of p) out.push(`v ${x / 2 + l.x} ${-y / 2} ${z / 2 + l.z}`);
+        out.push(`usemtl ${COLORS[color - 1]}`, `f ${n} ${n + 1} ${n + 2} ${n + 3}`);
+        n += 4;
+      }
+    });
+    return out.join("\n") + "\n";
+  }
+  function lzw(data, least) {
+    const clear = 1 << least, end = clear + 1, out = [];
+    let acc = 0, have = 0, codes = new Map(), bits = least + 1, word = null, size = end + 1;
+    const put = code => { acc |= code << have; have += bits; while (have >= 8) { out.push(acc & 255); acc >>= 8; have -= 8; } };
+    put(clear);
+    for (const i of data) {
+      const key = word * 256 + i;
+      if (word === null) word = i;
+      else if (codes.has(key)) word = codes.get(key);
+      else {
+        put(word);
+        if (size < 4096) { codes.set(key, size); if (size === 1 << bits) bits++; size++; }
+        else { put(clear); codes = new Map(); bits = least + 1; size = end + 1; }
+        word = i;
+      }
+    }
+    if (word !== null) put(word);
+    put(end);
+    if (have) out.push(acc & 255);
+    return out;
+  }
+  function toGif(logo) {                     // the whole turn, three times as large
+    const colors = [], two = n => [n & 255, n >> 8], frames = [];
+    for (let turn = 0; turn < VIEWS; turn++) {
+      const at = paletteAt(logo, turn).map(w => { const c = rgb(w).join(); if (!colors.includes(c)) colors.push(c); return colors.indexOf(c); });
+      frames.push(picture(logo, turn).flatMap(row => { const wide = Array.from(row).flatMap(c => [at[c], at[c], at[c]]); return [...wide, ...wide, ...wide]; }));
+    }
+    const bits = Math.max(2, 32 - Math.clz32(colors.length - 1)), w = two(WIDTH * 3), h = two(HEIGHT * 3), map = colors.flatMap(c => c.split(",").map(Number));
+    while (map.length < 3 << bits) map.push(0);
+    const out = [[0x47, 0x49, 0x46, 0x38, 0x39, 0x61, ...w, ...h, 0xF0 | bits - 1, 0, 0, ...map, 0x21, 0xFF, 11, ...Array.from("NETSCAPE2.0", c => c.charCodeAt(0)), 3, 1, 0, 0, 0]];
+    for (const f of frames) {
+      const body = lzw(f, bits);
+      out.push([0x21, 0xF9, 4, 4, 10, 0, 0, 0, 0x2C, 0, 0, 0, 0, ...w, ...h, 0, bits]);
+      for (let i = 0; i < body.length; i += 255) { const part = body.slice(i, i + 255); out.push([part.length], part); }
+      out.push([0]);
+    }
+    return Bios.join([...out, [0x3B]]);
+  }
+  return {VIEWS, WIDTH, HEIGHT, COLORS, STANDARD, FONT, rgb, word, read, write, room, sizes, fromText, picture, paletteAt, toJson, fromJson, toObj, toGif};
+})();
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const say = (words, bad) => { $("status").textContent = words; $("status").className = bad ? "bad" : "soft"; };
+const attempt = work => { try { work(); } catch (e) { say(e.message[0].toUpperCase() + e.message.slice(1), true); } };
+function save(data, name) {
+  const url = URL.createObjectURL(new Blob([data])), a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  say(`Saved ${name}`);
+}
+async function readAll(files) {
+  if (files.some(f => f.size > 0x100000)) throw Error("this is too big for a ROM");
+  return Promise.all(files.map(async f => ({name: f.name, data: new Uint8Array(await f.arrayBuffer())})));
+}
+// "Try it": emulator.html opens in its own tab, finds the ROM in this browser's storage and does not keep it
+function tryIt(data) {
+  const text = btoa(Array.from(data, b => String.fromCharCode(b)).join(""));
+  try {
+    localStorage.setItem("mindset-try", JSON.stringify({name: "boot.rom", data: text, at: Date.now(), rom: true}));
+  } catch (e) { throw Error("This browser cannot hand it over. Save the ROM and open it in the Mindset Emulator"); }
+  if (!window.open("emulator.html#try", "mindset-emulator")) {
+    localStorage.removeItem("mindset-try");
+    throw Error("The browser blocked the new tab. Allow pop-ups for this page and try again");
+  }
+  say("The changed BIOS is in the emulator, in the other tab");
+}
+const NAMES = {front: "Front", back: "Back", top: "Top", bottom: "Bottom", sides: "Sides"};
+let rom = null, base = "boot", logo = null, turn = 0, timer = 0, title = "logo";     // title: for file names
+const g = $("screen").getContext("2d");
+const css = word => "#" + Logo.rgb(word).map(v => v.toString(16).padStart(2, "0")).join("");
+const colorWord = text => Logo.word(...[1, 3, 5].map(i => parseInt(text.slice(i, i + 2), 16)));
+
+function draw() {
+  const colors = Logo.paletteAt(logo, turn).map(Logo.rgb), image = g.createImageData(Logo.WIDTH, Logo.HEIGHT);
+  Logo.picture(logo, turn).forEach((row, y) => row.forEach((c, x) => image.data.set([...colors[c], 255], 4 * (y * Logo.WIDTH + x))));
+  g.putImageData(image, 0, 0);
+  $("turn").value = turn;
+}
+function play(on) {
+  clearInterval(timer);
+  timer = on ? setInterval(() => { turn = (turn + 1) % Logo.VIEWS; draw(); }, 100) : 0;
+  $("play").textContent = on ? "Stop" : "Turn it";
+}
+function use(next, name) {                   // a logo that is fine to draw; it may still be too big for the ROM
+  logo = next; title = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "logo";
+  const {used, of} = Logo.room(logo.letters);
+  let fits = "";
+  try { Logo.sizes(logo); } catch (e) { fits = e.message; }
+  $("room").textContent = fits ? `Too big for the BIOS: ${fits}.` : `It is made of ${used} flat faces. The BIOS has room for ${of}.`;
+  for (const id of ["save", "try"]) $(id).disabled = !!fits || id === "try" && rom && rom.length === Bios.biosOf(rom).length;
+  for (const c of Object.keys(NAMES)) $("color-" + c).value = css(logo.colors[c]);
+  draw();
+}
+function typed() {
+  attempt(() => { use(Logo.fromText($("text").value, logo ? logo.colors : Logo.STANDARD), $("text").value); say(""); });
+}
+async function openFiles(files) {
+  try {
+    const all = await readAll(files);
+    if (all.length === 1 && /\.json$/i.test(all[0].name)) {
+      use(Logo.fromJson(new TextDecoder().decode(all[0].data)), all[0].name.replace(/\.[^.]*$/, ""));
+      $("text").value = "";
+      return say(`This is ${all[0].name}`);
+    }
+    const data = Bios.open(all), bios = Bios.biosOf(data);
+    Logo.read(bios);                         // is there a logo to replace?
+    rom = data; base = all.length > 1 ? "boot" : all[0].name.replace(/\.[^.]*$/, "");
+    const single = rom.length === bios.length;
+    $("which").textContent = `${all.length > 1 ? "Your chips" : all[0].name}: BIOS ${Bios.version(bios) || "of an unknown version, but with a logo"}. ${single ? "This is the BIOS alone; an emulator needs a whole boot.rom. " : ""}The logo above goes into a copy of it.`;
+    $("save").textContent = single ? "Save BIOS (.bin)" : "Save boot.rom";
+    $("own").hidden = $("made").hidden = false;
+    use(logo, title);
+    say("Your ROM is open");
+  } catch (e) { say(`${files.length > 1 ? "These files do not work" : files[0].name}: ${e.message}`, true); }
+}
+function result() {
+  const bios = Bios.biosOf(rom);
+  return Bios.join([Logo.write(bios, logo), rom.subarray(bios.length)]);
+}
+for (const [id, name] of Object.entries(NAMES)) {
+  const label = document.createElement("label"), input = document.createElement("input");
+  input.type = "color"; input.id = "color-" + id;
+  input.oninput = () => { logo.colors[id] = colorWord(input.value); draw(); };
+  input.onchange = () => { input.value = css(logo.colors[id]); };     // the nearest of the 512 colors
+  label.append(input, name);
+  $("colors").append(label);
+}
+$("text").oninput = typed;
+$("standard").onclick = () => { logo.colors = {...Logo.STANDARD}; use(logo, title); };
+$("play").onclick = () => play(!timer);
+$("turn").oninput = () => { play(false); turn = Number($("turn").value); draw(); };
+$("own").onclick = () => attempt(() => { use(Logo.read(Bios.biosOf(rom)), base + "-logo"); $("text").value = ""; say("This is the logo in your ROM"); });
+$("gif").onclick = () => attempt(() => save(Logo.toGif(logo), title + ".gif"));
+$("obj").onclick = () => attempt(() => save(Logo.toObj(logo), title + ".obj"));
+$("json").onclick = () => attempt(() => save(Logo.toJson(logo), title + ".json"));
+$("save").onclick = () => attempt(() => save(result(), `${base}-${title}${rom.length === Bios.biosOf(rom).length ? ".bin" : ".rom"}`));
+$("try").onclick = () => attempt(() => tryIt(result()));
+typed();
+play(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => { const files = [...e.target.files]; e.target.value = ""; if (files.length) openFiles(files); };
+for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
+  e.preventDefault();
+  document.querySelector("main").classList.toggle("over", type === "dragover");
+  if (type === "drop" && e.dataTransfer.files.length) openFiles([...e.dataTransfer.files]);
+});
+</script>
+</body>
+</html>

@@ -54,7 +54,7 @@ No emulator comes with the Mindset's ROMs, and we cannot give them to you. All t
 1.7_lo.u60   1.7_hi.u59   253002-001.u17   253006-001.u16   kbd_v3.0.bin
 ```
 
-**MAME** wants the five files. **Mindset_Rust** and the **MiSTer core** want them joined into one `boot.rom`. For BIOS 1.07, [`bootrom.py`](../tools/README.md) does that and checks the parts. For the Mindset II, use the short Python program on the [MiSTer core's ROM page](https://github.com/thePublicer/Mindset_MiSTer/blob/master/docs/ROM_AND_STORAGE.md#rom-setup-bootrom). The [ROM page](resources-and-preservation.md#firmware-rom-set--bootrom-assembly) has the sizes and checksums.
+**MAME** wants the five files. **Mindset_Rust** and the **MiSTer core** want them joined into one `boot.rom`. The [BIOS Workshop](https://thepublicer.github.io/mindset_computer_doc/tools/biosworkshop.html) does that in your browser and checks the parts; for BIOS 1.07, so does [`bootrom.py`](../tools/README.md). For the Mindset II, there is also a short Python program on the [MiSTer core's ROM page](https://github.com/thePublicer/Mindset_MiSTer/blob/master/docs/ROM_AND_STORAGE.md#rom-setup-bootrom). The [ROM page](resources-and-preservation.md#firmware-rom-set--bootrom-assembly) has the sizes and checksums.
 
 A `boot.rom` of 38 KB is a Mindset, one of 70 KB is a Mindset II. The emulators choose the machine by the size.
 
@@ -118,7 +118,7 @@ Without `--save-disks`, what a program writes to a disk is gone when you leave. 
 | Sound, also the stereo module, and its notes as a MIDI file | External picture (genlock), composite colors |
 | Mouse, game controllers, the arrow keys as a joystick, buttons to touch on a phone | Go on while the page is in the background |
 
-**Try it** in the other [browser tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html) brings your picture, sprite, level, font, sound or cartridge here with one click. If the emulator is open already, the Mindset restarts with the new program.
+**Try it** in the other [browser tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html) brings your picture, sprite, level, font, sound or cartridge here with one click. If the emulator is open already, the Mindset restarts with the new program. A changed BIOS from the BIOS Workshop or the Logo Editor is only borrowed: your own ROM and settings come back when you reload the page.
 
 A **disk** from the Disk Builder goes into drive A if it starts by itself. Otherwise it goes into drive B, and you need your own MS-DOS disk in drive A. When MS-DOS waits for a command, type `B:`, and then the program's name. A program from an earlier **Try it** is taken out of cartridge slot 1.
 

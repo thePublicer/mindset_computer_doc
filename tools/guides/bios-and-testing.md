@@ -21,6 +21,18 @@ You need your own ROM dump, version 1.07 (M1001) or 2.10 (Mindset II). Choose an
 - **`cartstart`** (2.10 only): lets cartridges that begin with `RB` or `XB` [start early](../../docs/bios-walkthrough.md#what-changed-in-210), as 2.10 intends. Without it they hang the machine. Other cartridges start as before.
 - **`columns`** (1.07 only): PC programs that read the number of columns as two bytes get 80 instead of 848, so `LIST` no longer draws garbled text. BIOS 1.07 keeps its own screen mode in the [second byte](../../docs/memory-and-ports.md#bios-data-at-0040h). The patch moves it to `0040:006A`. A Mindset program that reads the mode from there directly would get 0. It should ask with `INT EFh`, `AH=01h`.
 
+### BIOS Workshop in the browser
+
+[**Open the BIOS Workshop**](https://thepublicer.github.io/mindset_computer_doc/tools/biosworkshop.html) for the same without Python. Your ROM stays on your computer, and the page contains none.
+
+1. Open your `boot.rom`, or all files read from single chips together. Their order does not matter. The two BIOS chips alone will do as well.
+2. Read what it says about the file: version, checksum, and whether anything is damaged.
+3. Tick the changes you want. Untick one to take it out again.
+4. Click `Try it` to start the new BIOS in the [browser emulator](../../docs/emulator-guide.md#in-the-browser). It is not kept there: reload that page to get your own ROM back.
+5. Save it as a `boot.rom`, or as files for the chips. In the ZIP file, `bios_lo.bin` holds the even bytes and `bios_hi.bin` the odd ones.
+
+If the version is unknown, there are no changes to choose. If the checksum is wrong too and you did not edit the file, read the chips again. Saving repairs the checksum, but not the damage.
+
 ### The boot menu
 
 ```
@@ -52,10 +64,18 @@ The logo is not stored as a picture. The BIOS holds a small 3D model of each let
 
 - **Your own text** can have 7 characters: A–Z, 0–9 and `! - . +`. Letters with many edges, such as B, R and S, take more room; if seven of them do not fit, you get a message. `--front`, `--top`, `--sides`, `--bottom` and `--back` set the colors, for example `--front ff8000`.
 - **Your own shapes**: extract to `.json`, change the numbers, and give that file to `make` or `replace`. Each letter has a position and a list of four-cornered faces. Faces are drawn in the order listed, so put the front ones last.
-- The other BIOS functions stay as they are and the checksum is repaired. Apply the patches *before* the logo; `biospatch.py` does not recognize a BIOS with another logo.
+- The other BIOS functions stay as they are and the checksum is repaired. You can apply the patches before or after the logo.
 - To see it, start the new ROM without a disk or cartridge. `biospatch.py split` makes the two EPROM files for a real machine.
 
 The original logo belongs to its owners, like the rest of the ROM. The letters for your own text are drawn by the tool.
+
+### Logo Editor in the browser
+
+[**Open the Logo Editor**](https://thepublicer.github.io/mindset_computer_doc/tools/logoeditor.html), type a word and watch it turn. You need no ROM for that. Click a color to change it; the Mindset has 512, so you get the nearest one.
+
+- Save the turning word as a GIF, as a 3D model (`.obj`), or as `.json` to change it later. `logo.py` reads the same `.json`.
+- To put it into a BIOS, open your own `boot.rom`. Then `Try it` starts it in the browser emulator, and `Save boot.rom` saves a copy with your logo. Take disks and cartridges out of the emulator, or it starts from them.
+- `Show the logo in it` shows the logo of the ROM you opened, so you can save that too.
 
 ## Saved settings
 

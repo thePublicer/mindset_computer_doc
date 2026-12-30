@@ -8,7 +8,7 @@ Run any command-line tool with `--help` for its options.
 
 ## In the browser
 
-**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, BASIC editor, PC program checker, cartridge builder, disk builder and an emulator to try the results. **Try it** in a tool shows your work on an emulated Mindset at once. There is nothing to install, and your files stay on your computer.
+**[Open the browser tools online](https://thepublicer.github.io/mindset_computer_doc/tools/start.html)**: picture converter, sprite, level and font editors, sound playground, BASIC editor, PC program checker, cartridge builder, disk builder, BIOS and logo tools, and an emulator to try the results. **Try it** in a tool shows your work on an emulated Mindset at once. There is nothing to install, and your files stay on your computer.
 
 They also work offline: open `start.html` from your copy of this folder.
 
@@ -131,7 +131,9 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | Tool | What it does |
 | :--- | :--- |
 | [`biospatch.py`](biospatch.py) | Fix flaws in the BIOS, add a boot menu, and repair the checksum |
+| [`biosworkshop.html`](biosworkshop.html) | The same in a web browser: check your ROM, choose fixes, try the new BIOS, and join or split files of the chips ([how](guides/bios-and-testing.md#bios-workshop-in-the-browser)) |
 | [`logo.py`](logo.py) | Take the turning MINDSET logo out of your BIOS as a GIF or 3D model, or put in your own |
+| [`logoeditor.html`](logoeditor.html) | The same in a web browser: type a word and watch it turn ([how](guides/bios-and-testing.md#logo-editor-in-the-browser)) |
 | [`bootrom.py`](bootrom.py) | Build, CRC-check and split `boot.rom` from your own ROM dumps |
 | [`nvram.py`](nvram.py) | Show and change the settings a Mindset remembers, such as boot order and screen position |
 | [`makegames.py`](makegames.py) | The three games of the tutorials as cartridges, programs and a floppy that starts by itself |

@@ -475,7 +475,7 @@ function save(data, name) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   say(`Saved ${name}`);
 }
-async function open(file) {
+async function openFiles(file) {
   try {
     if (/\.(zip|7z|lzh|arc)$/i.test(file.name)) throw Error("Unpack the archive first, then open the disk image in it");
     if (file.size > 0x400000) throw Error("This is too big for a floppy disk");
@@ -504,7 +504,7 @@ function tryIt({name, data}) {
   say("The disk is in drive A of the emulator, in the other tab");
 }
 $("open").onclick = () => $("file").click();
-$("file").onchange = e => { const file = e.target.files[0]; e.target.value = ""; if (file) open(file); };
+$("file").onchange = e => { const file = e.target.files[0]; e.target.value = ""; if (file) openFiles(file); };
 $("save").onclick = () => { save(made.data, made.name); say(`Saved ${made.name}`); };
 $("try").onclick = () => { try { tryIt(made); } catch (e) { say(e.message, true); } };
 $("boot").onclick = () => { save(Loader.disk(), "loader.img"); say("Saved loader.img"); };
@@ -514,7 +514,7 @@ for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e =
   if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
   e.preventDefault();
   document.querySelector("main").classList.toggle("over", type === "dragover");
-  if (type === "drop" && e.dataTransfer.files[0]) open(e.dataTransfer.files[0]);
+  if (type === "drop" && e.dataTransfer.files[0]) openFiles(e.dataTransfer.files[0]);
 });
 </script>
 </body>

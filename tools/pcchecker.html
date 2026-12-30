@@ -1097,7 +1097,7 @@ async function check(file, path) {
   if (!programs.length) return add({name: path}, () => { throw Error("there is no .COM or .EXE program on this disk"); });
   for (const [name, body] of programs) { add({name, from: path, data: body, disk}, () => Check.program(body, name)); await breathe(); }
 }
-async function open(files) {                 // [[file, path]]
+async function openFiles(files) {                 // [[file, path]]
   const todo = files.filter(([f]) => isProgram(f.name) || isDisk(f.name)), turn = ++busy;
   if (!todo.length) return say(files.some(([f]) => /\.(zip|7z|lzh|arc)$/i.test(f.name)) ? "Unpack the archive first, then open the programs in it" : "No .COM, .EXE, .IMG or .IMD file there", true);
   const before = results.length;
@@ -1139,7 +1139,7 @@ function tryIt(r) {
 }
 $("open").onclick = () => $("file").click();
 $("folder").onclick = () => $("dir").click();
-$("file").onchange = $("dir").onchange = e => { const list = Array.from(e.target.files, f => [f, f.webkitRelativePath || f.name]); e.target.value = ""; if (list.length) open(list); };
+$("file").onchange = $("dir").onchange = e => { const list = Array.from(e.target.files, f => [f, f.webkitRelativePath || f.name]); e.target.value = ""; if (list.length) openFiles(list); };
 $("clear").onclick = () => { busy++; results = []; $("list").replaceChildren(); $("list").hidden = true; $("drop").hidden = false; say(""); };
 $("copy").onclick = async () => {
   if (!results.length) return say("Open a program first", true);
@@ -1162,7 +1162,7 @@ for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, asy
   if (type !== "drop") return;
   const files = Array.from(e.dataTransfer.files, f => [f, f.name]);
   const entries = Array.from(e.dataTransfer.items || [], i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(x => x);
-  try { open(entries.some(x => x.isDirectory) ? (await Promise.all(entries.map(x => inside(x, "")))).flat() : files); } catch (err) { say(`Cannot read this: ${err.message}`, true); }
+  try { openFiles(entries.some(x => x.isDirectory) ? (await Promise.all(entries.map(x => inside(x, "")))).flat() : files); } catch (err) { say(`Cannot read this: ${err.message}`, true); }
 });
 </script>
 </body>

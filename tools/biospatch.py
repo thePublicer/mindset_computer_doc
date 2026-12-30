@@ -18,6 +18,11 @@ from disasm import bios_of
 from mindset import ToolError, run
 
 VERSIONS = {0x3D8445CE: "1.07 (M1001)", 0x82A211DB: "2.10 (Mindset II)"}
+# Where logo.py puts another logo: numbers of letters, colors, tables and models. Address and length.
+LOGO = {0x10000: [(0x1B32, 1), (0x1B5B, 1), (0x1B62, 2), (0x1BC9, 1), (0x1C48, 2), (0x1C58, 2),
+                  (0x1C68, 2), (0x1C78, 2), (0x1D2F, 50), (0x2080, 1762)]}
+LOGO[0x8000] = [(at + (0x30 if n == 1762 else 0x2C), n) for at, n in LOGO[0x10000]]
+NO_LOGO = {0xCEC72FB1: "1.07 (M1001)", 0x93B5D2C2: "2.10 (Mindset II)"}      # checksums with zeros there
 
 
 def word_sum(bios):
@@ -229,8 +234,17 @@ def original(bios):
     return fix_checksum(out)
 
 
+def without_logo(bios):
+    out = bytearray(bios)
+    for at, n in LOGO.get(len(out), []) + [(len(out) - 2, 2)]:
+        out[at:at + n] = bytes(n)
+    return bytes(out)
+
+
 def version(bios):
-    return VERSIONS.get(zlib.crc32(original(bios)))
+    """The version, also with patches or another logo."""
+    plain = original(bios)
+    return VERSIONS.get(zlib.crc32(plain)) or NO_LOGO.get(zlib.crc32(without_logo(plain)))
 
 
 def apply(bios, names):
