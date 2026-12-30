@@ -118,7 +118,7 @@ Chips with 8 bits use only even ports: the next register is 2 higher, not 1.
 | `8140–817F` | R/W | 8 | **Module 3**, Expansion Unit |
 | `8180–81BF` | R/W | 8 | **Module 4**, Expansion Unit |
 | `81C0–81FF` | R/W | 8 | **Module 5**, Expansion Unit |
-| `8200` | W | 8 | II: the BIOS writes 0 or 1 when the screen changes. Meaning not known for certain |
+| `8200` | W | 8 | II: which 64 KB of the video memory the display reads. 1 = from `B0000h`, as usual, 0 = from `A0000h`. Change it with [`INT EEh`, `AH=42h`](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii). Not checked on a real one |
 | `8280` | R/W | 8 | [System MCU](peripherals-and-storage.md): data (clock, settings, keyboard, lights) |
 | `8282` | R/W | 8 | System MCU: status when read, command when written |
 | `82A0` | R/W | 8 | [Sound chip](sound-processor.md): data |
@@ -211,10 +211,10 @@ To call the BIOS, see the [ROM BIOS Reference](bios-reference.md).
 | How | What |
 | :--- | :--- |
 | **Read from both BIOS versions** | The disassembled code was searched for its ports from `8000h` and its data at `0040h`. Every port that it uses is in the tables |
-| **Compared with [Mindset_Rust](emulator-guide.md#mindset_rust)** | The memory areas and the Mindset ports, except the three that only BIOS 2.10 uses. The emulator does not know these |
+| **Compared with [Mindset_Rust](emulator-guide.md#mindset_rust)** | The memory areas and the Mindset ports, except `82C0` and `82E0`, which only BIOS 2.10 uses. The emulator does not know these two. It has known `8200` since version 0.1.7 |
 | **Seen in Mindset_Rust** | The data at `0040h` under MS-DOS on both versions |
 | **From the 80186 manual** | `FF24`, `FF26`, `FF2E`, `FF36`, `FF54`, `FF5C` and `FFFE`, which the BIOS does not use |
-| **Not known** | What `8200`, `82C0` and `82E0` belong to |
+| **Not known** | What `82C0` and `82E0` belong to |
 | **Not tested** | A real Mindset |
 
 ## See Also

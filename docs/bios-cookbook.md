@@ -494,7 +494,7 @@ ms_up:  mov     bx,ms_box
 ms_box  dw      0EEEEh, 160,100, 4,4
 ```
 
-It leaves a line, like a pen. Bits 0 to 3 of `AL` and `AH` belong to the mouse itself: do not read them as directions. For a pointer that does not flicker, see [Sprites and the Mouse Pointer](sprites-and-pointer.md).
+It leaves a line, like a pen. Bits 0 to 3 of `AL` and `AH` belong to the mouse itself: do not read them as directions. If your game uses keys and mouse together, know that [the keyboard can lose keys](peripherals-and-storage.md#mouse--joystick-interfaces) while the mouse moves. For a pointer that does not flicker, see [Sprites and the Mouse Pointer](sprites-and-pointer.md).
 
 ---
 

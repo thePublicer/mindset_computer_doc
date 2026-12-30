@@ -21,7 +21,7 @@ While the Mindset II kept the same Intel **80186** CPU, Robert Brunner industria
 | **Video RAM (VRAM)** | **32 KB** (2 × 16 KB banks) | **128 KB** (**4×** Mindset I — supports 2 × 64 KB banks) |
 | **System ROM / BIOS** | **32 KB** (e.g., BIOS v1.07–v1.7; mask ROMs / VTI ROMs on VPS/PVGS) | **40 KB**, **BIOS v2.10** (shipped on `27256` EPROMs) |
 | **Primary High-Res Mode** | `640 × 400`, **2 colors**, single-buffered, interlaced (32,000 B) | `640 × 400`, **4 colors**, **double-buffered**, interlaced (64,000 B × 2 = 128,000 B) |
-| **Double Buffering** | Limited to 200-line modes ≤ 16 KB/frame (`320×200×2`, `320×200×4`, `640×200×2`) | Full **double buffering** at high resolution (`640×400×4` and lower-bandwidth modes) for smooth animation & rolling video titles |
+| **Double Buffering** | Limited to 200-line modes ≤ 16 KB/frame (`320×200×2`, `320×200×4`, `640×200×2`) | Full **double buffering** at high resolution (`640×400×4` and lower-bandwidth modes) for smooth animation & rolling video titles. [How a program gets `640×400×4`](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) |
 | **Color Palette** | 16 simultaneous colors from 512-color palette (TTL RGB limited to 16 RGBI colors on base `M1001`) | 16 simultaneous colors from 512-color palette over **analog RGB** & NTSC composite |
 | **RGB Video Output** | **TTL RGB** (digital RGBI) on `M1001` & `M1001-V`; analog RGB only on `M1001-S` & `M1001-VS` | **Analog RGB** standard (includes analog RGB cable; replaces TTL RGB port) |
 | **Genlock / Video Overlay** | Not built into base `M1001`; requires `M1001-V`/`VS` daughterboard or `M1011` Video Production Module | Requires external **Video Production Module (`M1011`)** (\$699) for genlock & external video keying |

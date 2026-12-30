@@ -160,6 +160,7 @@ It answers `INT 33h` like Microsoft's driver:
 - **It stops working** while a program has the timer interrupt for itself, or takes over the keyboard interrupt `INT 09h` without calling the BIOS. The [`joystick` patch](bios-and-testing.md#bios) should help with the second.
 - **Not there:** the blinking cursor as a pointer (function `0Ah` with `BX=1` gives the usual block), a light pen, and functions above `0Fh`. They change nothing.
 - It cannot tell whether a mouse is plugged in, and always says yes.
+- **Keys can get lost** if you type while the mouse moves without a rest. That is [the keyboard's own fault](../../docs/peripherals-and-storage.md#mouse--joystick-interfaces), and it happens without the driver too.
 
 ## Screen driver for GEM
 

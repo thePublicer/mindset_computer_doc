@@ -125,7 +125,7 @@ The complete list, with sources: [**Full Specifications**](docs/specifications.m
 | **Video RAM (VRAM)** | **32 KB** dual-ported frame buffer (`0xB8000–0xBFFFF`), organized as two 16 KB banks for double buffering or one 32 KB frame buffer (128 KB on Mindset II) |
 | **System ROM (BIOS)** | **32 KB** (`0xF8000–0xFFFFF`), interleaved lo/hi EPROMs (`1.7_lo.u60` + `1.7_hi.u59`) |
 | **Graphics Processors** | Custom VLSI **VDP** (Video Display Processor, `14.318181 MHz` dot clock) + Custom VLSI **GCP** (Graphics Co-Processor bus-master BitBLT engine) |
-| **Graphics Modes** | Native: `320×200` (2, 4, or 16 colors), `640×200` (2 or 4 colors), `320×400` (4 colors, interlaced), `640×400` (2 colors, interlaced); IBM CGA-compatible 40/80-col text and `320×200×4` / `640×200×2` APA |
+| **Graphics Modes** | Native: `320×200` (2, 4, or 16 colors), `640×200` (2 or 4 colors), `320×400` (4 colors, interlaced), `640×400` (2 colors, interlaced; [4 colors on a Mindset II](docs/graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii)); IBM CGA-compatible 40/80-col text and `320×200×4` / `640×200×2` APA |
 | **Color Palette** | 16 simultaneous colors chosen from a **512-color** (3-3-3 RGB) TV/analog palette or 16-color RGBI TTL monitor palette, with per-entry genlock key bit |
 | **Video Outputs** | TTL RGB monitor (analog RGB on M1001-S/VS and Mindset II), NTSC Composite video, RF TV modulator, External Sync / Genlock port |
 | **Sound** | On-board **Custom Sound Processor** (Intel `i8042` @ 12.000 MHz + 8-bit multiplying DAC): 4-voice Music, 3-voice SFX/Noise, 6-voice Max Voice, or direct See-Through DAC; expandable via optional **Stereo Sound Module** (up to 12 voices stereo) |

@@ -216,7 +216,7 @@ Select function in register `AH`:
 | `18h` | Cartridge | **RAM Cart Read** | `AL` = slot, `BH` = file, `BL` = first block, `CL` = blocks, `ES:SI` → room. Out: `CX` = blocks read, `AX` = `0`, `1` no such file, `2` end of file |
 | `19h` | Cartridge | **RAM Cart Write** | The same, writes from `ES:SI` and makes the file longer. Out: `CX` = blocks written, `AX` = `0`, `1` no such file, `3` cartridge full |
 | `1Ah` | Cartridge | **RAM Cart Delete Block** | `AL` = slot, `BH` = file, `BL` = first block, `CL` = blocks (`0` = to the end). Later blocks move up. Out: `CX` = blocks deleted, `AX` as for `18h` |
-| `1Fh` | Input | **Joystick / Mouse I/O** | Out: `AL`/`AH` = Port A/B active-low switches (`0`..`5`: U/D/L/R/B1/B2); `BX`/`CX` = Port A `dX`/`dY`; `DX`/`SI` = Port B `dX`/`dY`. With a mouse in the port, bits `0`–`3` carry its movement and are all `0` at rest, so do not read them as directions |
+| `1Fh` | Input | **Joystick / Mouse I/O** | Out: `AL`/`AH` = Port A/B active-low switches (`0`..`5`: U/D/L/R/B1/B2); `BX`/`CX` = Port A `dX`/`dY`; `DX`/`SI` = Port B `dX`/`dY`. With a mouse in the port, bits `0`–`3` carry its movement and are all `0` at rest, so do not read them as directions. Bit `4` is its left button and bit `5` the right one, `0` = pressed. [Keys can get lost](peripherals-and-storage.md#mouse--joystick-interfaces) while it moves |
 | `20h` | System | **Get Module ID Table** | Out: `AX` = on-board CSP I/O addr (`0x8282`), `CX` = number of slots (always 6), `DX` = Slot 0 I/O base (`0x8080`), `ES:BX` → one byte for each slot, `0` = empty |
 | `21h` | System | **Set Power Off** | Powers down the Mindset system (keeps RTC trickle charge active) |
 | `22h` | System | **Set LEDs** | `AL` bit 0=Green LED, bit 1=Yellow LED (`1`=on, `0`=off) |

@@ -66,7 +66,9 @@ Both chips were made for Mindset, and no data sheet is known.
 | Question | What we have so far | Answered by |
 | :--- | :--- | :--- |
 | Does slow movement to the left or up get lost? | [The keyboard's own program](peripherals-and-storage.md#mouse--joystick-interfaces) loses about half of it in the emulator. How a real mouse counts is not known | Choice 6, with a mouse |
-| What are ports `8200`, `82C0` and `82E0` of the Mindset II? | BIOS 2.10 reads bit 0 of `82C0` in every picture and writes to `82E0` if it is 1. [All we know](memory-and-ports.md) | `Ports 82C0 and 8380` in choice 4 is a first step. A drawing of the Mindset II's main board would settle it |
+| Do keys get lost if you type while the mouse moves? | [The keyboard's own program](peripherals-and-storage.md#mouse--joystick-interfaces) forgets its queue after about 8 keys in the emulator. The mouse must not rest in between | Type at the prompt of MS-DOS with one hand and keep moving the mouse with the other. Does a wrong letter appear, or is one missing? |
+| Does port `8200` choose which half of the video memory the Mindset II shows? | [640×400 with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) depends on it. We know it from BIOS 2.10 and PC Paintbrush II, and the emulator was made to fit | PC Paintbrush II or our [GEM driver](gem-guide.md) `MINDC400` on a Mindset II. Are all lines there? A photo helps |
+| What are ports `82C0` and `82E0` of the Mindset II? | BIOS 2.10 reads bit 0 of `82C0` in every picture and writes to `82E0` if it is 1. [All we know](memory-and-ports.md) | `Ports 82C0 and 8380` in choice 4 is a first step. A drawing of the Mindset II's main board would settle it |
 | Do our results hold for the Mindset II at all? | BIOS 2.10 was only run in emulators, and one of them was made from the other | Choices 1 and 4 on a Mindset II |
 
 ---
@@ -106,6 +108,8 @@ Please copy old disks [before you use them](floppy-preservation.md).
 - **Speed of the graphics chip:** the speed guide, both emulators, and the advice on how many sprites fit into a picture.
 - **A failed accuracy test:** the test, the document it came from, and both emulators, which were changed to pass it.
 - **Slow mouse movement:** the emulator hides the loss today. If real mice do not lose anything, it can stop.
+- **Keys lost while the mouse moves:** the emulator hides this too.
+- **Port `8200`:** the emulator, and our GEM driver for the Mindset II.
 - **Bit 15 and the direction bit:** faster text and scrolling for new programs.
 
 ## See Also

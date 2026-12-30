@@ -73,6 +73,7 @@ Start with what you see. Each answer is short and leads to the page that knows m
 | `Shift` gives capitals although **`Caps Lock`** is on | Normal. Unlike on a PC, `Shift` does not turn them back into small letters |
 | **`Ctrl`+`Alt`+`Del`** does nothing | It is `Alt`+`Reset` here |
 | **Strange letters** when you move the mouse or joystick | Some PC programs take their data for keys. Unplug them, or use the [`joystick` patch](../tools/guides/bios-and-testing.md#bios) |
+| **Letters go missing**, or a wrong one appears, when you type while the mouse moves | [The keyboard forgets keys](peripherals-and-storage.md#mouse--joystick-interfaces) when it has too much to send. Let the mouse rest while you type. In Mindset_Rust, take version 0.1.8 or later |
 | The **mouse** does nothing | It needs a program that knows the Mindset's mouse, or a [driver for PC programs](pc-compatibility.md#if-a-pc-program-will-not-run). Try the other socket |
 | The **pointer** goes left and up more slowly than right and down | [The keyboard loses single steps](peripherals-and-storage.md#mouse--joystick-interfaces). Move the mouse a little faster |
 | **BASIC hangs at `BLOAD`** | It needs `POKE &H774,1` first. [Why](basic-guide.md#pictures-from-a-file) |
