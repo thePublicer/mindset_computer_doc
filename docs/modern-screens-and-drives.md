@@ -121,7 +121,8 @@ Images from other formats: the [Disk Builder](https://thepublicer.github.io/mind
 
 ## See Also
 
-- [A Replacement Keyboard](replacement-keyboard.md)
+- [A Replacement Keyboard](replacement-keyboard.md), [A Mouse or Joystick](mouse-and-joystick.md)
+- [Replacing the Power Supply](power-supply.md)
 - [Repair Guide](repair-guide.md)
 - [Floppy Preservation Guide](floppy-preservation.md)
 - [Reading the Schematics](schematics.md)

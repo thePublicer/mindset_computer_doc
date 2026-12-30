@@ -24,9 +24,9 @@ The System MCU is an **Intel `i8042` (UPI-41A)** running firmware `253002-001.u1
 
 The other pins are in [Reading the Schematics](schematics.md#the-system-mcu).
 
-### Battery-Backed System NVRAM & Real-Time Clock (32 Bytes)
+### System NVRAM & Real-Time Clock (32 Bytes)
 
-The System `i8042` maintains **32 bytes of trickle-charged / battery-backed configuration and RTC state** in internal `RAM[0x20–0x3F]` (retained as long as the unit stays plugged in on original hardware, or persisted in a 32-byte `.nvram` file in emulation/FPGA):
+The System `i8042` maintains **32 bytes of configuration and RTC state** in internal `RAM[0x20–0x3F]`. There is no battery: the chip runs on the *trickle charge* of the power supply, so they last as long as the power cord is in (or are kept in a 32-byte `.nvram` file in emulation/FPGA):
 
 | MCU RAM Addr | NVRAM Offset | Cmd | Contents / Default |
 | :---: | :---: | :---: | :--- |
@@ -93,6 +93,8 @@ Bit `8` of rows `K05` (`Caps Lock`) and `K09` (`Scroll Lock`) is sensed on `T1`.
 - **`SHIFT`** only shifts *up* (unlike IBM PC, holding `Shift` while `Caps Lock` is active does not shift letters back to lowercase).
 
 ### Mouse & Joystick Interfaces
+
+**Contacts of the sockets, and how to make your own mouse or joystick:** [A Mouse or Joystick for the Mindset Keyboard](mouse-and-joystick.md).
 
 - **Mouse**: Quadrature/encoder X and Y deltas are read nibble-by-nibble (`!src[15]`, `src[12]` selects axis `0=Y / 1=X`, `src[11]` selects nibble, buttons in bits `[5:4]`).
 - **Joystick**: Active-low 6-bit port (`!src[13]`): Up, Down, Left, Right, Button 1, Button 2.

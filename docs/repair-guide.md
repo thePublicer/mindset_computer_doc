@@ -12,7 +12,7 @@ Not sure that anything is broken? Look at the [Troubleshooting](troubleshooting.
 
 ## Safety First
 
-- **Do not open the power supply.** It works with mains voltage, and its parts hold a charge after you pull the plug. Even its fuse is not meant to be replaced, says the manual. If it is bad, replace the whole supply or have a professional look at it.
+- **Do not open the power supply.** It works with mains voltage, and its parts hold a charge after you pull the plug. Even its fuse is not meant to be replaced, says the manual. If it is bad, [replace the whole supply](power-supply.md) or have a professional look at it.
 - **The computer is never fully off while the cord is in.** The switch on the keyboard only works a relay. The supply keeps running, and one 5 V line (*trickle charge*) stays on. Pull the cord before you unplug a board, a chip or a module.
 - Wait **at least 5 seconds** between switching off and on.
 - Touch bare metal before you touch a chip, and keep chips in antistatic foam.
@@ -77,7 +77,7 @@ Clip the meter on while the cord is out, so that you cannot slip and cause a sho
 | All right, and `K1` clicks when you switch on | Fault on the main board |
 | All right, but no click | Keyboard cable, keyboard board, `U17` (reads the switch), or the main board, in this order |
 | Wrong | Pull the cord, unplug the power supply (`P8`) and measure at its plug |
-| Still wrong at the open plug | The power supply |
+| Still wrong at the open plug | The power supply. [What can replace it](power-supply.md) |
 | Right at the open plug | Something pulls the voltage down: look for a short circuit |
 
 **Looking for a short circuit:** with the cord out and `P8` unplugged, measure the resistance on the main board from pin 2 to pins 1, 3, 4 and 6. It should be high, or climb while you measure. **Zero is a short circuit.** Then take out one thing at a time and measure again: the fan (`J13`), the chips in sockets, the board for the modules, the board for the cartridges. If the short is gone, you have found the part. If it never goes, look on both sides of the board for metal bits and dried liquid.
@@ -284,7 +284,9 @@ Did you repair a Mindset? Please tell us in an [issue](https://github.com/thePub
 ## See Also
 
 - [Every Chip and What It Does](chips.md)
-- [A Replacement Keyboard](replacement-keyboard.md) and [Modern Screens and Drives](modern-screens-and-drives.md)
+- [Replacing the Power Supply](power-supply.md)
+- [A Replacement Keyboard](replacement-keyboard.md) and [A Mouse or Joystick](mouse-and-joystick.md)
+- [Modern Screens and Drives](modern-screens-and-drives.md)
 - [BIOS Walkthrough](bios-walkthrough.md)
 - [Hardware tester](../tools/guides/bios-and-testing.md#hardware-tester)
 - [Testing on a Real Mindset](real-mindset-testing.md)

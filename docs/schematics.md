@@ -172,7 +172,7 @@ The **red light** is connected to the power and nothing else. No program can swi
 ## See Also
 
 - [Every Chip and What It Does](chips.md)
-- [A Replacement Keyboard](replacement-keyboard.md), [Modern Screens and Drives](modern-screens-and-drives.md)
+- [A Replacement Keyboard](replacement-keyboard.md), [A Mouse or Joystick](mouse-and-joystick.md), [Replacing the Power Supply](power-supply.md), [Modern Screens and Drives](modern-screens-and-drives.md)
 - [Hardware Architecture](hardware-architecture.md)
 - [Memory and Port Map](memory-and-ports.md)
 - [Module Maker's Guide](module-guide.md)

@@ -40,8 +40,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: arduino/setup-arduino-cli@v2
-      - name: Compile the replacement keyboard
+      - name: Compile the replacement keyboard and the mouse
         run: |
           arduino-cli core update-index
           arduino-cli core install arduino:avr
           arduino-cli compile --warnings all -b arduino:avr:nano tools/arduino/mindset_keyboard
+          arduino-cli compile --warnings all -b arduino:avr:nano --output-dir build tools/arduino/mindset_mouse
+      - name: The part of the mouse program that has to be fast
+        run: ~/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-objdump -d build/mindset_mouse.ino.elf | sed -n '/<__vector_1>:/,/reti/p'

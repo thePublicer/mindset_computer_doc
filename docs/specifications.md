@@ -48,7 +48,7 @@ What each part uses, all from **M**:
 | Expansion Unit with all memory | 1000 mA | | | |
 | Each floppy drive | 600 mA | 250 mA, 650 mA while running | | |
 
-For modules and cartridges, see [Module Maker's Guide](module-guide.md#power) and [Cartridge Maker's Guide](cartridge-guide.md#the-connector). Where to measure: [Repair Guide](repair-guide.md#no-power).
+For modules and cartridges, see [Module Maker's Guide](module-guide.md#power) and [Cartridge Maker's Guide](cartridge-guide.md#the-connector). Where to measure: [Repair Guide](repair-guide.md#no-power). What can replace the supply: [Replacing the Power Supply](power-supply.md).
 
 ---
 

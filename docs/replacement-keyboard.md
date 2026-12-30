@@ -6,6 +6,8 @@ The power switch of a Mindset is on its keyboard. So **without a keyboard the co
 
 > **Nobody has built this for a real Mindset yet.** The wiring comes from [Mindset's drawings](schematics.md), and the program was tested with a pretended keyboard and in an emulator ([what exactly](#what-has-been-tested)). If you build it, measure every wire as described, and please [tell us](https://github.com/thePublicer/mindset_computer_doc/issues) how it went.
 
+**Is only the mouse missing?** Then see [A Mouse or Joystick for the Mindset Keyboard](mouse-and-joystick.md). It needs less.
+
 Is your keyboard only broken? Then see the [Repair Guide](repair-guide.md) and the [Chip Finder](https://thepublicer.github.io/mindset_computer_doc/tools/chipfinder.html) first. It has only a few chips.
 
 ---
@@ -171,6 +173,7 @@ They are those of the IBM PC, and these are different or new:
 
 ## See Also
 
+- [A Mouse or Joystick for the Mindset Keyboard](mouse-and-joystick.md)
 - [Modern Screens and Drives](modern-screens-and-drives.md)
 - [Repair Guide](repair-guide.md)
 - [Peripherals, MCUs & Storage](peripherals-and-storage.md#keyboard-mouse--joystick-mcu-i8749--6000-mhz)

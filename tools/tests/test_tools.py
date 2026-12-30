@@ -1328,6 +1328,81 @@ class ReplacementKeyboard(unittest.TestCase):
         self.assertLess(got[-1][0], 3600 + 120)                 # it stops soon after the hand does
 
 
+class SocketMouse(unittest.TestCase):
+    """The Arduino program for a PS/2 mouse, read by a pretended keyboard with the times of the original."""
+    @classmethod
+    def setUpClass(cls):
+        compiler = shutil.which("c++")
+        if not compiler:
+            raise unittest.SkipTest("no C++ compiler")
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.program = os.path.join(cls.folder.name, "sim")
+        subprocess.run([compiler, "-std=c++11", "-O2", "-Wall", "-Wextra", "-Werror", "-o", cls.program,
+                        os.path.join(TOOLS, "tests", "mouse_sim.cpp")], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def run_it(self, events, bit=80):
+        """Gives [(ms, buttons, x, y)] for the readings that kbd_v3.0 passes on, and the other lines."""
+        out = subprocess.run([self.program, str(bit)], input="\n".join("%d %s" % e for e in events), stdout=subprocess.PIPE,
+                             check=True, universal_newlines=True).stdout
+        passed, other, old = [], [], None
+        for line in out.splitlines():
+            if not line.startswith("="):
+                other.append(line)
+                continue
+            part = line.split()
+            v = [int(p, 16) for p in part[1:6]]
+            new = v[4] >> 4, v[0] & 15 | (v[1] & 15) << 4, v[2] & 15 | (v[3] & 15) << 4
+            if old and (new[0] != old[0] or any(b >> 4 != b & 15 or b != a for a, b in zip(old[1:], new[1:]))):
+                passed.append((float(part[6]), new[0]) + tuple(b - 256 * (b > 127) for b in new[1:]))
+            old = new
+        return passed, other
+
+    def test_no_step_is_lost(self):
+        for bit in (66, 80, 100):
+            rnd, events, sums = random.Random(bit), [(100, "K 1")], [0, 0]
+            for i in range(250):
+                step = rnd.choice([(-1, 0), (-1, -1), (17, 0), (rnd.randint(-3, 3), rnd.randint(-3, 3)), (rnd.randint(-40, 40), rnd.randint(-40, 40))])
+                sums = [a + b for a, b in zip(sums, step)]
+                events += [(400 + 20 * i, "X %d" % step[0]), (400 + 20 * i, "Y %d" % step[1])]
+            passed, _ = self.run_it(events + [(5800, "E")], bit)
+            self.assertEqual([sum(p[2] for p in passed), sum(p[3] for p in passed)], sums)
+
+    def test_slow_to_the_left(self):
+        passed, _ = self.run_it([(100, "K 1")] + [(400 + 20 * i, "X -1") for i in range(100)] + [(2600, "E")])
+        self.assertEqual(sum(p[2] for p in passed), -100)
+
+    def test_buttons(self):
+        passed, other = self.run_it([(100, "K 1"), (500, "B 1"), (700, "B 3"), (900, "B 2"), (1100, "B 0"), (1300, "E")])
+        self.assertEqual([p[1:] for p in passed], [(2, 0, 0), (0, 0, 0), (1, 0, 0), (3, 0, 0)])
+        self.assertTrue(all(0 <= p[0] - t < 50 for p, t in zip(passed, (500, 700, 900, 1100))))
+        self.assertEqual([o for o in other if o.startswith("mouse")][:4], ["mouse F0", "mouse E8", "mouse 02", "mouse EB"])
+        self.assertFalse([o for o in other if "BAD" in o])
+
+    def test_plugged_in_late(self):
+        """Pulling the mouse out lets go of the button. The light tells whether a mouse answers, also without a keyboard."""
+        passed, other = self.run_it([(0, "P 0"), (100, "K 1"), (1000, "P 1"), (1500, "B 1"), (1700, "P 0"), (2000, "E")])
+        self.assertEqual([p[1] for p in passed], [2, 3])
+        self.assertEqual([o.split()[1] for o in other if o.startswith("light")], ["1", "0"])
+        _, other = self.run_it([(1000, "E")])
+        self.assertEqual([o.split()[1] for o in other if o.startswith("light")], ["1"])
+
+    def test_guide(self):
+        """The contacts in the guide and in the program are the same."""
+        with open(os.path.join(TOOLS, "..", "docs", "mouse-and-joystick.md"), encoding="utf-8") as f:
+            guide = f.read()
+        with open(os.path.join(TOOLS, "arduino", "mindset_mouse", "mindset_mouse.ino"), encoding="utf-8") as f:
+            program = f.read()
+        self.assertIn("A0 to A3  Q0 to Q3 (socket 3, 4, 9, 5)", program)
+        names = dict((n, c) for c, n in re.findall(r"^\| (\d+) \| `(\w+)", guide, re.M))
+        wires = dict(re.findall(r"^\| `([AD]\d)` \| Mindset \**(\d+)", guide, re.M))
+        self.assertEqual(wires, {"A0": names["Q0"], "A1": names["Q1"], "A2": names["Q2"], "A3": names["Q3"], "A4": names["SW1"],
+                                 "A5": names["SW2"], "D2": names["HC"], "D8": names["SHL"], "D9": names["SXY"]})
+
+
 class ChipFinder(unittest.TestCase):
     """chipfinder.html and docs/chips.md must say the same."""
     @classmethod

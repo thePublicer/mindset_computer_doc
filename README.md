@@ -88,6 +88,8 @@ How the machine works, for looking things up.
 | [**Reading the Schematics**](docs/schematics.md) | Mindset's own circuit drawings: what each sheet shows, and what they tell about ports, interrupts, clocks and the module connector |
 | [**Every Chip and What It Does**](docs/chips.md) | 211 chips and other parts of the main board, Expansion Unit, keyboards and modules, what goes wrong without each, and which to suspect first |
 | [**A Replacement Keyboard**](docs/replacement-keyboard.md) | Use a PS/2 keyboard and mouse with an Arduino. Without a keyboard, a Mindset cannot be switched on |
+| [**A Mouse or Joystick**](docs/mouse-and-joystick.md) | The sockets of the keyboard, a PS/2 mouse with an Arduino, and how to wire a joystick |
+| [**Replacing the Power Supply**](docs/power-supply.md) | What it has to deliver, which modern ones could do it, and how to test one safely |
 | [**Modern Screens and Drives**](docs/modern-screens-and-drives.md) | HDMI converters and other screens, USB floppy emulators, and the plugs they need |
 | [**Memory and Port Map**](docs/memory-and-ports.md) | Every address on one page: memory, the BIOS data at `0040h`, all ports, and the hardware interrupts |
 | [**Graphics Subsystem (VDP & GCP)**](docs/graphics-vdp-gcp.md) | Video Display Processor (`0x8320–0x8323`), Graphics Co-Processor blitter (`0x8300–0x8301`), native & IBM display modes, VRAM layout, 9-bit TV / RGBI Monitor palette, genlock, VBlank/scanline interrupts, and 14-word blit packet format |

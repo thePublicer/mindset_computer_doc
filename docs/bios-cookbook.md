@@ -630,7 +630,7 @@ tm_end:
 clock   db      '00:00:00'
 ```
 
-The clock runs from a battery. If it has lost the time, `0Bh` returns `AH` = 1. MS-DOS has a clock of its own, which can differ.
+The clock runs as long as the power cord is in, also while the computer is switched off. There is no battery. If it has lost the time, `0Bh` returns `AH` = 1. MS-DOS has a clock of its own, which can differ.
 
 ---
 

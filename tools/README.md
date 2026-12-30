@@ -142,6 +142,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`results.html`](results.html) | Reads that file in a web browser: which open questions it answers, and how it compares with the emulators ([how](../docs/real-mindset-testing.md#4-send-the-results)) |
 | [`chipfinder.html`](chipfinder.html) | Search the chips of a Mindset in a web browser: what each one does, and which to suspect when something is wrong ([the list](../docs/chips.md)) |
 | [`arduino/mindset_keyboard`](arduino/mindset_keyboard/mindset_keyboard.ino) | Arduino program: a PS/2 keyboard and mouse for a Mindset without a keyboard ([how](../docs/replacement-keyboard.md)) |
+| [`arduino/mindset_mouse`](arduino/mindset_mouse/mindset_mouse.ino) | Arduino program: a PS/2 mouse for the socket of the Mindset keyboard ([how](../docs/mouse-and-joystick.md)) |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
 | [`emulator.html`](emulator.html) | Run cartridges and disks on a Mindset in a web browser, and record the music of a game as MIDI. It needs your own ROM files ([how](../docs/emulator-guide.md#in-the-browser)) |
 | [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |
