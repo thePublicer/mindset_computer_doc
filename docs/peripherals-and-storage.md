@@ -108,7 +108,7 @@ Bit `8` of rows `K05` (`Caps Lock`) and `K09` (`Scroll Lock`) is sensed on `T1`:
 - The BIOS then takes a byte of the next movement for a key. Moving down slowly can type a `2`, for example.
 - A rest of a moment empties the queue. So this matters mostly for a game that is played with keys and mouse together.
 - A program cannot prevent it, because the bytes are never sent. This also happens without a mouse driver, on BIOS 1.07 and 2.10.
-- We read this in `kbd_v3.0` and saw it in Mindset_Rust, which runs that program. **Nobody has checked it on a real Mindset.** Versions of Mindset_Rust after 0.1.7 hold movement back for a moment, so that no key is lost in the window or the browser.
+- We read this in `kbd_v3.0` and saw it in Mindset_Rust, which runs that program. **Nobody has checked it on a real Mindset.** Since version 0.1.8, Mindset_Rust holds movement back for a moment, so that no key is lost in the window or the browser.
 
 ---
 
