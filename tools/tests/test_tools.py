@@ -2229,6 +2229,56 @@ class Levels(unittest.TestCase):
             self.assertEqual(header, makelevel.level_header(level, "a_b"))
             self.assertEqual(vars(makelevel.load(project)), vars(level))
 
+    SCROLL = """const v = Mindset.parse(Mindset.SAMPLE), project = %s, sprite = Mindset.parseSprite(project, v.palette);"""
+
+    def scroll(self, body):
+        with open(os.path.join(TOOLS, "examples", "swarm.json"), encoding="utf-8") as f:
+            return run_js(self, self.core, self.SCROLL % json.dumps(f.read()) + body)
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_scrolling_for_basic(self):
+        """The machine program in the page is the assembled source, and both files fit together."""
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "x")
+            subprocess.run([ASSEMBLER, "-f", "bin", os.path.join(TOOLS, "examples", "basicscroll.asm"), "-o", out], check=True)
+            with open(out, "rb") as f:
+                code = f.read()
+        got = self.scroll("""const cut = {...v, height: 8, map: v.map.slice(0, 8 * v.width)};
+            return [[v, sprite, 5, 128, 24], [v, null, 1, 160, 40], [cut, sprite, 32, 128, 72], [v, sprite, 1, 16, 0]].map(([l, s, ...n]) => {
+              const {file, words} = Mindset.toScroller(l, s, ...n);
+              return [Array.from(file), words, Mindset.toScrollProgram(l, "hills", s, ...n), n, l.height, s ? s.frames.length : 1, !!s]; });""")
+        for data, words, text, (count, lines, first), height, frames, sprite in got:
+            data = bytes(data)
+            size = struct.unpack_from("<BHHH", data)[3]
+            self.assertEqual((data[:5], size), (b"\xfd\0\0\0\0", len(data) - 7))
+            self.assertNotIn(26, divmod(size, 256))                 # BLOAD would hang
+            body = data[7:]
+            self.assertEqual((body[:4], body[80:len(code)]), (code[:4], code[80:]))
+            head = struct.unpack_from("<22H", body, 4)
+            self.assertEqual((head[0], head[6], head[7], head[9], head[10]), (count, lines, first, self.level.width, height))
+            slots, blocks, under, ribbon, spare = head[17:]
+            self.assertTrue(len(code) <= slots < blocks < under <= ribbon)
+            self.assertLessEqual(ribbon + lines * 160 + spare, words * 2)
+            self.assertLessEqual(words * 2, 40000)
+            self.assertIn(f"DIM S({words - 1}),T(5,N)", text)
+            self.assertIn(f"N={count}\r\n", text)
+            self.assertEqual("T(4,0)=4*DY" in text, height * 16 > lines)   # up and down only if there is more to see
+            self.assertEqual("T(1,1)=" in text, sprite)
+            self.assertEqual(basic.to_program(text.encode())[1], [])
+
+    def test_scrolling_limits(self):
+        got = self.scroll("""const said = f => { try { f(); return ""; } catch (e) { return e.message; } }, p = JSON.parse(project);
+            const far = {...v, palette: v.palette.map((c, i) => i === 5 ? p.words[7] : c)};
+            const again = Mindset.parseSprite(project, far.palette).frames[0], want = p.frames[0];
+            return [said(() => Mindset.toScroller(v, sprite, 0, 128, 0)), said(() => Mindset.toScroller(v, sprite, 33, 128, 0)),
+              said(() => Mindset.toScroller(v, sprite, 1, 161, 0)), said(() => Mindset.toScroller(v, sprite, 1, 128, 73)),
+              said(() => Mindset.toScroller(v, {...sprite, frames: Array(200).fill(sprite.frames[0])}, 32, 160, 0)),
+              said(() => Mindset.parseSprite("{", v.palette)), said(() => Mindset.parseSprite(JSON.stringify({...p, mode: 1}), v.palette)),
+              [...again].every((c, i) => (c === 0) === (want[i] === "0")), [...want].every((c, i) => c !== "7" || again[i] === 5)];""")
+        self.assertTrue(all(got[:7]), got)
+        self.assertIn("40000", got[4])
+        self.assertEqual(got[7:], [True, True])                    # clear stays clear, and the same color is found
+
     @unittest.skipUnless(shutil.which("yasm") or shutil.which("nasm"), "needs yasm or nasm")
     def test_viewer_is_current(self):
         with tempfile.TemporaryDirectory() as d:
@@ -2420,7 +2470,7 @@ class Embedded(unittest.TestCase):
     def test_no_386_jumps(self):
         """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
         with tempfile.TemporaryDirectory() as d:
-            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "cookmenu", "basicsprite",
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "cookmenu", "basicsprite", "basicscroll",
                          "../../examples/gem/boxes"):
                 listing = os.path.join(d, "x.lst")
                 subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),

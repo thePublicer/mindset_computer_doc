@@ -123,6 +123,7 @@ Open `leveleditor.html` in a web browser, or choose it on the start page, `start
 | Try it | The same program, at once in the [browser emulator](../../docs/emulator-guide.md#in-the-browser) |
 | Save .COM | A program that shows the level on the Mindset. The arrow keys scroll and Esc quits |
 | Save .ASM, Save .H | Colors, tiles, types and map, for assembly or C |
+| For BASIC | A level that a program in the [Mindset's own BASIC](../../docs/basic-scrolling.md) scrolls with one line, with up to 32 sprites from the sprite editor on top. Save both files: `.LVL` holds the level, `.BAS` is a program to start from |
 | Save project | A `.json` file that the editor can open again |
 
 [`examples/levelview.asm`](../examples/levelview.asm) is the source of that program, and shows how a game can draw a level with `BLT Copy`. `makelevel.py` makes the same files from a project, plus a picture of the whole level:

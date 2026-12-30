@@ -339,6 +339,7 @@ All 14 programs were run in Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.0
 
 ## See Also
 
+- [Start Here: BASIC](basic-start.md): all guides and tools for BASIC, in order
 - [Mindset BASIC Guide](basic-guide.md): all commands for objects, sound and the joystick
 - [Your Second BASIC Game](second-basic-game.md): several of these ideas in one game
 - [BIOS Cookbook](bios-cookbook.md) and [C Cookbook](c-cookbook.md): the same idea in assembly and C

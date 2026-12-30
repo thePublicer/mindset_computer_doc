@@ -200,6 +200,7 @@ Open the `.mid` file in any music program. Noise becomes a drum, and a slide bec
 
 ## See Also
 
+- [Start Here: BASIC](basic-start.md): all guides and tools for BASIC, in order
 - [Sound tools](../tools/guides/sound.md): everything the Sound Playground and `makesound.py` can do
 - [Sound Subsystem](sound-processor.md): the chip and all its registers
 - [BASIC Cookbook](basic-cookbook.md#sound-effects): short sound effects

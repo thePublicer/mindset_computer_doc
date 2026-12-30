@@ -389,10 +389,12 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 
 ## See Also
 
+- [Start Here: BASIC](basic-start.md): all guides and tools for BASIC, in order
 - The *Mindset GW-BASIC Reference Manual* (1984), `100213-001`, on [Bitsavers](resources-and-preservation.md) and in the [Internet Archive](https://archive.org/details/bitsavers_mindset100nceManual1984_12461824)
 - [Your First BASIC Game](basic-game.md): Wallball, built step by step
 - [Your Second BASIC Game](second-basic-game.md): Dragon, with music and a best score
 - [Your Third BASIC Game](third-basic-game.md): Swarm, with ten fast sprites
+- [Scrolling Levels in BASIC](basic-scrolling.md): a level larger than the screen, with fast sprites on top
 - [The BASIC games disk](../tools/guides/programming.md#the-basic-games-disk): all four games with a menu
 - [BASIC Cookbook](basic-cookbook.md): short programs to copy into your own
 - [Your First Game](first-game.md): the next step, in assembly

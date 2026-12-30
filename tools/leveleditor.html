@@ -29,7 +29,7 @@ input[type=number] { width: 66px; font-variant-numeric: tabular-nums; }
 .gap { flex: 1; }
 .bar { margin: 14px 0 0; }
 #status { min-height: 1.5em; margin: 8px 0; }
-#status.bad { color: var(--accent); font-weight: 600; }
+#status.bad, .bad { color: var(--accent); font-weight: 600; }
 #work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
 @media (max-width: 820px) { #work { grid-template-columns: minmax(0, 1fr); } }
 #scroll { background: var(--screen); border-radius: 8px; overflow: auto; height: min(66vh, 640px); margin-top: 10px; }
@@ -69,6 +69,7 @@ dialog .row { margin-top: 12px; }
     <button class="main" data-save="com" title="Program that shows the level on the Mindset">Save .COM</button>
     <button data-save="asm" title="Data for yasm or nasm">Save .ASM</button>
     <button data-save="h" title="Data for C programs">Save .H</button>
+    <button id="basic" title="A level that a BASIC program scrolls, with sprites">For BASIC</button>
     <button data-save="json" title="Open this file again later">Save project</button>
   </div>
   <p id="status" role="status" class="soft"></p>
@@ -126,6 +127,21 @@ dialog .row { margin-top: 12px; }
     </div>
   </div>
   <p class="soft">With the grid on, the brighter lines mark every 320 x 200 screen. Your work is kept in this browser; save the project to keep a copy.</p>
+  <dialog id="ask-basic">
+    <h2>A level that scrolls, for BASIC</h2>
+    <p class="soft">Your program scrolls it with one line, and moves sprites over it. It needs both files.</p>
+    <div class="row"><label>Lines that can be seen <input type="number" id="lines" min="16" max="160" value="128"></label>
+      <label>Begin at line <input type="number" id="first" min="0" max="184" value="24"></label></div>
+    <p class="soft">More than 128 lines are slower. The rest of the screen is free for text.</p>
+    <div class="row"><button id="add-sprites" title="A project (.json) of the Sprite Editor">Open sprites</button>
+      <span id="sprites-info">No sprites</span>
+      <label>Sprites <input type="number" id="many" min="1" max="32" value="4"></label></div>
+    <div class="row"><button class="main" data-save="lvl">Save .LVL</button><button data-save="bas">Save .BAS</button></div>
+    <p id="basic-said" role="status" class="soft"></p>
+    <p><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/basic-scrolling.md" target="_blank">How to use them</a></p>
+    <div class="row"><button id="close-basic">Close</button></div>
+  </dialog>
+  <input type="file" id="sprite-file" accept=".json,application/json" hidden>
   <dialog id="ask-new">
     <h2>New level</h2>
     <div class="row"><label>Tiles of <select id="new-tile"><option value="16">16 x 16<option value="8">8 x 8</select> pixels</label></div>
@@ -258,6 +274,101 @@ var Mindset = (function () {
       + array("types", v.types, "unsigned char", 12, 2) + array("map", v.map, "unsigned char", 12, 2);
   }
 
+  // ---- for BASIC: examples/basicscroll.asm, which explains it, then sprites, tiles and map.
+  // The file is one for BLOAD. "tools/tests" assembles the source to check that this is current.
+  const SCROLLER = "e9af009010000100100010000800800080001800a0001400080004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    + "000000000001000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    + "000000000000000000000000000000000000000000000000000000005589e58b760656571e06fce800005d81edc0000e1f3e89b65800b401e8c9003c027403e9b800e8db00b405e8ba003e"
+    + "899e5a003e8c865c003e898e5e003e899660001e07e8f500e84501e87503b418e896008d9e6200b8011ce88a003e83beb00000743eb80022e87e00bbffffb406e87600bb0001b402e86e00"
+    + "e87200b9a0003e8b961000b404e85c0089eb3e039e28003e8b8eb00031d231f631ffb80008e844003e80be50000074153ec6865000008d9e3000b9100031d2b8000ae827003e8bb65800e8"
+    + "2804e88d04b418e819008d9e6200b41de80e00e84805e8d305071f5f5e5dca02001e07551ecdef1f5dc389eb3e039e2c003e029e510080d7003e039eae00c389e824013e3a865100742c3e"
+    + "888651003ec6865200013e8b8e1e0089ee3e03b61c0089f71e073c00740a01cf89fe4efdf3a4fcc346f3a4c389eb3e039e260089ee3e03b62a003e8b8e040051568b1709d2742bc7070000"
+    + "3e80be520000751f8b470289dfe884ff87fb037f0453bba00029d329d389d1f3a501df4875f75b5e593e03b6140083c306e2c1c33e8bb6580083ee0c8b44020344063e8b9e1600ba4001e8"
+    + "d700894402c1e802508b44040344083e8b9e18003e8b961000e8bd008944045b89d93e2b8eaa0089c23e2b96ac003e899eaa003e8986ac003e80be520000757183f9507d6c83f9b07e673e"
+    + "3b9610007d6089d0f7d83e3b8610007d5569c2a00001c801c83e0386ae0078463e3b862e00773f3e8986ae005231c0e31709c97904f7d9eb05b8500029c831db3e8b961000e85c005a09d2"
+    + "741831db09d27904f7daeb073e8b9e100029d331c0b95000eb3fc33ec6865200003e8b862e0009c9780609d2780231c03e8986ae0031c031dbb950003e8b961000eb163e8b8e1a00d3e329"
+    + "d339d87e0289d809c0790231c0c389ee5583ec0e89e5894e00895602535069fba00001c701c701f703bc2c0003bcae008a84510030e401c7897e08585b0384aa00894604039cac00895e06"
+    + "8b8c1a00b80100d3e08b5e0689c24a21da29d03b460276038b460289460cd3eb89d852f7a416005a0384240001f089c38b460089460a8b4604494989c7d3ef01fbbf0100d3e7574f21c758"
+    + "ff76085053525689c129f93b4e0a76038b4e0a294e0a51508b8c1a00d3e2d1ead1e701d78a0730e4d1e149d3e001c703bc200001fe58d1e0598b7e088b560c29c829c8bba00029cb29cb51"
+    + "83f902721a740d51f3a55901c601df4a75f5eb13a5a501c601df4a75f7eb08a501c601df4a75f859d1e1014e085e5a5b584331ff837e0a007403e97bff5f8b460c01460669c8a00001cf89"
+    + "7e082946027403e915ff83c40e5dc33ec786b00000003e8bb6580089eb3e039e260089e83e03862a0089ef3e03be28003e8b8e04005051e8100059583e0386140083c60c83c306e2ecc3c7"
+    + "440a0000508b04483e3b8606007373573ef7a60e003e03861c0001e83e0286510080d400ab8cd8ab3e8b860c00ab8b44080144048b4406014402c7050000c7450200008b44023e8b960800"
+    + "b94001e880007e2e89450489550847478b44043e8b960a003e8b8e1000e866007e148945048955084f4fc7450cffff3eff86b000eb035f58c358585756508b45048b550801c24ac1ea02c1"
+    + "e80229c2428917694d06a00001c001c88947048b4d0a894f025f53e83dfc01d889c689c8bba00029d329d389d1f3a501de4875f75b5e5f83c70ec309c0790cf7d8890539d0731129c231c0"
+    + "29c17e0939ca7e0289ca09d2c331d2c3b901003e3b8e0400735d8b04483e3b860600734d89f789ca83c70c428b44022b45027902f7d83e3b8608007d2d8b44042b45047902f7d83e3b860a"
+    + "007d1c8b05483e3b8606007312837c0a00750389540a837d0a007503894d0a3e3b96040072b783c60c41eb9cc33e8bb658003e8b8e04008b04483e3b8606007354837c0a00754e516a003e"
+    + "8b960800d1ea8b4404e84400720589d0e864008b44043e03860a0048e83100720589d0e851003e8b860a00d1e8034404e81d00720e31c0e83d003e8b86080048e8340058f7d889440a5983"
+    + "c60ce29dc33e3b861000731e3e0386ac003e8b8e1a00d3e8523ef7a616005a01e83e0386240089c7f8c3f9c30344023d4001732e3e8b9eaa00c1e30201d83e8b8e1a00d3e889c38a1930ff"
+    + "01eb3e039e22008a0730e489e3363b4702760436894702c3b410e8c0fa3e899e54003e8c8656003ec6865300008d9e3507b40fe8a5fa3e8b86100089c1d1e801c13e8b86120083c03e39c8"
+    + "73093e8b86120040e817003e80be53000074f8b0c7e80a003ec49e5400b40fe970fa31dbb407551ecdee1f5dc350505589e55053e800005b2ec68714f9012e8b8715f98946022e8b8717f9"
+    + "8946040b46025b585d7401cb83c404cb3e8b8612003ef7a65e003e03865a0089c7e82afa89de3e6b8e1000503e8e865c00f3a51e07c3";
+  const MAX_ARRAY = 40000, MAX_SPRITES = 32;
+  function parseSprite(text, palette) {     // a project of spriteeditor.html, in the colors of the level
+    let v;
+    try {
+      const d = JSON.parse(text);
+      if (d.kind !== "mindset-sprite") throw 0;
+      v = {mode: d.mode, width: d.width, height: d.height, words: d.words, frames: d.frames.map(f => Array.from(f, c => parseInt(c, 16)))};
+      if (!v.frames.length || v.frames.some(f => f.length !== v.width * v.height || f.some(n => !(n >= 0 && n < 16)))) throw 0;
+    } catch (e) { throw Error("this is not a project saved by the Sprite Editor"); }
+    if (v.mode !== 2) throw Error("the sprites need 320 x 200 dots in 16 colors, like the level");
+    if (v.words.join() !== palette.join()) {
+      const colors = palette.map(rgb), to = v.words.map((w, i) => i ? 1 + nearest(colors.slice(1), rgb(w)) : 0);
+      v.frames = v.frames.map(f => f.map(n => to[n]));
+    }
+    return v;
+  }
+  function toScroller(v, sprite, count, lines, first) {  // -> {file, words: size of the array}
+    const s = sprite || {width: 16, height: 16, frames: [new Array(256).fill(0)]}, tall = v.height * v.tile;
+    if (!Number.isInteger(count) || count < 1 || count > MAX_SPRITES) throw Error(`it can move 1 to ${MAX_SPRITES} sprites`);
+    if (!Number.isInteger(lines) || lines < 16 || lines > 160) throw Error("the part that can be seen has 16 to 160 lines");
+    if (!Number.isInteger(first) || first < 0 || first + lines > 200) throw Error("the part that can be seen must end at line 200 or above");
+    if (v.width * v.tile < 320) throw Error("the level must be at least as wide as the screen: 320 dots");
+    if (tall < lines) throw Error(`the level has only ${tall} lines. Show fewer, or make it higher`);
+    const words = a => a.flatMap(n => [n & 255, n >> 8]), code = Array.from(fromHex(SCROLLER)), row = Math.ceil(s.width / 4) * 2;
+    if (code.length & 1) code.push(0);
+    const pixels = s.frames.flatMap(f => range(s.height * row, i => {
+      const x = i % row * 2, y = Math.floor(i / row) * s.width, dot = x => x < s.width ? f[y + x] : 0;
+      return dot(x) << 4 | dot(x + 1);
+    }));
+    const keep = (Math.ceil((s.width - 1) / 4) + 1) * 2 * s.height, tiles = Array.from(join(v.tiles.map(pack)));
+    const images = code.length, tilesAt = images + pixels.length + 2, types = tilesAt + tiles.length, map = types + v.types.length;
+    const out = [...code, ...pixels, 0, 0, ...tiles, ...v.types, ...v.map];
+    if (out.length & 1) out.push(0);
+    while ((out.length & 255) === 26 || out.length >> 8 === 26) out.push(0, 0); // BLOAD takes 1Ah in the length for the end of the file, and hangs
+    const slots = out.length, blocks = slots + 6 * count, under = blocks + 20 * count, ribbon = under + keep * count;
+    const least = 2048, room = MAX_ARRAY - ribbon - lines * 160 - 2;
+    if (room < least) throw Error(`BASIC would need ${MAX_ARRAY + least - room} bytes for this, and ${MAX_ARRAY} fit. Show fewer lines, or use fewer tiles, sprites or pictures`);
+    const spare = tall > lines ? Math.min(room, lines * 160) & ~1 : least;     // up and down needs more
+    out.splice(4, 76, ...words([count, s.frames.length, s.width, s.height, row, row * s.height, lines, first, keep, v.width, v.height, Math.log2(v.tile),
+      images, pixels.length, tilesAt, types, map, slots, blocks, under, ribbon, spare, ...v.palette]));
+    return {file: Uint8Array.from([0xFD, 0, 0, 0, 0, ...words([out.length]), ...out]), words: (ribbon + lines * 160 + spare + 2) / 2};
+  }
+  function toScrollProgram(v, name, sprite, count, lines, first) {  // the arrow keys or the joystick scroll
+    const up = name.toUpperCase(), size = toScroller(v, sprite, count, lines, first).words, down = v.height * v.tile > lines;
+    const start = [`REM ${up}: A LEVEL THAT SCROLLS, IN MINDSET BASIC. NEEDS ${up}.LVL`,
+      `DEFINT A-Z:N=${count}`,
+      "KEY OFF:SCREEN 4:CLS",
+      `DIM S(${size - 1}),T(5,N)`,
+      `DEF SEG:BLOAD "${up}.LVL",VARPTR(S(0))`,
+      ...(sprite ? ["REM ----- SPRITE 1 STAYS IN THE MIDDLE, THE OTHERS MOVE WITH THE LEVEL",
+        `FOR I=1 TO N:T(0,I)=1:T(1,I)=I*40-40:T(2,I)=RND*${Math.max(0, lines - sprite.height)}:NEXT`,
+        `T(1,1)=${(320 - sprite.width) >> 1}:T(2,1)=${Math.max(0, lines - sprite.height) >> 1}`] : [])];
+    const loop = ["REM ----- ARROW KEYS OR JOYSTICK. SPACE STOPS, ESC LEAVES",
+      "K$=INKEY$:IF K$=CHR$(27) THEN PALETTE:SCREEN 0:END",
+      'IF K$=" " THEN DX=0:DY=0',
+      'IF K$=CHR$(0)+"K" THEN DX=-1:DY=0 ELSE IF K$=CHR$(0)+"M" THEN DX=1:DY=0',
+      ...(down ? ['IF K$=CHR$(0)+"H" THEN DY=-1:DX=0 ELSE IF K$=CHR$(0)+"P" THEN DY=1:DX=0'] : []),
+      "J=STICK(0):IF J<>OX THEN DX=J:OX=J",
+      ...(down ? ["J=STICK(1):IF J<>OY THEN DY=-J:OY=J"] : []),
+      "REM ----- T(1,0), T(2,0): THE PLACE IN THE LEVEL. T(3,0), T(4,0): ITS NEXT STEP",
+      `X=T(1,0):Y=T(2,0):T(3,0)=8*DX${down ? ":T(4,0)=4*DY" : ""}`,
+      "S=VARPTR(S(0)):CALL S(T(0,1))",
+      ...(sprite && count > 1 ? ["FOR I=2 TO N:T(1,I)=T(1,I)+X-T(1,0):T(2,I)=T(2,I)+Y-T(2,0):NEXT"] : []),
+      "GOTO 110"];
+    return [...start.map((l, i) => `${10 + i * 10} ${l}`), ...loop.map((l, i) => `${100 + i * 10} ${l}`)].join("\r\n") + "\r\n";
+  }
+
   // ---- changes
   function resize(v, width, height) {
     const old = v.map, w = v.width, h = v.height;
@@ -349,7 +460,7 @@ var Mindset = (function () {
     return fresh.length;
   }
   return {SAMPLE, VIEWER, create, copy, blank, parse, toJson, toCom, toAsm, toHeader, resize, removeTile, flood, flipX, flipY, turn,
-          rgb, parts, word, choosePalette, levelFromPicture, addPicture};
+          rgb, parts, word, choosePalette, levelFromPicture, addPicture, parseSprite, toScroller, toScrollProgram};
 })();
 </script>
 
@@ -719,15 +830,44 @@ function tryIt(name, data) {
   }
   say("The emulator opens in another tab. It needs your own boot.rom");
 }
-document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => attempt(() => {
+// For BASIC
+let spriteText = "";                        // the project, so that a change of the level's colors is seen
+$("basic").onclick = () => { $("basic-said").textContent = ""; $("ask-basic").showModal(); };
+$("close-basic").onclick = () => $("ask-basic").close();
+$("add-sprites").onclick = () => $("sprite-file").click();
+$("sprite-file").onchange = async () => {
+  const f = $("sprite-file").files[0];
+  $("sprite-file").value = "";
+  if (!f) return;
+  const text = await f.text();
+  inDialog(() => {
+    const v = M.parseSprite(text, level.palette), n = v.frames.length;
+    spriteText = text;
+    $("sprites-info").textContent = `${f.name}: ${n} picture${n > 1 ? "s" : ""}, ${v.width} x ${v.height}`;
+    $("basic-said").textContent = "";
+  });
+};
+function inDialog(f) {                      // the status line of the page is behind the dialog
+  try { f(); $("basic-said").className = "soft"; } catch (e) {
+    $("basic-said").textContent = e.message[0].toUpperCase() + e.message.slice(1);
+    $("basic-said").className = "bad";
+  }
+}
+function forBasic(kind, name) {
+  const sprite = spriteText ? M.parseSprite(spriteText, level.palette) : null, num = id => Number($(id).value);
+  const more = [sprite, sprite ? num("many") : 1, num("lines"), num("first")];
+  return kind === "lvl" ? M.toScroller(level, ...more).file : M.toScrollProgram(level, name, ...more);
+}
+document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => (b.closest("dialog") ? inDialog : attempt)(() => {
   const kind = b.dataset.save, base = ($("name").value.replace(/[^a-z0-9_-]/gi, "") || "level").slice(0, 8);
   const name = base.replace(/-/g, "_").replace(/^(?=\d)/, "_");
   if (kind === "try") return tryIt(`${base}.com`, Uint8Array.from(M.toCom(level, name)));
-  const body = {com: M.toCom, asm: M.toAsm, h: M.toHeader, json: M.toJson}[kind](level, name);
+  const body = kind === "lvl" || kind === "bas" ? forBasic(kind, base) : {com: M.toCom, asm: M.toAsm, h: M.toHeader, json: M.toJson}[kind](level, name);
   const url = URL.createObjectURL(new Blob([body])), a = document.createElement("a");
   a.href = url; a.download = `${base}.${kind}`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   say(`Saved ${base}.${kind}`);
+  $("basic-said").textContent = `Saved ${base}.${kind}`;
 }));
 $("undo").onclick = () => step(past, future);
 $("redo").onclick = () => step(future, past);

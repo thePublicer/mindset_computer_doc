@@ -112,7 +112,7 @@ Open `basiceditor.html` in a web browser, or choose it on the start page, `start
 | `Example` | Five short programs from the [Mindset BASIC Guide](../../docs/basic-guide.md), and four games: Catch, Wallball from [Your First BASIC Game](../../docs/basic-game.md), Dragon from [the second](../../docs/second-basic-game.md), and Swarm from [the third](../../docs/third-basic-game.md) |
 | `Renumber` | Gives the lines the numbers 10, 20, 30 … and changes every `GOTO`, `GOSUB` and `THEN` to match |
 | List on the right | Mistakes, while you type: see [below](#mistakes-it-finds). Click one to go there |
-| `Open` | A `.BAS` program, a text, or a disk image. An image shows its `.BAS` files, and your program is then added to a copy of that disk. Pictures (`.SPR`, `.PIC`) go on the disk next to your program |
+| `Open` | A `.BAS` program, a text, or a disk image. An image shows its `.BAS` files, and your program is then added to a copy of that disk. Pictures and levels (`.SPR`, `.PIC`, `.LVL`) go on the disk next to your program |
 | `Save disk`, `Save .BAS`, `Save text` | A 360 KB image with the program on it, the program alone, or plain text |
 | `Try it` | Puts the disk into drive B of the [browser emulator](../../docs/emulator-guide.md#in-the-browser) |
 

@@ -61,6 +61,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`cpuspeed.py`](cpuspeed.py) | A program that measures how fast the processor is ([guide](../docs/processor-speed.md)) |
 | [`gfxspeed.py`](gfxspeed.py) | A program that measures how fast a Mindset draws |
 | [`basicsprite.asm`](examples/basicsprite.asm) | The machine program that moves many sprites for [Mindset BASIC](../docs/basic-guide.md#many-sprites-at-once). The sprite editor puts it into the `.SPR` file |
+| [`basicscroll.asm`](examples/basicscroll.asm) | The machine program that scrolls a level for [Mindset BASIC](../docs/basic-scrolling.md), with sprites on top. The level editor puts it into the `.LVL` files |
 | [`pointer.asm`](examples/pointer.asm) | An example: a mouse pointer over a picture and a moving sprite, without flicker ([guide](../docs/sprites-and-pointer.md)) |
 
 ### Disks and cable

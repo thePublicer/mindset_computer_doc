@@ -65,7 +65,7 @@ details + details { margin-top: 8px; } summary { cursor: pointer; font-weight: 6
   <h1>Mindset BASIC Editor</h1>
   <p class="soft">Write programs for the 1984 Mindset's own GW-BASIC, and save them on a floppy image.</p>
   <div class="row bar">
-    <button id="open" title=".BAS, text, a disk image, or pictures (.SPR, .PIC) for your program">Open</button>
+    <button id="open" title=".BAS, text, a disk image, or pictures and levels (.SPR, .PIC, .LVL) for your program">Open</button>
     <label>Example <select id="example"><option value="">Choose<option value="colors">16 colors<option value="ball">Moving ball<option value="hit">Collision<option value="tune">Music<option value="stick">Joystick<option value="wallball">Game: Wallball<option value="dragon">Game: Dragon<option value="swarm">Game: Swarm<option value="catch">Game: Catch</select></label>
     <button id="renumber" title="New line numbers: 10, 20, 30 … GOTO and GOSUB follow">Renumber</button>
     <span class="gap"></span>
@@ -76,7 +76,7 @@ details + details { margin-top: 8px; } summary { cursor: pointer; font-weight: 6
     <button id="txt" title="Plain text, for other editors">Save text</button>
   </div>
   <p id="status" role="status" class="soft"></p>
-  <input type="file" id="file" accept=".bas,.txt,.img,.ima,.dsk,.imd,.spr,.pic" hidden>
+  <input type="file" id="file" accept=".bas,.txt,.img,.ima,.dsk,.imd,.spr,.pic,.lvl" hidden>
 
   <div id="work">
     <div id="paper"><pre id="colors" aria-hidden="true"></pre><textarea id="text" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Program"></textarea></div>
@@ -1436,7 +1436,7 @@ async function open(file) {
   if (file.size > 0x400000) return say(`${file.name} is too big`, true);
   const data = new Uint8Array(await file.arrayBuffer());
   try {
-    if (/\.(spr|pic)$/i.test(file.name)) { addFile(file.name, data); return say(`${file.name} goes on the disk with your program`); }
+    if (/\.(spr|pic|lvl)$/i.test(file.name)) { addFile(file.name, data); return say(`${file.name} goes on the disk with your program`); }
     if (!/\.(img|ima|dsk|imd)$/i.test(file.name)) return put(data, file.name);
     const {img, notes} = M.open(data);
     disk = {files: new M.Disk(img), label: file.name, locked: notes.length > 0};
