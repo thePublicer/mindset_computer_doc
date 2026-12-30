@@ -194,7 +194,7 @@ Paint shows them in its *Font* menu. It also offers each size doubled. If you ch
 
 #### Printing
 
-A Mindset needs its [printer module](peripherals-and-storage.md) for this. *File*, *To Output...* prints a picture. Paint hands it to another program of GEM, `OUTPUT.APP`. For an Epson printer you need these files of the Tandy edition:
+A Mindset needs its [printer module](peripherals-and-storage.md#printer-module-any-slot-id-0x70) for this. *File*, *To Output...* prints a picture. Paint hands it to another program of GEM, `OUTPUT.APP`. For an Epson printer you need these files of the Tandy edition:
 
 | Files | Where |
 | :--- | :--- |
@@ -216,7 +216,7 @@ A page takes a few minutes. Every color but white comes out in black, or as a pa
 
 **The picture `TIGER.IMG` from the Paint disk does not print.** GEM keeps on working and never ends. The Tandy screen driver does the same. Open it in Paint, save it under another name with *Save as...*, and print that one.
 
-The emulator has no printer. We caught what GEM sent to the BIOS and drew the page from it.
+**In the emulator:** the next version of Mindset_Rust after 0.1.8 has a printer. Start it with `--printer pages`, and every page becomes a picture in the folder `pages`. It feeds the paper by itself, so step 3 is not needed.
 
 ## If It Does Not Work
 
@@ -282,7 +282,8 @@ Fonts, patterns and printing were tried on 30 December 2026 in Mindset_Rust 0.1.
 | Pattern changed in the editor, then drawn with | `MINDC200` on 1.07 and 2.10 |
 | *Make Pattern* | `MINDC200` on 1.07 with 384 KB and on 2.10; `MINDC400` and `MINDC320` on 2.10 |
 | *Load Patterns*, *Save Patterns*, *Hide Patterns* | `MINDC200` on 2.10 |
-| Printing to an Epson, without a real printer | `MINDC200` on 1.07 and 2.10; `MINDM400` and `MINDC400` on 2.10 |
+| Printing to an Epson: page drawn from what GEM sent to the BIOS | `MINDC200` on 1.07 and 2.10; `MINDM400` and `MINDC400` on 2.10 |
+| Printing to the emulator's printer | `MINDC200` on 1.07 and 2.10 |
 | *To Output* on the screen | `MINDC200` on 2.10 |
 
 With 256 KB, the printed tiger lacked its lower edge, because Paint's page is smaller. With 512 KB it was complete. The other printer drivers, plotters and cameras were not tried.

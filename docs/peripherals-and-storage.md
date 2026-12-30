@@ -160,7 +160,7 @@ The [Module Maker's Guide](module-guide.md) has the connector's pins and explain
 | :---: | :--- | :--- | :--- |
 | `0xFF` | *(Empty slot)* | — | No module installed (`0x00` in emulators) |
 | **`0x13`** | **Stereo Sound Module** | Slot 0 (`0x8080–0x80BF`) | Second `i8042` @ 12 MHz + multiplying DAC |
-| **`0x70`** | **Printer Interface Module** | Any slot | Centronics parallel printer interface (`INT 17h` / `INT EEh AH=23h`) |
+| **`0x70`** | **Printer Interface Module** | Any slot | Centronics parallel printer interface (`INT 17h` / `INT EEh AH=23h`). See [below](#printer-module-any-slot-id-0x70) |
 | **`0x73`** (`0xF3` without IRQ) | **RS-232-C Serial Module** | Slot 1 (`0x80C0–0x80FF`) | INS8250 UART @ 1.500 MHz, wired to `INT0` |
 | **`0x3F`** | **1200-Baud Modem Module** | Any slot | Internal Bell 212A 1200-baud modem (detected via `INT EEh AH=30h`) |
 | **`0x5F`** | **300-Baud Modem Module** | Any slot | Internal Bell 103 300-baud modem (detected via `INT EEh AH=30h`) |
@@ -209,6 +209,31 @@ The Mindset hard disk subsystem pairs a **Mindset SASI Host Adapter** in rear Sl
 | **Type 3** | `0x4F` | `841 × 8 × 17 × 512` | `58,560,512 B` (57 MB) | Large drive (DOS 2.x/3.x partition limits apply) |
 
 > **Module ID Detection Note:** Hard Disk BIOS v1.02 checks `(id & 0x7F) == 0x6F`, while Mindset's low-level utilities (`725_FMT.COM` and `1410SAME.EXE`) compare strictly against `0xEF`.
+
+---
+
+## Printer Module (Any Slot, ID `0x70`)
+
+The module is an Intel 8255 parallel chip with a 25-pin socket, like the printer port of a PC. The BIOS looks for it in all six slots at power-on, and puts its first port into the `LPT` table at `0040:0008`.
+
+| Port | Direction | Use |
+| :--- | :--- | :--- |
+| Base + 0 | Write | The character |
+| Base + 2 | Read | Status: bit 7 = busy, 6 = 0 while the printer confirms a character, 5 = out of paper, 4 = selected, 3 = 0 on an error |
+| Base + 4 | Write | Control: `19h`, then `18h` sends the character. `1Ch`, then `18h` resets the printer |
+| Base + 6 | Write | Setup of the 8255. The BIOS writes `82h` once at power-on |
+
+Programs can use `INT 17h`, `INT EEh` function `23h`, DOS (`PRN`), or the printer ports of a PC (`278h`, `378h`, `3BCh`), which the BIOS imitates.
+
+This comes from the code of BIOS 1.07 and 2.10, and from a photo of the board, which shows the 8255. We have not tried a real module. In particular, we do not know what bit 4 of the control port does (the BIOS always sets it), or how the module interrupts.
+
+**In the emulator:** the next version of Mindset_Rust after 0.1.8 has this module, in Slot 3 (`0x8140–0x817F`), with a printer that understands Epson codes. Every page becomes a picture:
+
+```bash
+mindset --bios boot.rom --floppy-a dos.imd --printer pages
+```
+
+Then `dir >prn` in MS-DOS puts `page-001.png` into the folder `pages`. Text, Print Screen and [GEM Paint](gem-guide.md#printing) were tried on both BIOS versions.
 
 ---
 

@@ -220,7 +220,7 @@ Select function in register `AH`:
 | `20h` | System | **Get Module ID Table** | Out: `AX` = on-board CSP I/O addr (`0x8282`), `CX` = number of slots (always 6), `DX` = Slot 0 I/O base (`0x8080`), `ES:BX` → one byte for each slot, `0` = empty |
 | `21h` | System | **Set Power Off** | Powers down the Mindset system (keeps RTC trickle charge active) |
 | `22h` | System | **Set LEDs** | `AL` bit 0=Green LED, bit 1=Yellow LED (`1`=on, `0`=off) |
-| `23h` | Printer | **Print String** | `CX` = length, `DX` = printer module (`0–2`), `ES:SI` → string; Out: `AH` = status, as from `INT 17h`. Without a printer: `C8h` |
+| `23h` | Printer | **Print String** | `CX` = length, `DX` = printer module (`0–2`; on BIOS 1.07 twice the number: `0`, `2`, `4`), `ES:SI` → string; Out: `AH` = `C8h`, also without a printer; `C9h` = the printer stayed busy. Ask `INT 17h`, `AH` = 2, for the real status |
 | `24h` | Sound | **Set Sound Mode** | `AL` = CSP (`1`=on-board, `2`=stereo, `3`=both), `BL` = mode (`1`,`2`,`4`,`8`) |
 | `25h` | Sound | **Set Sound Registers** | `AL` = CSP, `BX`/`CX` = update bitmasks, `ES:SI` → 26- or 52-byte register table |
 | `26h` | Sound | **Sound Data** | Mode 4 direct DAC output: `AL` = CSP, `BL` = on-board byte, `BH` = stereo byte |
@@ -279,7 +279,8 @@ In Mindset_Rust, on BIOS 1.07 and 2.10, on 29 December 2026. Nothing was tried o
 | :--- | :--- |
 | `00h`–`04h`, `06h`, `08h`–`12h`, `14h`–`1Ah`, `1Fh`–`21h`, `24h`–`2Fh`, `34h`–`38h` | Yes. The serial calls with a plug that sends everything back |
 | `05h`, `07h`, `22h`, `32h` | Only read in the code of BIOS 1.07. We did not look at their effect |
-| `23h`, `30h`, `31h`, `33h` | Only a part. Printer, modem and interrupts of modules are not in the emulator |
+| `23h` (printing) | Yes, on 30 December 2026, with the emulator's new [printer module](peripherals-and-storage.md#printer-module-any-slot-id-0x70). Its other printer numbers and `C9h` are only read in the code |
+| `30h`, `31h`, `33h` | Only a part. Modem and interrupts of modules are not in the emulator |
 | `13h`, `1Eh` | They do nothing |
 | `1Bh`, `1Ch` | Not tried. They take their input from the stack, and seem to be for the BIOS itself |
 
