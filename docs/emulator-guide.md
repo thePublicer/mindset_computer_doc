@@ -80,7 +80,7 @@ How to copy your own disks: [Floppy Preservation Guide](floppy-preservation.md).
    cargo build --release
    ```
 
-   **Use the newest version, 0.1.6.** With `--composite`, its TV colors have the hues of a real Mindset, as seen in a recording of the game Vyper; dark colors are still too light. Versions before 0.1.5 cannot write down music as MIDI. Versions before 0.1.4 lose slow mouse movement and have a less smooth picture and sound. Versions before 0.1.3 also lack several repairs: ports of the IBM PC that are read through `NMI`, disks with unusual sectors, and the four faults that the [accuracy test](accuracy-test.md#results-so-far) found.
+   **Use the newest version, 0.1.7.** It shows the [640×400 mode with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) of the Mindset II. Older ones leave out every second line there. With `--composite`, its TV colors have the hues of a real Mindset, as seen in a recording of the game Vyper; dark colors are still too light. Versions before 0.1.6 have other hues. Versions before 0.1.5 cannot write down music as MIDI. Versions before 0.1.4 lose slow mouse movement and have a less smooth picture and sound. Versions before 0.1.3 also lack several repairs: ports of the IBM PC that are read through `NMI`, disks with unusual sectors, and the four faults that the [accuracy test](accuracy-test.md#results-so-far) found.
 
 2. Start it. It asks for the `boot.rom` and remembers it. The packages are not signed, so macOS and Windows warn you the first time.
 3. Choose a disk in the menu. On Linux, click the right mouse button for the menu.

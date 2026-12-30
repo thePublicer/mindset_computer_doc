@@ -192,7 +192,7 @@ GEM reads the driver's name from `ASSIGN.SYS`. The [guide](../../docs/gem-guide.
 - With 320×200, GEM's dialogs are wider than the screen and lose their edges. They were made for 640 dots.
 - With 2 colors, a program that draws in red or green gets black.
 - `MINDC400` needs BIOS 2.10. On an older Mindset it says so and returns to MS-DOS.
-- `MINDC400` in the emulator: Mindset_Rust 0.1.6 does not know the [port that this mode needs](../../docs/graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii). It shows every second line twice and leaves out the others.
+- `MINDC400` in the emulator needs Mindset_Rust 0.1.7 or later. Older versions do not know the [port that this mode uses](../../docs/graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii). They show every second line twice and leave out the others.
 - It leaves out two of GEM's drawing calls, *contour fill* and *cell array*. GEM Paint uses neither: it fills shapes itself.
 - A program can change a picture between GEM's form and the screen's form in place, up to 128 KB. With 16 colors, a whole page of GEM Paint takes several seconds.
 - It does not know GEM 2 or 3.

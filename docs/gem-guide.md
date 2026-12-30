@@ -181,7 +181,7 @@ GEM Paint 1.0 is a separate program on its own disk. It works with our driver:
 | The Mindset restarts while the desktop loads | Too little memory. GEM does not check for that. With 256 KB, load nothing else before it, and prefer `MINDC200` |
 | "Drive B: is not responding" | The PC's CGA driver. Use ours |
 | "This screen driver needs a Mindset II" | `MINDC400` on an older Mindset. Take another driver |
-| `MINDC400` looks coarse, and letters have gaps | The emulator Mindset_Rust 0.1.6. It shows only half of the lines |
+| `MINDC400` looks coarse, and letters have gaps | Mindset_Rust before 0.1.7 shows only half of the lines. Take a newer version |
 | Windows hang over the right edge | `DESKTOP.INF` is for 640 dots. See the `sed` command in step 1 |
 | No *Calculator* in the *Desk* menu | Too little memory, or `CALCLOCK.ACC` is missing |
 | No pointer that moves | The mouse. The driver finds it in either socket |
@@ -229,7 +229,7 @@ In Mindset_Rust 0.1.3, with the Tandy edition and MS-DOS 2.11. BIOS 1.07 had 256
 
 In GEM Paint, these also worked with `MINDC200` on 2.10: line, pencil, brush, spray, eraser, text, polygon, zoom, flipping a selected part, and saving a picture and opening it again. *Quit* came back to the desktop, tried with `MINDM400`. Printing, *To Output*, changing patterns, other fonts and `SNAPSHOT.ACC` were not tried. Paint was run in Mindset_Rust 0.1.6.
 
-**`MINDC400`** was tried on 30 December 2026, on BIOS 2.10. Mindset_Rust 0.1.6 shows only half of its lines, so we used a copy of the emulator with the [missing port](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) added. These worked: both kinds of disk from step 2, desktop and menus, opening a disk, dragging a window, *Quit* and starting again, *Enter DOS Commands* and `EXIT`, and `MOUSE.COM` loaded too. GEM Paint drew shapes, filled one with red and opened `TIGER.IMG`. On BIOS 1.07 the driver gives its message and returns to MS-DOS.
+**`MINDC400`** was tried on 30 December 2026, on BIOS 2.10. It needs Mindset_Rust 0.1.7 or later: older versions lack a [port](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) and show only half of its lines. We used a copy of 0.1.6 with that port added, and looked at the desktop and Paint again in 0.1.7. These worked: both kinds of disk from step 2, desktop and menus, opening a disk, dragging a window, *Quit* and starting again, *Enter DOS Commands* and `EXIT`, and `MOUSE.COM` loaded too. GEM Paint drew shapes, filled one with red and opened `TIGER.IMG`. On BIOS 1.07 the driver gives its message and returns to MS-DOS.
 
 The calculator, clock and print spooler were in the *Desk* menu with 512 KB, and not with 256 KB. They were not opened. *Save Desktop* was not tried.
 

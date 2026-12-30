@@ -269,7 +269,7 @@ BIOS 2.10 (Mindset II) accepts functions up to `42h`.
 - `40h`: `AX` = `0A02h`, probably the BIOS version, 2.10. BIOS 1.07 leaves `AX` alone
 - `42h`: which 64 KB of the video memory the display reads. `AL` = `11h`: from `B0000h`, as usual. `10h`: from `A0000h`. The BIOS changes over in its next display interrupt. This is how to get [640×400 with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii)
 
-These five were tried, `42h` with a changed copy of the emulator, because Mindset_Rust 0.1.6 does not know the port behind it. `41h` changes the display too. We have only read a part of its code.
+These five were tried. `42h` needs Mindset_Rust 0.1.7 or later, because older versions do not know the port behind it. `41h` changes the display too. We have only read a part of its code.
 
 ### What Was Tried
 
