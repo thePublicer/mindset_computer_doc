@@ -147,7 +147,7 @@ The VDP exposes two 16-bit I/O ports: **`0x8322`** (`dispctrl`) and **`0x8320`**
 
 ### Raster Timing & Video Interrupts
 
-- **Frame Rate**: `59.940 Hz` NTSC (`31.4685 kHz` progressive / `15.734 kHz` interlaced); active frame period `~16.7 ms`, vertical blanking period `~4 ms`.
+- **Frame Rate**: `59.940 Hz` NTSC, with `15.734 kHz` for the lines in all modes (the composite output shares the sync, see [What the signal is](modern-screens-and-drives.md#what-the-signal-is)). Emulators often draw 525 lines per frame instead, at `31.4685 kHz`; active frame period `~16.7 ms`, vertical blanking period `~4 ms`.
 - **Display Interrupt (`INT2`, Vector `0x0E`)**: Fires when raster reaches the scanline configured via `wreg=2` (BIOS `INT EEh / AH=07h`, default scanline `199` = early VBlank). Calls the user's handler registered with `INT EFh / AH=0Fh` via **`FAR CALL`** (must end with **`RETF`**, not `IRET`). Approximately `1 ms` elapses between line 199 (early VBlank) and late VBlank.
 - **Late VBLANK Interrupt (`INT1`, Vector `0x0D`)**: Fires at the start of vertical flyback (~100 µs pulse). The BIOS uses this interrupt to commit pending palette changes and perform double-buffer switches flicker-free.
 

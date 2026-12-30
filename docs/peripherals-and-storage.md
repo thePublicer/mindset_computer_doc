@@ -64,11 +64,11 @@ The default screen position `0x6D` is X 13, Y 6. In Mindset_Rust that is well to
 
 ## Keyboard, Mouse & Joystick MCU (`i8749` @ 6.000 MHz)
 
-The detached 84-key Mindset keyboard contains an **Intel `i8749` (MCS-48)** running firmware `kbd_v3.0.bin` (2 KB, CRC32 `1c6aa433`) at **`6.000 MHz`**. Both the **Mindset Mouse** and **Joystick** plug directly into connectors on the keyboard itself; the `i8749` scans all three devices and sends bit-banged serial packets on `P2[6]` to the System MCU's `T0` pin.
+The detached 84-key Mindset keyboard contains an **Intel `i8749` (MCS-48)** running firmware `kbd_v3.0.bin` (2 KB, CRC32 `1c6aa433`) at **`6.000 MHz`**. Both the **Mindset Mouse** and **Joystick** plug directly into connectors on the keyboard itself; the `i8749` scans all three devices and sends bit-banged serial packets on `P2[6]` to the System MCU's `T0` pin. [What it sends](replacement-keyboard.md#what-the-mindset-expects), bit by bit.
 
 ### 11 × 9 Active-Low Key Matrix (`K00–K10`)
 
-Bit `8` of rows `K05` (`Caps Lock`) and `K09` (`Scroll Lock`) is sensed on `T1`:
+Bit `8` of rows `K05` (`Caps Lock`) and `K09` (`Scroll Lock`) is sensed on `T1`. These two keys lock: they count as pressed until they are pressed again:
 
 | Row | Bit 0 | Bit 1 | Bit 2 | Bit 3 | Bit 4 | Bit 5 | Bit 6 | Bit 7 | Bit 8 (`T1`) |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

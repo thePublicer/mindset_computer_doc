@@ -33,3 +33,15 @@ jobs:
         working-directory: tools/tests
       - name: Links between the documents
         run: python tools/tests/check_links.py
+
+  arduino:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Compile the replacement keyboard
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+          arduino-cli compile --warnings all -b arduino:avr:nano tools/arduino/mindset_keyboard

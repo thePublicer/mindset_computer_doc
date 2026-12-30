@@ -1,6 +1,7 @@
 """Run from the repository root:  python3 -m unittest discover tools/tests"""
 import base64
 import binascii
+import bisect
 import contextlib
 import copy
 import html
@@ -1213,6 +1214,118 @@ class CookbookDisk(unittest.TestCase):
 def open_bytes(path):
     with open(path, "rb") as f:
         return f.read()
+
+
+class ReplacementKeyboard(unittest.TestCase):
+    """The Arduino program, on this computer, with a pretended PS/2 keyboard and mouse."""
+    @classmethod
+    def setUpClass(cls):
+        compiler = shutil.which("c++")
+        if not compiler:
+            raise unittest.SkipTest("no C++ compiler")
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.program = os.path.join(cls.folder.name, "sim")
+        subprocess.run([compiler, "-std=c++11", "-O2", "-Wall", "-Wextra", "-Werror", "-o", cls.program,
+                        os.path.join(TOOLS, "tests", "keyboard_sim.cpp")], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def run_it(self, events, loop=40):
+        """Gives [(ms, byte)], read from the wire as the Mindset's 8042 does it, and what the PS/2 devices were told."""
+        text = "\n".join("%d %s" % e for e in events)
+        out = subprocess.run([self.program, str(loop)], input=text, stdout=subprocess.PIPE, check=True, universal_newlines=True).stdout
+        edges, told, got = [], [], []
+        for line in out.splitlines():
+            a, b = line.split(" ", 1)
+            if a.isdigit():
+                edges.append((int(a), int(b)))
+            else:
+                told.append(line)
+        times = [t for t, _ in edges]
+        low = lambda t: edges[bisect.bisect_right(times, t) - 1][1] == 0
+        end = 0
+        for i, (t, level) in enumerate(edges):
+            if level or t < end:
+                continue
+            fall = edges[i + 1][0]                              # the bits count from here
+            self.assertLess(fall - t, 830)
+            self.assertFalse(low(fall + 73))
+            bits = [low(fall + 73 + 161 * k) for k in range(1, 10)]
+            self.assertEqual(sum(bits) % 2, 0, "parity")
+            end = fall + 73 + 161 * 9 + 87
+            self.assertFalse(low(end), "rest")
+            got.append((t // 1000, sum(b << k for k, b in enumerate(bits[:8]))))
+        for (a, _), (b, _) in zip(got, got[1:]):
+            self.assertGreaterEqual(b - a, 3)                   # one byte every 4 ms
+        return got, told
+
+    def tables(self):
+        with open(os.path.join(TOOLS, "arduino", "mindset_keyboard", "mindset_core.h"), encoding="utf-8") as f:
+            text = f.read()
+        names = {n: int(v, 16) for n, v in re.findall(r"(KEY_\w+) = 0x(\w\w)", text)}
+        out = []
+        for name in ("PLAIN_KEYS", "EXTENDED_KEYS"):
+            part = text.split(name + "[] = {")[1].split("};")[0]
+            out.append([(int(a, 16), names[b] if b in names else int(b, 16)) for a, b in re.findall(r"\{0x(\w\w), (\w+)\}", part)])
+        return out
+
+    def test_every_key(self):
+        plain, extended = self.tables()
+        for table in (plain, extended):
+            self.assertEqual(len({a for a, _ in table}), len(table))
+        # Every code of the original: 1 to 44h, the block from 46h, and Start to Break
+        missing = set(range(1, 0x59)) - {b for _, b in plain + extended}
+        self.assertEqual(missing, {0x45, 0x4A, 0x4C, 0x4E, 0x55})       # 55h is Pause, which has its own long code
+        for loop in (20, 60):
+            events, want, t = [(100000, "S 1")], [], 500000
+            for prefix, table in (("", plain), ("E0 ", extended)):
+                for ps2, code in table:
+                    events += [(t, "K %s%02X" % (prefix, ps2)), (t + 30000, "K %sF0 %02X" % (prefix, ps2))]
+                    want += [code] if code in (0x3A, 0x46) else [code, code | 0x80]
+                    t += 60000
+            events.append((t, "K E1 14 77 E1 F0 14 F0 77"))
+            got, _ = self.run_it(events, loop)
+            got = [b for ms, b in got if ms > 400]
+            self.assertEqual(got, want + [0x55, 0xD5])
+
+    def test_switch_and_repeat(self):
+        got, _ = self.run_it([(50000, "K 1C"), (100000, "S 1"), (500000, "K 1C"), (520000, "K 1C"), (1130000, "K F0 1C"), (1300000, "S 0"), (1400000, "K 1C")])
+        self.assertEqual([b for _, b in got], [0x70] * 19 + [0x6F, 0xFF, 0xFF, 0, 0] + [0x1E] * 4 + [0x9E] + [0x7E] * 19)
+        times = [ms for ms, b in got if b == 0x1E]
+        self.assertTrue(all(abs(b - a - want) <= 4 for a, b, want in zip(times, times[1:], (510, 50, 50))), times)
+
+    def test_locks(self):
+        """Caps Lock counts as pressed until it is pressed again."""
+        got, told = self.run_it([(100000, "S 1"), (500000, "K 58"), (520000, "K F0 58"), (600000, "K 1C F0 1C"), (700000, "K 58 F0 58"), (900000, "K 7E F0 7E")])
+        self.assertEqual([b for ms, b in got if ms > 400], [0x3A, 0x1E, 0x9E, 0xBA, 0x46])
+        self.assertEqual(told, ["keyboard " + b for b in ("ED", "04", "ED", "00", "ED", "01")])
+
+    def test_mouse(self):
+        """The packets, also while typing, and a mouse that is plugged in late."""
+        moves = [(3000000 + 15000 * i, "M 38 FF FE") for i in range(40)]        # 1 left, 2 down
+        keys = [(3000000 + 50000 * i, "K 1C F0 1C") for i in range(12)]
+        got, told = self.run_it([(100000, "S 1"), (300000, "P 1")] + moves + keys + [(3800000, "M 09 00 00"), (3900000, "M 08 00 00"), (4000000, "M 0A 00 00")])
+        self.assertEqual(told, ["mouse F4"])
+        data, x, y, buttons, typed = [b for ms, b in got if ms > 400], 0, 0, [], []
+        while data:
+            b = data.pop(0)
+            if b & 0xF0 == 0x60:
+                a, dx, dy = data[:2], data[2], data[3]
+                del data[:4]
+                self.assertEqual(a, [0xFF, 0xFF])
+                x += dx - 256 * (dx > 127)
+                y += dy - 256 * (dy > 127)
+                buttons.append(b)
+            else:
+                typed.append(b)
+        self.assertEqual((x, y, buttons[-3:]), (-40, 80, [0x6E, 0x6F, 0x6D]))
+        self.assertEqual(typed, [0x1E, 0x9E] * 12)
+
+    def test_fast_mouse(self):
+        got, _ = self.run_it([(100000, "S 1"), (300000, "P 1")] + [(3000000 + 15000 * i, "M 08 FF 00") for i in range(40)])
+        self.assertLess(got[-1][0], 3600 + 120)                 # it stops soon after the hand does
 
 
 class ChipFinder(unittest.TestCase):

@@ -27,7 +27,7 @@ If the machine stood unused for many years, have the power supply checked before
 These cost nothing and solve many problems:
 
 1. Pull the cord. Take out all modules, cartridges and disks, the mouse and the joystick.
-2. Check the keyboard cable. **The power switch is on the keyboard**, so a bad cable looks like a dead computer.
+2. Check the keyboard cable. **The power switch is on the keyboard**, so a bad cable looks like a dead computer. No keyboard at all? [Build one](replacement-keyboard.md).
 3. Take off the Expansion Unit (the upper box with the floppy drives). The lower box works alone.
 4. Put the cord back, switch on and look for the red light.
 5. If it works now, add one thing at a time, with the cord out each time.
@@ -284,6 +284,7 @@ Did you repair a Mindset? Please tell us in an [issue](https://github.com/thePub
 ## See Also
 
 - [Every Chip and What It Does](chips.md)
+- [A Replacement Keyboard](replacement-keyboard.md) and [Modern Screens and Drives](modern-screens-and-drives.md)
 - [BIOS Walkthrough](bios-walkthrough.md)
 - [Hardware tester](../tools/guides/bios-and-testing.md#hardware-tester)
 - [Testing on a Real Mindset](real-mindset-testing.md)
