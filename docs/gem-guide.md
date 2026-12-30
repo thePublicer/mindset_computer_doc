@@ -171,7 +171,52 @@ GEM Paint 1.0 is a separate program on its own disk. It works with our driver:
 | `MINDC320` | Needs more than 256 KB. With 256 KB, Paint goes back to the desktop. 384 KB is enough |
 | `MINDC400` | Tried with 512 KB, which every Mindset II has |
 
-**Take a driver built from the present source.** Older ones show plain blocks in place of colored patterns, and the tap spoils the picture.
+**Take a driver built from the present source.** With older ones, colored patterns become plain blocks, the tap spoils the picture, menus cut off the top of their first line, and *Make Pattern* gives a wrong pattern.
+
+#### More Fonts
+
+The driver brings one font, "Mindset". The Tandy edition of GEM has another, "Swiss", on its two driver disks:
+
+| Driver | Files |
+| :--- | :--- |
+| `MINDC200`, `MINDC320` | `IBMLSS10.FNT`, `IBMLSS14.FNT`, `IBMLSS18.FNT`, `IBMLSS36.FNT` |
+| `MINDM400`, `MINDC400` | `TDY2SS10.FNT`, `TDY2SS14.FNT`, `TDY2SS18.FNT`, `TDY2SS36.FNT` |
+
+The number is the size in points. Take the ones you want, and put them on the disk with `GEMVDI.EXE`. Then name them in `ASSIGN.SYS`, below the driver. Each line begins with two spaces and ends with a semicolon:
+
+```
+01 MINDC200;Mindset
+  IBMLSS10;
+  IBMLSS18;
+```
+
+Paint shows them in its *Font* menu. It also offers each size doubled. If you choose another font or style while you type, the text you are typing changes, too.
+
+#### Printing
+
+A Mindset needs its [printer module](peripherals-and-storage.md) for this. *File*, *To Output...* prints a picture. Paint hands it to another program of GEM, `OUTPUT.APP`. For an Epson printer you need these files of the Tandy edition:
+
+| Files | Where |
+| :--- | :--- |
+| `EPSMONH3.SYS`, `EPSHSS10.FNT`, `EPSHSS14.FNT` | On the disk with `GEMVDI.EXE` |
+| `OUTPUT.APP`, `OUTPUT.RSC` | On either disk, in its main folder. The two need 65 KB |
+
+1. Add the printer to the end of `ASSIGN.SYS`:
+
+   ```
+   21 EPSMONH3;Epson
+     EPSHSS10;
+     EPSHSS14;
+   ```
+2. Put a line with `PATH A:\;B:\` into `AUTOEXEC.BAT`, before `gemvdi`. Without it, GEM says that it cannot find the file.
+3. Set the printer to **feed the paper by itself after a carriage return** (*automatic line feed*). GEM sends no line feeds. Without this setting, everything is printed on one line.
+4. In Paint, save the picture first. Then choose *To Output...* and press Enter.
+
+A page takes a few minutes. Every color but white comes out in black, or as a pattern of black dots.
+
+**The picture `TIGER.IMG` from the Paint disk does not print.** GEM keeps on working and never ends. The Tandy screen driver does the same. Open it in Paint, save it under another name with *Save as...*, and print that one.
+
+The emulator has no printer. We caught what GEM sent to the BIOS and drew the page from it.
 
 ## If It Does Not Work
 
@@ -227,7 +272,20 @@ In Mindset_Rust 0.1.3, with the Tandy edition and MS-DOS 2.11. BIOS 1.07 had 256
 | GEM Paint fills a shape with a pattern | 1.07 and 2.10 | 1.07 with 384 KB, and 2.10 | 2.10 |
 | GEM Paint opens its picture `TIGER.IMG` | 2.10 | 2.10 | 2.10 |
 
-In GEM Paint, these also worked with `MINDC200` on 2.10: line, pencil, brush, spray, eraser, text, polygon, zoom, flipping a selected part, and saving a picture and opening it again. *Quit* came back to the desktop, tried with `MINDM400`. Printing, *To Output*, changing patterns, other fonts and `SNAPSHOT.ACC` were not tried. Paint was run in Mindset_Rust 0.1.6.
+In GEM Paint, these also worked with `MINDC200` on 2.10: line, pencil, brush, spray, eraser, text, polygon, zoom, flipping a selected part, and saving a picture and opening it again. *Quit* came back to the desktop, tried with `MINDM400`. `SNAPSHOT.ACC` was not tried. This was in Mindset_Rust 0.1.6.
+
+Fonts, patterns and printing were tried on 30 December 2026 in Mindset_Rust 0.1.8:
+
+| | Tried with |
+| :--- | :--- |
+| Fonts "Mindset" and "Swiss" from 10 to 72 points; bold, italic, underlined | `MINDC200` on 2.10 |
+| Pattern changed in the editor, then drawn with | `MINDC200` on 1.07 and 2.10 |
+| *Make Pattern* | `MINDC200` on 1.07 with 384 KB and on 2.10; `MINDC400` and `MINDC320` on 2.10 |
+| *Load Patterns*, *Save Patterns*, *Hide Patterns* | `MINDC200` on 2.10 |
+| Printing to an Epson, without a real printer | `MINDC200` on 1.07 and 2.10; `MINDM400` and `MINDC400` on 2.10 |
+| *To Output* on the screen | `MINDC200` on 2.10 |
+
+With 256 KB, the printed tiger lacked its lower edge, because Paint's page is smaller. With 512 KB it was complete. The other printer drivers, plotters and cameras were not tried.
 
 **`MINDC400`** was tried on 30 December 2026, on BIOS 2.10. It needs Mindset_Rust 0.1.7 or later: older versions lack a [port](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) and show only half of its lines. We used a copy of 0.1.6 with that port added, and looked at the desktop and Paint again in 0.1.7. These worked: both kinds of disk from step 2, desktop and menus, opening a disk, dragging a window, *Quit* and starting again, *Enter DOS Commands* and `EXIT`, and `MOUSE.COM` loaded too. GEM Paint drew shapes, filled one with red and opened `TIGER.IMG`. On BIOS 1.07 the driver gives its message and returns to MS-DOS.
 
@@ -244,7 +302,7 @@ The calculator, clock and print spooler were in the *Desk* menu with 512 KB, and
 | *Save Desktop*; *Enter DOS Commands* and `EXIT` | Yes | Not tried |
 | Calculator | In the menu with 384 KB | Opened, with 512 KB |
 
-A window was dragged, and a small program without graphics was started from the desktop and came back to it. With the IBM edition, the pointer moved on both versions and a menu opened on 1.07; the rest was not tried. GEM Paint was not tried with the Tandy driver, and GEM's setup and output programs were not tried at all. **None of this has run on a real Mindset.**
+A window was dragged, and a small program without graphics was started from the desktop and came back to it. With the IBM edition, the pointer moved on both versions and a menu opened on 1.07; the rest was not tried. GEM Paint was run with the Tandy driver only to compare a few pictures. GEM's setup program was not tried at all. **None of this has run on a real Mindset.**
 
 ## See Also
 

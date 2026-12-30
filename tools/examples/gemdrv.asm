@@ -3585,6 +3585,10 @@ transform:
         mov     ax,[es:si+12]
         mov     [planes],ax
         mov     bp,[es:si+10]           ; is it the standard form?
+        cmp     bp,1
+        je      .known
+        xor     bp,bp                   ; GEM Paint leaves garbage here for the screen's form
+.known:
         mov     cx,[es:si]
         mov     dx,[es:si+2]
         les     si,[contrl+18]
@@ -4161,7 +4165,8 @@ pick_font:
         mov     ax,[es:bx+F_POINT]
         cmp     word [t_kind],1
         je      .size
-        mov     ax,[es:bx+F_TOP]
+        mov     ax,[es:bx+F_TOP]        ; a height counts the line of the baseline, too
+        inc     ax
 .size:  xor     cx,cx                   ; cx = 0 plain, 1 double
         call    .try
         inc     cx
@@ -4184,7 +4189,11 @@ pick_font:
         jge     .no
         jmp     short .take
 .fits:  cmp     ax,[best]
-        jle     .no
+        jl      .no
+        jg      .better
+        cmp     cx,[t_double]           ; the same size: rather not doubled
+        jae     .no
+.better:
         mov     [best],ax
 .take:  mov     [least],ax
         mov     [t_font],bx
@@ -4285,6 +4294,7 @@ text_sizes:
         shl     ax,cl
         mov     [ptsout],ax
         mov     ax,[fh+F_TOP]
+        inc     ax                      ; GEM adds this to the top of a line of text
         shl     ax,cl
         mov     [ptsout+2],ax
         mov     ax,[fh+F_CELL_W]
@@ -6181,17 +6191,17 @@ work_out:
         dw      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 3, 0, 3, 3, 3, 0, 3, 0, 3, 2
 %if DEEP == 4
         dw      1, 1, 1, 0, 512, 2, 1, 1, 1, 2
-        dw      6, 4, 8, 6, 1, 0, 39, 0, 7, MARKER_H, 56, MARKER_H*8
+        dw      6, 5, 8, 7, 1, 0, 39, 0, 7, MARKER_H, 56, MARKER_H*8
 %elif DEEP == 2
         dw      1, 1, 1, 0, 512, 2, 1, 1, 1, 2
 %if LINES == 200
-        dw      6, 4, 8, 6, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
+        dw      6, 5, 8, 7, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
 %else
-        dw      6, 9, 8, 13, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
+        dw      6, 10, 8, 14, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
 %endif
 %else
         dw      0, 1, 1, 0, 2, 2, 1, 1, 1, 2
-        dw      6, 9, 8, 13, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
+        dw      6, 10, 8, 14, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
 %endif
 extended_out:
         dw      4, 1, 1Fh, 1, DEPTH, DEPTH/2-DEPTH/4, 50, 0, 1, 4, 2, 1, 0, 0, MAX_PTS, MAX_INTIN, 2, 1, 1

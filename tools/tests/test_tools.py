@@ -5512,6 +5512,42 @@ class GemDriver(unittest.TestCase):
                 line = {b for _, b in under - plain}
                 self.assertEqual({a for a, b in under if b in line}, set(range(x, x + 40)))
 
+    def test_text_heights(self):
+        """GEM adds the height to the top of a line: it is one more than the distance to the baseline."""
+        for name, cpu, width, lines, black in self.each():
+            small, normal = (5, 7) if lines == 200 else (10, 14)
+            self.assertEqual(self.started[name][2][2][:4:2] + self.started[name][2][2][1:4:2], [6, 8, small, normal], name)
+            for points, height in ((8, small), (10, normal), (20, 2 * normal)):
+                _, numbers, sizes = cpu.vdi(107, numbers=[points])
+                self.assertEqual((numbers[0], sizes[1]), (points, height), name)
+                cpu.vdi(12, (0, height))
+                self.assertEqual(cpu.vdi(107, numbers=[points])[2][:4], sizes[:4], name)
+                self.assertEqual(cpu.vdi(12, (0, height))[2][:4], sizes[:4], name)
+            cpu.vdi(12, (0, normal))
+            top = 100
+            cpu.vdi(8, (16, top + normal), [ord("A")])          # as GEM's menus and dialogs place it
+            self.assertGreaterEqual(min(y for _, y in self.dots(name, 0, 60, 60, 160)), top, name)
+
+    def test_loaded_fonts(self):
+        """A real font of the wanted size is better than a smaller one at double size, in any order."""
+        def font(points, top, wide, following):
+            head = struct.pack("<2H32s", 2, points, b"Swiss")
+            head += struct.pack("<16H", 32, 127, top, top, 1, 2, 3, wide, wide, 0, 1, 1, 1, 0x5555, 0x5555, 8)
+            head += struct.pack("<8H", 0, 0, 0x200, 0x6000, 0x400, 0x6000, wide * 12, top + 4)
+            return head + struct.pack("<2H", *following)
+        for order in ((18, 36), (36, 18)):
+            self.setUp()
+            for name, cpu, width, lines, black in self.each():
+                for n, points in enumerate(order):
+                    data = font(points, points - 4, points // 2 + 1, (0, 0x6010) if not n else (0, 0))
+                    at = 0x60000 + 0x100 * n
+                    cpu.mem[at:at + len(data)] = data
+                self.assertEqual(cpu.vdi(119, pointers=(0x6000,))[1][0], 1)
+                cpu.vdi(21, numbers=[2])
+                for wanted, points, wide in ((18, 18, 10), (35, 18, 10), (36, 36, 19), (71, 36, 19), (72, 72, 38)):
+                    _, numbers, sizes = cpu.vdi(107, numbers=[wanted])
+                    self.assertEqual((numbers[0], sizes[0]), (points, wide), (name, order, wanted))
+
     def test_mouse(self):
         for name, cpu, width, lines, black in self.each():
             for op, at in ((125, 0x100), (126, 0x200)):
@@ -5550,6 +5586,19 @@ class GemDriver(unittest.TestCase):
                     self.assertEqual(byte >> 8 - depth - n * depth % 8 & black, value, (name, n))
                 cpu.vdi(110, pointers=(0x200, 0x4000, 0x100, 0x4000))
                 self.assertEqual(cpu.mem[0x50000:0x50000 + len(data)], data)
+
+    def test_form_that_was_not_filled_in(self):
+        """GEM Paint's "Make Pattern" says neither 0 nor 1: that means the screen's form."""
+        for name, cpu, width, lines, black in self.each():
+            depth, answers = self.BUILDS[name][3], []
+            data = random.Random(2).randbytes(2 * 16 * depth)
+            for form in (0, 0x2FDB):
+                cpu.mem[0x40100:0x40114] = struct.pack("<10H", 0, 0x5000, 16, 16, 1, form, depth, 0, 0, 0)
+                cpu.mem[0x50000:0x50000 + len(data)] = data
+                cpu.vdi(110, pointers=(0x100, 0x4000, 0x100, 0x4000))
+                answers.append(bytes(cpu.mem[0x50000:0x50000 + len(data)]))
+                self.assertEqual(struct.unpack_from("<H", cpu.mem, 0x4010A)[0], 1)
+            self.assertEqual(*answers, name)
 
     def test_large_planes(self):
         """In place, with a picture that is bigger than the driver's buffers."""
