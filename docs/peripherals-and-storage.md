@@ -235,6 +235,8 @@ mindset --bios boot.rom --floppy-a dos.imd --printer pages
 
 Then `dir >prn` in MS-DOS puts `page-001.png` into the folder `pages`. Text, Print Screen and [GEM Paint](gem-guide.md#printing) were tried on both BIOS versions.
 
+How to print from your own programs: [Printing Guide](printing-guide.md).
+
 ---
 
 ## Front ROM / RAM Cartridge Slots

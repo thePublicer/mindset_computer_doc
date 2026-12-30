@@ -99,6 +99,7 @@ Or do it all from the command line:
 | The stereo module | `--stereo` |
 | A serial port on network port 2323 | `--rs232 tcp:2323` |
 | A printer whose pages become pictures (from version 0.1.9) | `--printer pages` |
+| What was sent to the printer, for the [Print Viewer](https://thepublicer.github.io/mindset_computer_doc/tools/printviewer.html) ([guide](printing-guide.md)) | `--printer work.prn` |
 | Settings and clock that last | `--nvram mindset.nvram` |
 | Changes to a disk image that last | `--save-disks` |
 | The sound as a recording, or its [notes](../tools/guides/sound.md#record-what-the-mindset-plays) (from version 0.1.5) | `--wav sound.wav`, `--midi tune.mid` |

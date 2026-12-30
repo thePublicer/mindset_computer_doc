@@ -389,6 +389,7 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 
 ## See Also
 
+- [Printing Guide](printing-guide.md#basic): `LPRINT`, and a picture on paper
 - [Start Here: BASIC](basic-start.md): all guides and tools for BASIC, in order
 - The *Mindset GW-BASIC Reference Manual* (1984), `100213-001`, on [Bitsavers](resources-and-preservation.md) and in the [Internet Archive](https://archive.org/details/bitsavers_mindset100nceManual1984_12461824)
 - [Your First BASIC Game](basic-game.md): Wallball, built step by step

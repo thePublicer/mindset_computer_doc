@@ -23,6 +23,8 @@ Nothing the [tools](../tools/README.md) here make has been tried on a real Minds
 
 ## 1. Look at Your Machine
 
+Has it been standing for years? Then read [You Found a Mindset](found-a-mindset.md) first.
+
 Switch it on without a cartridge or disk and write down:
 
 - the model on the label, and the modules and cartridges you have

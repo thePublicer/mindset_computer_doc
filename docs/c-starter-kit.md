@@ -134,6 +134,7 @@ To draw a sprite dot by dot, use the [sprite editor](../tools/guides/graphics.md
 
 ## See Also
 
+- [Printing Guide](printing-guide.md#c): text and dots on a printer
 - [C Cookbook](c-cookbook.md): 16 short programs
 - [Programming Guide](programming-guide.md): the BIOS calls behind the library
 - [Your Second Game](second-game.md): levels, walls and enemies

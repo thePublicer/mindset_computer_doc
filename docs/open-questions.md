@@ -115,6 +115,7 @@ Please copy old disks [before you use them](floppy-preservation.md).
 
 ## See Also
 
+- [You Found a Mindset](found-a-mindset.md): in a safe order, and what is rare
 - [Testing on a Real Mindset](real-mindset-testing.md)
 - [Accuracy Test](accuracy-test.md)
 - [Emulator Guide](emulator-guide.md)

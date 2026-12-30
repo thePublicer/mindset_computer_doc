@@ -24,6 +24,7 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 | Draw, make sounds, or build a cartridge or disk without typing commands | [Browser tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html) |
 | Show a picture on a Mindset | [Picture converter](tools/guides/graphics.md#picture-converter) |
 | Copy files to or from a Mindset or a floppy image | [Mindset Commander](tools/guides/disks-and-cable.md#mindset-commander) |
+| Know what to do with a Mindset you found or bought | [You Found a Mindset](docs/found-a-mindset.md) |
 | Help us with a real Mindset, in half an hour | [Help Us Test](docs/help-us-test.md) |
 | Save old disks | [Floppy Preservation Guide](docs/floppy-preservation.md) |
 | Repair a Mindset | [Repair Guide](docs/repair-guide.md) |
@@ -64,6 +65,7 @@ Games and other programs, from the first steps to a finished cartridge.
 | [**Your Fourth BASIC Game**](docs/fourth-basic-game.md) | A submarine in a cave six screens long: a level that scrolls, pearls and jellyfish in it, in about 100 lines of BASIC |
 | [**BASIC Cookbook**](docs/basic-cookbook.md) | Short BASIC programs to copy: a menu, big letters, your own colors, scrolling hills, sound effects, a high-score table |
 | [**Music Guide**](docs/music-guide.md) | Get music out of a Mindset: a tune in BASIC, a MIDI file, music in a game, six or twelve voices, and the notes of a game back as MIDI |
+| [**Printing Guide**](docs/printing-guide.md) | Print text and pictures from MS-DOS, BASIC, C and assembly, the printer codes, and pages without a printer in the emulator or your browser |
 | [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
 | [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
 | [**Your Third Game**](docs/third-game.md) | A scrolling game made with the browser tools: a moving reef, animated sprites, your own letters, music and effects together, and finding late frames |
@@ -109,6 +111,7 @@ For owners of a real Mindset, its disks and its cartridges.
 
 | Document | Contents |
 | :--- | :--- |
+| [**You Found a Mindset**](docs/found-a-mindset.md) | Start here with an old machine: look inside, check the power supply, first start, save the disks, test it, and which finds are rare |
 | [**Repair Guide**](docs/repair-guide.md) | What to check when a Mindset does not start: voltages, what each error message means, which chip to suspect, and how to find a bad memory chip |
 | [**Help Us Test**](docs/help-us-test.md) | One short page for owners of a Mindset: download a disk, press six keys, send us the results |
 | [**What We Still Don't Know**](docs/open-questions.md) | Every open question about the Mindset, what we have so far, and which test or measurement would answer it |

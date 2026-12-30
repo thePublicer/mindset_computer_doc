@@ -63,6 +63,8 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`basicsprite.asm`](examples/basicsprite.asm) | The machine program that moves many sprites for [Mindset BASIC](../docs/basic-guide.md#many-sprites-at-once). The sprite editor puts it into the `.SPR` file |
 | [`basicscroll.asm`](examples/basicscroll.asm) | The machine program that scrolls a level for [Mindset BASIC](../docs/basic-scrolling.md), with sprites on top. The level editor puts it into the `.LVL` files |
 | [`pointer.asm`](examples/pointer.asm) | An example: a mouse pointer over a picture and a moving sprite, without flicker ([guide](../docs/sprites-and-pointer.md)) |
+| [`printviewer.html`](printviewer.html) | Shows printer data as pages in a web browser, and saves them as pictures, PDF or text ([guide](../docs/printing-guide.md)) |
+| [`printpic.asm`](examples/printpic.asm), [`printscreen.bas`](examples/printscreen.bas) | Examples: print a picture from assembly and from BASIC ([guide](../docs/printing-guide.md)) |
 
 ### Disks and cable
 

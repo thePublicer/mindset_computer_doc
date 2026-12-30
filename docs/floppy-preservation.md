@@ -244,6 +244,7 @@ If you try it, please tell us what worked.
 
 ## See Also
 
+- [You Found a Mindset](found-a-mindset.md)
 - [Software Catalog](software-catalog.md)
 - [Disk checker](../tools/guides/disks-and-cable.md#disk-checker)
 - [Emulator Guide](emulator-guide.md)

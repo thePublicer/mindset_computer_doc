@@ -49,7 +49,7 @@ Curious? The [Result Reader](https://thepublicer.github.io/mindset_computer_doc/
 - One automatic test sets the clock for a moment and puts it back. If you switch off in the middle, the clock may be wrong afterwards. Another changes the position of the picture and the beeper switch, for much less than a second.
 - Leave no other disk in the drives. The test does not write to them, but an old original is safer in its box.
 - Choice `4` gives the chips orders that no program is known to give. We expect nothing worse than a machine that stops until you switch it off. Nobody can promise that, so leave it out if you prefer.
-- If the machine has not run for years, read [Safety First](repair-guide.md#safety-first) in the Repair Guide before you switch it on.
+- If the machine has not run for years, go through [You Found a Mindset](found-a-mindset.md) before you switch it on.
 
 The file says nothing about you except what you type into it. Issues on GitHub are public. Please add no ROM files and no commercial software.
 

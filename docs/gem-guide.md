@@ -218,6 +218,8 @@ A page takes a few minutes. Every color but white comes out in black, or as a pa
 
 **In the emulator:** Mindset_Rust has a printer from version 0.1.9. Start it with `--printer pages`, and every page becomes a picture in the folder `pages`. It feeds the paper by itself, so step 3 is not needed.
 
+The [Printing Guide](printing-guide.md) has the printer codes, and a viewer for the pages in your browser.
+
 ## If It Does Not Work
 
 | You see | Reason |

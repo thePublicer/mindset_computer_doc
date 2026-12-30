@@ -1452,6 +1452,66 @@ class ChipFinder(unittest.TestCase):
         self.assertEqual(got[8][0], "U16")
 
 
+class PrintViewer(unittest.TestCase):
+    """printviewer.html, the examples that print, and the printing guide."""
+    def run_print(self, data, options="{}", body="return [r.pages.length, r.strange, r.pages.map(Print.text)];"):
+        return run_js(self, page_core("printviewer.html"), "const r = Print.run(%s, %s); %s" % (js_hex(data), options, body))
+
+    def rows(self, data, options="{}"):
+        """The rows of dots that a print has on its first page."""
+        return self.run_print(data, options, "return [...new Set(r.pages[0].dots.filter((v, i) => i % 3 == 1))].sort((a, b) => a - b);")
+
+    def test_text_and_pages(self):
+        self.assertEqual(self.run_print(b"One\r\n\x1bEbold\x1bF\r\n\x0cTwo"), [2, [], ["One\nbold\n", "Two\n"]])
+        pages, strange, _ = self.run_print(b"\x1bzA")
+        self.assertEqual((pages, len(strange)), (1, 1))
+        self.assertEqual(self.run_print(b"line\r\n" * 70)[0], 2)
+
+    def test_carriage_return(self):
+        """Without line feeds, the printer has to make them. With them, it must not."""
+        alone, both = b"A\rB\rC\r", b"A\r\nB\r\nC\r\n"
+        self.assertEqual(self.run_print(alone)[2], ["A\nB\nC\n"])
+        self.assertEqual(self.run_print(both)[2], ["A\nB\nC\n"])
+        self.assertNotIn("\nB", self.run_print(alone, '{feed: "no"}')[2][0])
+        self.assertIn("A\n\nB", self.run_print(both, '{feed: "yes"}')[2][0])
+
+    def test_dots(self):
+        """One byte is a column, with the highest bit on top; 13 and 27 are dots like the others."""
+        self.assertEqual(self.run_print(b"\x1bK\x03\x00\x80\x0d\x1b", body="return r.pages[0].dots;"),
+                         [v for x, byte in enumerate((0x80, 0x0D, 0x1B)) for row in range(8) if byte & 0x80 >> row for v in (x * 12, 8 + row * 3, 12)])
+        first, second = (self.rows(b"\x1b3\x18" + b"\x1bK\x01\x00\xff\r\n" * n) for n in (1, 2))
+        self.assertEqual(second, first + [y + 24 for y in first])      # no gap between two rows
+
+    def test_letters_of_a_bios(self):
+        """Letter A is found in each size that a boot.rom has. No other file is taken."""
+        for size, more in ((0x8000, 0), (0x8000, 0x1800), (0x10000, 0), (0x10000, 0x1800)):
+            rom = bytearray(size + more)
+            at = size - 0x10000 + 0xF66E + (0x41 ^ 0x80) * 8
+            rom[at:at + 8] = bytes(range(1, 9))
+            got = run_js(self, page_core("printviewer.html"), "const f = Print.letters(%s); return Array.from({length: 8}, (_, i) => f[65 * 8 + i]);" % js_hex(bytes(rom)))
+            self.assertEqual(got, list(range(1, 9)), (size, more))
+        self.assertIsNone(run_js(self, page_core("printviewer.html"), "return Print.letters(new Uint8Array(1000));"))
+
+    def test_basic_example(self):
+        """The part that the guide shows is the one of printscreen.bas, and BASIC can load it."""
+        with open(os.path.join(TOOLS, "examples", "printscreen.bas"), encoding="utf-8") as f:
+            text = f.read()
+        with open(os.path.join(TOOLS, "..", "docs", "printing-guide.md"), encoding="utf-8") as f:
+            programs = re.findall(r"```basic\n(.*?)```", f.read(), re.S)
+        self.assertTrue(text.endswith(programs[1]))
+        for program in [text] + programs:
+            self.assertEqual(basic.to_program(program.encode())[1], [])
+
+    @unittest.skipUnless(ASSEMBLER, "needs yasm or nasm")
+    def test_no_386_jumps(self):
+        """Yasm makes a jump that is too far into a 386 instruction, and a Mindset hangs."""
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([ASSEMBLER, "-f", "bin", os.path.join(TOOLS, "examples", "printpic.asm"), "-o", os.path.join(d, "p.com"),
+                            "-l", os.path.join(d, "p.lst")], check=True)
+            with open(os.path.join(d, "p.lst")) as f:
+                self.assertEqual(re.findall(r"^ *\d+ [0-9A-F]{8} 0F8[0-9A-F].*$", f.read(), re.M), [])
+
+
 class StartPage(unittest.TestCase):
     """start.html opens every browser tool, and each one links back."""
     def read(self, name):

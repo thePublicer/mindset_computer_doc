@@ -4,6 +4,8 @@
 
 What to check when a Mindset does not start, or starts with an error. Mindset's own *Service Manual* (April 1984) usually ends with "replace the board", and those boards are no longer sold. So this page also uses what we know from the BIOS and from faults we caused on purpose in an emulator.
 
+**A machine that was not used for years?** Go through [You Found a Mindset](found-a-mindset.md) first.
+
 Not sure that anything is broken? Look at the [Troubleshooting](troubleshooting.md) page first.
 
 **None of it was tried on a broken Mindset.** See [What Has Been Tested](#what-has-been-tested).
