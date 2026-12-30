@@ -102,6 +102,14 @@ Bit `8` of rows `K05` (`Caps Lock`) and `K09` (`Scroll Lock`) is sensed on `T1`:
 - The rule was read from the firmware, `kbd_v3.0`. How the counters of a *real* mouse behave is not known, so we cannot say whether owners would notice. If you have one, part 6 of the [test disk](real-mindset-testing.md#3-run-the-tests) finds out.
 - The window of Mindset_Rust sends such steps in pairs, so nothing is lost there. This is new in version 0.1.4.
 
+**Keys can get lost while the mouse moves.** The keyboard sends one byte every 4 ms. Every 20 ms it reads the mouse, and if it has moved, that makes 5 bytes. So a mouse that never rests uses all of the time, and each key pressed or let go has to wait in a queue.
+
+- The queue has 20 places. The keyboard's program does not check whether it is full, and then forgets everything in it. That takes about 8 keys while the mouse moves without any rest.
+- The BIOS then takes a byte of the next movement for a key. Moving down slowly can type a `2`, for example.
+- A rest of a moment empties the queue. So this matters mostly for a game that is played with keys and mouse together.
+- A program cannot prevent it, because the bytes are never sent. This also happens without a mouse driver, on BIOS 1.07 and 2.10.
+- We read this in `kbd_v3.0` and saw it in Mindset_Rust, which runs that program. **Nobody has checked it on a real Mindset.** Versions of Mindset_Rust after 0.1.7 hold movement back for a moment, so that no key is lost in the window or the browser.
+
 ---
 
 ## Floppy Disk Controller (`i8272A` / µPD765A)
