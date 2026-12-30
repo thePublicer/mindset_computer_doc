@@ -702,7 +702,7 @@ class ResultReader(unittest.TestCase):
 
     def test_faults(self):
         text = self.sample
-        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 7", "disk, version 3"), ("0340 = 832", "0045 = 69"),
+        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 8", "disk, version 3"), ("0340 = 832", "0045 = 69"),
                      ("String instructions                           pass", "String instructions                           FAIL 10  found 0002 not 0000"),
                      ("Count above the maximum, maximum 0            pass", "Count above the maximum, maximum 0            FAIL 1  found 0020 not 0000"),
                      ("Directions                                    pass", "Directions                                    FAIL 3  found 1111 not 1122")):
@@ -733,6 +733,52 @@ class ResultReader(unittest.TestCase):
         self.assertEqual(len(got[2]), 1)
         self.assertIn("CRC of 4096 bytes", got[2][0])
         self.assertIn("| ADD register,memory | 20.4 clocks | 10 | 10.2 | 200 % |", got[3])
+
+    def test_keys_and_mouse(self):
+        """Choice 7: the last run counts, and a run that says nothing is no answer."""
+        part = """
+**** Keys and mouse
+KEYS AND MOUSE
+
+                    F came   Others   Moving
+1 mouse still           98        0        0 %%
+2 mouse moving     %8d %8d       97 %%
+
+Other keys: %s
+Result: %s
+
+Any key: end
+"""
+        name = "Do keys get lost while the mouse moves?"
+        for f, wrong, keys, result, start, known in (
+                (169, 11, "0231", "KEYS WERE LOST AND WRONG ONES CAME", "Yes. ", True),
+                (170, 0, "none", "KEYS WERE LOST", "Yes. ", True), (188, 0, "none", "no key was lost", "No. ", False),
+                (188, 0, "none", "the mouse rested too often to tell. Please try again", "Not clear: ", False)):
+            text = self.sample + part % (f, wrong, keys, result)
+            q = self.js(text.encode(), "return R.questions(r, S).filter(q => q.question === %s)[0];" % json.dumps(name))
+            self.assertTrue(q["answer"].startswith(start), q)
+            self.assertIn("one %d times" % f, q["answer"])
+            self.assertEqual("nobody pressed" in q["answer"], wrong > 0)
+            self.assertEqual(q["same"], ["Mindset_Rust"] if known else [])
+        with open(os.path.join(TOOLS, "examples", "keymouse.asm")) as f:
+            source = f.read()
+        for words in ("KEYS WERE LOST AND WRONG ONES CAME", "KEYS WERE LOST", "no key was lost", "the mouse rested too often to tell"):
+            self.assertIn("'Result: " + words, source)          # the page and the program use the same words
+
+    def test_hires(self):
+        """Choice 8 is a question for a Mindset II only."""
+        name = "Does port 8200 give a Mindset II 640x400 with 4 colors?"
+        part = "\n**** 640x400 with 4 colors\n640x400 WITH 4 COLORS\n\nWords: %s\nSlanted lines: %s\nFlicker: a little\nResult: %s\n"
+        body = "return R.questions(r, S).filter(q => q.question === %s).map(q => [q.answer, q.same, q.need]);" % json.dumps(name)
+        two = self.sample.replace("F800, sum 8E78", "F000, sum 924C")
+        good = part % ("EVEN and ODD", "straight", "all 400 lines are there")
+        self.assertEqual(self.js((self.sample + good).encode(), body), [])
+        self.assertIn("choice 8", self.js(two.encode(), body)[0][2])
+        self.assertEqual(self.js((two + good).encode(), body)[0][:2],
+                         ["Yes. Words: EVEN and ODD, slanted lines: straight, flicker: a little", ["Mindset_Rust"]])
+        bad = self.js((two + good + part % ("only EVEN", "ragged", "NOT THE PICTURE THAT WE EXPECTED")).encode(), body)[0]
+        self.assertTrue(bad[0].startswith("Not as we expected. Words: only EVEN"))
+        self.assertEqual(bad[1], [])
 
     def test_disk(self):
         """The file is found in the image of the whole disk, across clusters."""
@@ -2599,6 +2645,7 @@ class Embedded(unittest.TestCase):
                 "gfxspeed": gfxspeed.PROGRAM, "cpuspeed": cpuspeed.PROGRAM, "ramcart": ramcart.PROGRAM,
                 "remote": debugger.PROGRAM, "transfer": transfer.PROGRAM, "testdisk": testdisk.MENU,
                 "pointer": testdisk.POINTER, "minidos": testdisk.MINIDOS, "mousetest": testdisk.MOUSE,
+                "keymouse": testdisk.KEYS, "hires": testdisk.HIRES,
                 "../../examples/first-game/catch": testdisk.CATCH}
 
     def test_tables_are_followed(self):

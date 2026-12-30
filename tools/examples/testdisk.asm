@@ -57,7 +57,7 @@ menu:   mov     ax,3
         cmp     al,ESC_
         je      quit
         sub     al,'1'
-        cmp     al,6
+        cmp     al,8
         jae     .key
         cbw
         mov     bx,ax
@@ -77,9 +77,10 @@ exit:   mov     ax,4C00h
         int     21h
 
 items:  dw      automatic, look, programs, undocumented, note, mouse
-marks:  dw      mark1, mark2, mark3, mark4, mark5, mark6
+        dw      keys_and_mouse, two
+marks:  dw      mark1, mark2, mark3, mark4, mark5, mark6, mark7, mark8
 
-; ---------------------------------------------------------------- the six parts
+; ---------------------------------------------------------------- the eight parts
 
 automatic:
         mov     ax,3
@@ -114,8 +115,14 @@ undocumented:
         clc
         ret
 
-; This one asks for keys itself, and its last screen goes to the results when it ends.
+; These ask for keys themselves, and their last screen goes to the results when they end.
+keys_and_mouse:
+        mov     si,keys_list
+        jmp     short own_keys
+two:    mov     si,two_list
+        jmp     short own_keys
 mouse:  mov     si,mouse_list
+own_keys:
         call    run_list
         clc
         ret
@@ -643,6 +650,12 @@ danger_list:
 mouse_list:
         dw      mouse_file, mouse_title, no_keys
         dw      0
+keys_list:
+        dw      keys_file, keys_title, no_keys
+        dw      0
+two_list:
+        dw      hires_file, hires_title, no_keys
+        dw      0
 look_list:
         dw      first_file, look2, '2'
         dw      first_file, look3, '3'
@@ -675,6 +688,8 @@ card_file       db 'CARD.COM',0
 ode_file        db 'ODE.COM',0
 pointer_file    db 'POINTER.COM',0
 mouse_file      db 'MOUSTEST.COM',0
+keys_file       db 'KEYMOUSE.COM',0
+hires_file      db 'HIRES.COM',0
 catch_file      db 'CATCH.COM',0
 
 settings_title  db 'Saved settings$'
@@ -693,6 +708,8 @@ card_title      db 'Test card: 16 color bars and patterns in a thin white frame.
 ode_title       db 'Ode to Joy, played by the sound chip$'
 pointer_title   db 'A ball and a mouse pointer that must not flicker. Space: flicker. Esc: end$'
 mouse_title     db 'Mouse$'
+keys_title      db 'Keys and mouse$'
+hires_title     db '640x400 with 4 colors$'
 catch_title     db 'The game Star Catcher: arrow keys or joystick. Esc: end$'
 
 menu_text       db 'MINDSET TEST DISK',13,10,13,10
@@ -702,7 +719,9 @@ mark2           db '  2  Picture, sound, keyboard, joystick, disks and lights',1
 mark3           db '  3  Small programs to look at',13,10
 mark4           db '  4  Undocumented behavior. This can stop the machine, so do it last',13,10
 mark5           db '  5  Write a note, such as your model and monitor',13,10
-mark6           db '  6  Mouse, if you have one: does slow movement get lost?',13,10,13,10
+mark6           db '  6  Mouse, if you have one: does slow movement get lost?',13,10
+mark7           db '  7  Keys and mouse, if you have one: do keys get lost?',13,10
+mark8           db '  8  Mindset II only: a picture of 640x400 with 4 colors',13,10,13,10
                 db 'Esc  End',13,10,'$'
 lost_text       db 'HWTEST.COM is not here. Go to the drive with the test disk first,',13,10
                 db 'for example B: and Enter, then type TEST.',13,10,'$'
@@ -731,7 +750,7 @@ missing_text    db 'The program did not start. Is the test disk still in its dri
                 db 'Any key: go on$'
 bye_text        db 'Your results are in RESULT.TXT on this disk. Thank you!',13,10,'$'
 
-head_text       db '==== Mindset test disk, version 7 ====',13,10,'$'
+head_text       db '==== Mindset test disk, version 8 ====',13,10,'$'
 star_text       db 13,10,'**** $'
 note_title      db 13,10,'**** Note',13,10,'$'
 yes_text        db 'Seen: right',13,10,'$'

@@ -66,10 +66,10 @@ Both chips were made for Mindset, and no data sheet is known.
 | Question | What we have so far | Answered by |
 | :--- | :--- | :--- |
 | Does slow movement to the left or up get lost? | [The keyboard's own program](peripherals-and-storage.md#mouse--joystick-interfaces) loses about half of it in the emulator. How a real mouse counts is not known | Choice 6, with a mouse |
-| Do keys get lost if you type while the mouse moves? | [The keyboard's own program](peripherals-and-storage.md#mouse--joystick-interfaces) forgets its queue after about 8 keys in the emulator. The mouse must not rest in between | Type at the prompt of MS-DOS with one hand and keep moving the mouse with the other. Does a wrong letter appear, or is one missing? |
-| Does port `8200` choose which half of the video memory the Mindset II shows? | [640×400 with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) depends on it. We know it from BIOS 2.10 and PC Paintbrush II, and the emulator was made to fit | PC Paintbrush II or our [GEM driver](gem-guide.md) `MINDC400` on a Mindset II. Are all lines there? A photo helps |
+| Do keys get lost if you type while the mouse moves? | [The keyboard's own program](peripherals-and-storage.md#mouse--joystick-interfaces) forgets its queue after about 8 keys in the emulator. The mouse must not rest in between | Choice 7, with a mouse |
+| Does port `8200` choose which half of the video memory the Mindset II shows? | [640×400 with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) depends on it. We know it from BIOS 2.10 and PC Paintbrush II, and the emulator was made to fit | Choice 8 on a Mindset II, with a photo |
 | What are ports `82C0` and `82E0` of the Mindset II? | BIOS 2.10 reads bit 0 of `82C0` in every picture and writes to `82E0` if it is 1. [All we know](memory-and-ports.md) | `Ports 82C0 and 8380` in choice 4 is a first step. A drawing of the Mindset II's main board would settle it |
-| Do our results hold for the Mindset II at all? | BIOS 2.10 was only run in emulators, and one of them was made from the other | Choices 1 and 4 on a Mindset II |
+| Do our results hold for the Mindset II at all? | BIOS 2.10 was only run in emulators, and one of them was made from the other | Choices 1, 4 and 8 on a Mindset II |
 
 ---
 

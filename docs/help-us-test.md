@@ -16,7 +16,7 @@ You need no knowledge of programming. The disk asks the questions and writes dow
 
 ## Five Steps
 
-1. **Download [`test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-7/test.img).** This is the whole disk in one file.
+1. **Download [`test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-8/test.img).** This is the whole disk in one file.
 2. **Write it to the floppy.** With a Greaseweazle:
 
    ```bash
@@ -34,6 +34,8 @@ You need no knowledge of programming. The disk asks the questions and writes dow
    | `2` | You look, listen and press keys, and say whether all was right | 5 minutes |
    | `3` | The same with a test picture, a tune and a small game | 5 minutes |
    | `6` | Only if you have a mouse: you move it as the screen tells you | 3 minutes |
+   | `7` | The same: you hold down one key while you move the mouse | 1 minute |
+   | `8` | Only on a Mindset II: you look at one picture and answer three questions. **A photo of it helps a lot** | 1 minute |
    | `4` | Things that no manual describes. **It can stop the machine**, so do it last. Then switch it off and on | 2 minutes |
 
    You can stop after any of them, and go on another day. Press `Esc` before you take the disk out.

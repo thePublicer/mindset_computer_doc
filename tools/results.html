@@ -92,7 +92,7 @@ summary { cursor: pointer; font-weight: 600; }
 </main>
 <!-- What Mindset_Rust 0.1.4 gave on BIOS 1.07. Its numbers are also the ones that files are compared with. -->
 <script id="sample" type="text/plain">
-==== Mindset test disk, version 7 ====
+==== Mindset test disk, version 8 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -102,7 +102,7 @@ Port 201: F0  Port 3DA: 09 00 09 00
 
 **** Note
 Emulator with a note
-==== Mindset test disk, version 7 ====
+==== Mindset test disk, version 8 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -395,7 +395,7 @@ Filled ellipse 40 x 40     13484  13501  13499  13504  13489  13495  13505
 Any key: the other table. Esc: end
 
 
-==== Mindset test disk, version 7 ====
+==== Mindset test disk, version 8 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -454,7 +454,7 @@ Address lines that port 8322 ignores          0000 = 0
 Press a key.
 
 
-==== Mindset test disk, version 7 ====
+==== Mindset test disk, version 8 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -483,6 +483,18 @@ First readings of step 2, across:
  -1 -2 -1 -2 -1 -2 -1 -2 -1 -3 -2 -1 -2
 
 Any key: end
+
+**** Keys and mouse
+KEYS AND MOUSE
+
+                    F came   Others   Moving
+1 mouse still           98        0        0 %
+2 mouse moving         169       11       98 %
+
+Other keys: 011B 1177 0231 0C2D 0736 0C2D 0635 0B30 0736 0A39 0332
+Result: KEYS WERE LOST AND WRONG ONES CAME
+
+Any key: end
 </script>
 <script id="core">
 var MindsetResults = (function () {
@@ -490,7 +502,7 @@ var MindsetResults = (function () {
   // ---- Reading the file
 
   function parse(text) {
-    const r = {starts: [], sections: [], tests: {}, values: {}, speed: [], cpu: [], mouse: {rows: [], back: {}}, notes: [], seen: [], hardware: [], changed: [], stopped: [], lines: 0};
+    const r = {starts: [], sections: [], tests: {}, values: {}, speed: [], cpu: [], mouse: {rows: [], back: {}}, keys: null, hires: null, notes: [], seen: [], hardware: [], changed: [], stopped: [], lines: 0};
     let section = null, page = 0, table = null, clocks = null, m;
     const set = (kind, name, value) => {
       const k = page + ":" + name, old = r[kind][k];
@@ -529,6 +541,11 @@ var MindsetResults = (function () {
       if ((m = /^([1-6]) (slowly|fast) (\w+) +(-?\d+) +(-?\d+) +(\d+) +(\d+) +(\d+)$/.exec(line))) { r.mouse.rows[m[1] - 1] = m.slice(4).map(Number); r.lines++; }
       if ((m = /^(Slowly left|Slowly up|Fast left) +(?:(\d+) % +)?(\S.*)$/.exec(line))) r.mouse.back[m[1]] = {percent: m[2] === undefined ? null : +m[2], text: m[3]};
     }
+    // Both parts end with one line that says it all. The last run counts
+    const last = title => r.sections.filter(s => s.title === title).pop(), told = s => ((s && s.lines.join("\n").match(/^Result: (.+)$/m)) || [])[1];
+    const keys = last("Keys and mouse"), hires = last("640x400 with 4 colors"), field = (s, name) => ((s.lines.join("\n").match(RegExp("^" + name + ":? +(.+)$", "m"))) || [])[1];
+    if (told(keys)) r.keys = {result: told(keys), still: field(keys, "1 mouse still"), moving: field(keys, "2 mouse moving"), others: field(keys, "Other keys")};
+    if (told(hires)) r.hires = {result: told(hires), words: field(hires, "Words"), lines: field(hires, "Slanted lines"), flicker: field(hires, "Flicker")};
     for (const s of r.sections) if (!s.lines.length) r.stopped.push(s.title);
     if (!r.starts.length && !r.lines) throw Error("This is no result of the test disk. The file is called RESULT.TXT");
     r.machine = r.starts[r.starts.length - 1] || {};
@@ -698,6 +715,13 @@ var MindsetResults = (function () {
       return (lost && quick ? "Not clear: the fast movement was short, too. " : lost ? "Yes. " : slow.some(b => /more/.test(b.text)) ? "Not clear: more came back than went there. " : "No. ") +
         ["Slowly left", "Slowly up", "Fast left"].map(n => r.mouse.back[n] && r.mouse.back[n].percent !== null ? n.toLowerCase() + " " + r.mouse.back[n].percent + " %" : null).filter(Boolean).join(", ") + " came back";
     })() : Object.keys(r.mouse.back).length ? "Not clear: there was too little movement" : null, slow.length && slow.every(b => /LOST/.test(b.text)) ? NAMES.slice(0, 1) : [], slow.length > 0);
+    other("Do keys get lost while the mouse moves?", 7, r.keys && (() => {
+      const [f, wrong] = (r.keys.moving || "").trim().split(/ +/).map(Number), before = parseInt(r.keys.still, 10);
+      const counts = "With a still mouse F came " + before + " times in 5 seconds, with a moving one " + f + " times in 10" + (wrong ? ", and " + wrong + " keys that nobody pressed" : "");
+      return (/LOST/.test(r.keys.result) ? "Yes. " : /no key/.test(r.keys.result) ? "No. " : "Not clear: " + r.keys.result.split(".")[0] + ". ") + counts;
+    })(), r.keys && /LOST/.test(r.keys.result) ? NAMES.slice(0, 1) : [], !!r.keys && !/too|not held/.test(r.keys.result));
+    if (r.two) other("Does port 8200 give a Mindset II 640x400 with 4 colors?", 8, r.hires && (/all 400/.test(r.hires.result) ? "Yes. " : "Not as we expected. ") +
+      "Words: " + r.hires.words + ", slanted lines: " + r.hires.lines + ", flicker: " + r.hires.flicker, r.hires && /all 400/.test(r.hires.result) ? NAMES.slice(0, 1) : []);
     if (r.two) ask("What are ports 82C0 and 8380 of the Mindset II?", 4, ["7:Ports 82C0 and 8380"], x => "82C0 gives " + hex(x >> 8, 2) + ", 8380 gives " + hex(x & 255, 2));
     return out;
   }

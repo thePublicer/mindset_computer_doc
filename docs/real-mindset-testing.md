@@ -34,7 +34,7 @@ After a while the turning MINDSET logo should appear. If you get the System Conf
 
 ## 2. Make the Test Disk
 
-One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), tests of the [processor's](processor-speed.md) and the [graphics chip's](graphics-speed.md) speed, a mouse test and four small programs. It writes the results to a file by itself. **[Download `test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-7/test.img)**, or make the same file yourself with Python 3. From the repository root:
+One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), tests of the [processor's](processor-speed.md) and the [graphics chip's](graphics-speed.md) speed, two tests with the mouse, a picture for the Mindset II and four small programs. It writes the results to a file by itself. **[Download `test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-8/test.img)**, or make the same file yourself with Python 3. From the repository root:
 
 ```bash
 tools/testdisk.py test.img
@@ -73,6 +73,8 @@ The results go to RESULT.TXT on this disk.
   4  Undocumented behavior. This can stop the machine, so do it last
   5  Write a note, such as your model and monitor
   6  Mouse, if you have one: does slow movement get lost?
+  7  Keys and mouse, if you have one: do keys get lost?
+  8  Mindset II only: a picture of 640x400 with 4 colors
 
 Esc  End
 ```
@@ -103,6 +105,17 @@ A star marks the parts that are done.
    | `more than went there` | You probably missed a mark. Please try again |
    | `too little movement to tell` | Move further, or check the plug |
 
+7. **Keys and mouse.** The keyboard's program seems to [forget keys while the mouse moves](peripherals-and-storage.md#mouse--joystick-interfaces). You hold down `F` for 5 seconds, first without touching the mouse. Then you do it for 10 seconds while you move the mouse in circles that never stop. Only `F` is pressed, so any other key that comes was made up by the Mindset. Strange letters and beeps do no harm there. If a key does nothing afterwards, press it again.
+
+   | It says | Meaning |
+   | :--- | :--- |
+   | `no key was lost` | The fault did not show. Your keyboard may have another program inside, or a real mouse sends less than the emulator's |
+   | `KEYS WERE LOST` | The fault is real |
+   | `KEYS WERE LOST AND WRONG ONES CAME` | The same, and the numbers of the wrong keys are in the file |
+   | `the mouse rested too often to tell` | Move it faster and in bigger circles |
+
+8. **Mindset II.** One picture of [640×400 dots with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii). How to get it is known only from the code of BIOS 2.10 and of a program. The word `EVEN` is in the even lines only, and `ODD` in the odd lines only. You should see both, and slanted lines that are straight. The screen then asks what you saw. Please take a photo, above all if something is different. If the monitor cannot show the picture, press the space bar, then `4` and `3`. On a Mindset with BIOS 1.07 it only says that it needs a Mindset II.
+
 `Esc` ends the test. Then you can take the disk out, or press a key to start again. You can also go on another day. New results are added to the end of the file.
 
 To hear on your computer how "Ode to Joy" should sound:
@@ -118,7 +131,7 @@ If a test fails, run it again. A real machine can have a real fault, but the tes
 It begins like this. The answers are those of the emulator with BIOS 1.07:
 
 ```
-==== Mindset test disk, version 7 ====
+==== Mindset test disk, version 8 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1065
@@ -228,6 +241,8 @@ The commands in steps 2, 5 and 6 were run, except `gw`. In Mindset_Rust:
 - Part 2 was tried with the picture test, part 3 with the test card and the pointer. Part 4 ran to the end on both versions, and part 5 on 1.07.
 - Ending and starting again added new results to the file. A full disk gave a message, and the file system stayed in order.
 - Part 6 ran on both versions, with the mouse in either socket. One step per frame gave about 52 % for the slow ways left and up, and 100 % for the fast ones. Two steps per frame gave 100 % everywhere. `Esc` in the middle goes back to the menu. No hand has moved a real mouse for it.
+- Part 7 ran on both versions, with the mouse in either socket. In socket B, keys were lost and wrong ones came. In socket A, keys were lost. With the emulator's own remedy switched on, no key was lost.
+- Part 8 ran on 2.10, and all 400 lines were there. In a copy of the emulator without port `8200h`, only `EVEN` appeared. On 1.07 it says that it needs a Mindset II.
 - `TEST` also works from MS-DOS 2.11. Started from the wrong drive, it gives a message.
 
 Not tried: changing disks during the test, a write-protected disk, and a machine that really stops. Nothing on this page was done with a real Mindset, a real floppy or real EPROMs. The advice about handling them is general and not special to the Mindset.
