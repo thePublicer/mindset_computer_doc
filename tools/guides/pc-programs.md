@@ -180,7 +180,7 @@ yasm -f bin -D WIDTH=320 examples/gemdrv.asm -o MINDC320.SYS
 GEM reads the driver's name from `ASSIGN.SYS`. The [guide](../../docs/gem-guide.md) shows how.
 
 - **The mouse is built in.** The driver reads it 60 times a second, in either socket. You do not need `MOUSE.COM`. If it is loaded all the same, the driver asks it instead, because two programs cannot share the mouse.
-- **What it draws:** lines, wide lines and markers, filled shapes, circles and arcs, 24 patterns and 12 hatches, two sizes of letters, all of GEM's text effects, text turned by 90 degrees, and copies of pictures. GEM can load more fonts.
+- **What it draws:** lines, wide lines and markers, filled shapes, circles and arcs, 24 patterns and 12 hatches, a program's own patterns, also in several colors, two sizes of letters, all of GEM's text effects, text turned by 90 degrees, and copies of pictures. GEM can load more fonts.
 - **Programs can change the colors** with GEM's own call.
 - **Your own version of the letters:** the big ones come from the BIOS. The small ones are in the source, one line of numbers for each pair.
 
@@ -190,6 +190,8 @@ GEM reads the driver's name from `ASSIGN.SYS`. The [guide](../../docs/gem-guide.
 - With 320×200, GEM's dialogs are wider than the screen and lose their edges. They were made for 640 dots.
 - With 2 colors, a program that draws in red or green gets black.
 - The 640×400 mode with 4 colors of the Mindset II is not used. We know no BIOS call for it.
+- It leaves out two of GEM's drawing calls, *contour fill* and *cell array*. GEM Paint uses neither: it fills shapes itself.
+- A program can change a picture between GEM's form and the screen's form in place, up to 128 KB. With 16 colors, a whole page of GEM Paint takes several seconds.
 - It does not know GEM 2 or 3.
 
 **Speed**

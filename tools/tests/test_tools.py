@@ -5262,6 +5262,50 @@ class GemDriver(unittest.TestCase):
                                  {(x, 16 + n) for x in range(x1, x2 + 1) for n, row in enumerate(rows)
                                   if row >> 15 - x % 16 & 1})
 
+    def test_pattern_in_colors(self):
+        """A pattern with 16 words for each plane brings its own colors, whatever the fill color is."""
+        for name, cpu, width, lines, black in self.each():
+            depth = self.BUILDS[name][3]
+            some = random.Random(2)
+            rows = [some.getrandbits(16) for _ in range(16 * depth)]
+            cpu.vdi(112, numbers=rows)
+            cpu.vdi(25, numbers=[1])
+            for mode, x1, x2 in ((1, 3, 5), (1, 18, 90), (2, 101, 163), (3, 7, 60), (4, 7, 60)):
+                cpu.vdi(32, numbers=[1])
+                cpu.vdi(23, numbers=[1])
+                cpu.vdi(114, (x1 + 9, 10, x2, 40))              # something to draw on
+                cpu.vdi(23, numbers=[4])
+                cpu.vdi(32, numbers=[mode])
+                before = {(x, y): self.pixel(name, x, y) for x in range(x1 - 1, x2 + 2) for y in range(16, 36)}
+                cpu.vdi(114, (x1, 17, x2, 34))
+                for (x, y), old in before.items():
+                    new = sum((rows[16 * p + y % 16] >> 15 - x % 16 & 1) << p for p in range(depth))
+                    want = {1: new, 2: new or old, 3: old ^ new, 4: old if new else black}[mode]
+                    if not (x1 <= x <= x2 and 17 <= y <= 34):
+                        want = old
+                    self.assertEqual(self.pixel(name, x, y), want, (name, mode, x, y))
+            cpu.vdi(32, numbers=[1])
+            cpu.vdi(112, numbers=[0xFFFF] * 16)                 # and back to one color
+            cpu.vdi(114, (0, 100, 40, 120))
+            self.assertEqual({self.pixel(name, x, 110) for x in range(41)}, {black})
+
+    def test_thick_lines(self):
+        for name, cpu, width, lines, black in self.each():
+            cpu.vdi(17, numbers=[1])
+            cpu.vdi(16, (11, 0))
+            for y in (30, 90):
+                cpu.vdi(3)
+                cpu.vdi(6, (20, y, 80, y))
+                got = self.dots(name, 0, 0, width - 1, lines - 1)
+                rows = sorted({b for a, b in got})
+                self.assertEqual({a for a, b in got}, set(range(20, 81)), name)
+                self.assertEqual(rows, list(range(rows[0], rows[-1] + 1)))
+                self.assertLessEqual(abs(rows[0] + rows[-1] - 2 * y), 1, (name, rows))
+                cpu.vdi(3)
+                cpu.vdi(6, (50, y, 50, y + 20))
+                self.assertEqual(self.dots(name, 0, 0, width - 1, lines - 1),
+                                 {(a, b) for a in range(45, 56) for b in range(y, y + 21)})
+
     def test_lines(self):
         for name, cpu, width, lines, black in self.each():
             cpu.vdi(17, numbers=[1])
@@ -5317,6 +5361,31 @@ class GemDriver(unittest.TestCase):
                             pointers=(0, 0x4000, 0, 0x4000))
                     self.assertEqual({(x, y): self.pixel(name, x + dx, y + dy) for x, y in before}, before)
                     self.assertEqual((0xEF, 0x800) in cpu.calls, chip)
+
+    def test_copy_in_a_large_picture(self):
+        """GEM Paint's page has 480x544 dots: up to 128 KB, more than one segment."""
+        for name, cpu, width, lines, black in self.each():
+            depth = self.BUILDS[name][3]
+            for n in range(300):
+                cpu.mem[cpu.SCREEN * 16 + n * 37 % 4000] = n * 73 & 0xFF
+            cpu.mem[0x40000:0x40014] = struct.pack("<10H", *[0] * 10)
+            cpu.mem[0x40100:0x40114] = struct.pack("<10H", 0x26, 0xA000, 480, 544, 30, 0, depth, 0, 0, 0)
+
+            def page(x, y):
+                byte = cpu.mem[0xA0026 + 60 * depth * y + x * depth // 8]
+                return byte >> 8 - depth - x * depth % 8 & (1 << depth) - 1
+            screen, large = (0, 0x4000), (0x100, 0x4000)
+            old = {(x, y): self.pixel(name, x, y) for x in range(5, 50) for y in range(12)}
+            for top in (270, 530):                              # on both sides of 64 KB
+                cpu.vdi(109, (5, 0, 49, 11, 400, top, 444, top + 11), [3], pointers=screen + large)
+                self.assertEqual({(x, y): page(x + 395, y + top) for x, y in old}, old, (name, top))
+            for to in (532, 527):                               # source and target overlap
+                cpu.vdi(109, (400, 530, 444, 541, 403, to, 447, to + 11), [3], pointers=large * 2)
+                self.assertEqual({(x, y): page(x + 398, y + to) for x, y in old}, old, (name, to))
+                cpu.vdi(109, (403, to, 447, to + 11, 400, 530, 444, 541), [3], pointers=large * 2)
+            cpu.vdi(3)
+            cpu.vdi(109, (400, 530, 444, 541, 100, 60, 144, 71), [3], pointers=large + screen)
+            self.assertEqual({(x, y): self.pixel(name, x + 95, y + 60) for x, y in old}, old, name)
 
     def test_copy_from_memory(self):
         """From the first byte of a segment, at every shift. What is before it must not matter."""
@@ -5393,6 +5462,26 @@ class GemDriver(unittest.TestCase):
                     self.assertEqual(byte >> 8 - depth - n * depth % 8 & black, value, (name, n))
                 cpu.vdi(110, pointers=(0x200, 0x4000, 0x100, 0x4000))
                 self.assertEqual(cpu.mem[0x50000:0x50000 + len(data)], data)
+
+    def test_large_planes(self):
+        """In place, with a picture that is bigger than the driver's buffers."""
+        for name, across, down in (("color", 3, 700), ("16", 31, 34)):
+            cpu, depth = self.cpus[name], self.BUILDS[name][3]
+            words = across * down
+            self.assertGreater(2 * words * depth, 8192)
+            data = random.Random(3).randbytes(2 * words * depth)
+            for at, standard in ((0x100, 1), (0x200, 0)):
+                cpu.mem[0x40000 + at:0x40014 + at] = struct.pack(
+                    "<10H", 6, 0x6000, across * 16, down, across, standard, depth, 0, 0, 0)
+            cpu.mem[0x60000:0x60000 + len(data) + 12] = b"before" + data + b"behind"
+            cpu.vdi(110, pointers=(0x100, 0x4000, 0x200, 0x4000))
+            for n in range(0, words * 16, 7):
+                value = sum((data[2 * words * p + n // 16 * 2 + 1 - n // 8 % 2] >> 7 - n % 8 & 1) << p
+                            for p in range(depth))
+                byte = cpu.mem[0x60006 + n * depth // 8]
+                self.assertEqual(byte >> 8 - depth - n * depth % 8 & (1 << depth) - 1, value, (name, n))
+            cpu.vdi(110, pointers=(0x200, 0x4000, 0x100, 0x4000))
+            self.assertEqual(cpu.mem[0x60000:0x60000 + len(data) + 12], b"before" + data + b"behind")
 
     def test_keys(self):
         cpu = self.cpus["color"]

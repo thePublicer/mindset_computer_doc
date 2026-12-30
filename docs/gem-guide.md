@@ -155,6 +155,21 @@ mindset --bios boot.rom --floppy-a gemboot.img --save-disks
 
 - **Restart the Mindset** before you run a Mindset program. GEM takes `INT EFh` for itself, and that is how programs reach the [Mindset's own graphics](bios-reference.md).
 
+### GEM Paint
+
+GEM Paint 1.0 is a separate program on its own disk. It works with our driver:
+
+1. Start GEM from the [disk that starts by itself](#one-disk-that-starts-by-itself), in drive A.
+2. Put the GEM Paint disk into drive B. It needs no installation.
+3. Open drive B, then `GEMAPPS`, then `PAINT.APP`.
+
+| Driver | Memory |
+| :--- | :--- |
+| `MINDC200`, `MINDM400` | Runs with 256 KB, but the page is smaller |
+| `MINDC320` | Needs more than 256 KB. With 256 KB, Paint goes back to the desktop. 384 KB is enough |
+
+**Take a driver built from the present source.** Older ones show plain blocks in place of colored patterns, and the tap spoils the picture.
+
 ## If It Does Not Work
 
 | You see | Reason |
@@ -203,6 +218,11 @@ In Mindset_Rust 0.1.3, with the Tandy edition and MS-DOS 2.11. BIOS 1.07 had 256
 | *Quit*, then GEM started again | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 |
 | *Enter DOS Commands* and `EXIT` | 1.07 | 2.10 | 2.10 |
 | With `MOUSE.COM` loaded too | 1.07 | 1.07 and 2.10 | 1.07 |
+| GEM Paint starts and draws a shape | 1.07 and 2.10 | 1.07 and 2.10 | 1.07 with 384 KB, and 2.10 |
+| GEM Paint fills a shape with a pattern | 1.07 and 2.10 | 1.07 with 384 KB, and 2.10 | 2.10 |
+| GEM Paint opens its picture `TIGER.IMG` | 2.10 | 2.10 | 2.10 |
+
+In GEM Paint, these also worked with `MINDC200` on 2.10: line, pencil, brush, spray, eraser, text, polygon, zoom, flipping a selected part, and saving a picture and opening it again. *Quit* came back to the desktop, tried with `MINDM400`. Printing, *To Output*, changing patterns, other fonts and `SNAPSHOT.ACC` were not tried. Paint was run in Mindset_Rust 0.1.6.
 
 The calculator, clock and print spooler were in the *Desk* menu with 512 KB, and not with 256 KB. They were not opened. *Save Desktop* was not tried.
 
@@ -217,7 +237,7 @@ The calculator, clock and print spooler were in the *Desk* menu with 512 KB, and
 | *Save Desktop*; *Enter DOS Commands* and `EXIT` | Yes | Not tried |
 | Calculator | In the menu with 384 KB | Opened, with 512 KB |
 
-A window was dragged, and a small program without graphics was started from the desktop and came back to it. With the IBM edition, the pointer moved on both versions and a menu opened on 1.07; the rest was not tried. GEM's own programs, such as GEM Paint, and its setup and output programs were not tried either. **None of this has run on a real Mindset.**
+A window was dragged, and a small program without graphics was started from the desktop and came back to it. With the IBM edition, the pointer moved on both versions and a menu opened on 1.07; the rest was not tried. GEM Paint was not tried with the Tandy driver, and GEM's setup and output programs were not tried at all. **None of this has run on a real Mindset.**
 
 ## See Also
 

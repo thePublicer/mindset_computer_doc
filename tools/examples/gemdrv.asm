@@ -544,6 +544,13 @@ row_pattern:
         add     bx,bx
         and     bx,[pat_mask]
         add     bx,[pat]
+%if DEPTH > 1
+        cmp     word [pat],f_pattern
+        jne     .one_color
+        cmp     word [f_planes],0
+        jne     color_row
+.one_color:
+%endif
         mov     ax,[bx]
 %if DEEP == 4
         mov     bl,al
@@ -596,6 +603,109 @@ row_pattern:
         and     bx,[a2]
         xor     bx,[c2]
         mov     [row_fk+2],bx
+        ret
+%endif
+
+%if DEPTH > 1
+; The same for a pattern in colors: bx = the row in the first plane, 32 bytes before the next plane.
+; The colors come from the pattern, not from the fill color. Color 0 counts as the 0s of a pattern.
+color_row:
+        push    dx
+        push    si
+        push    di
+        push    bp
+        mov     si,row_fk
+%if DEEP == 4
+        mov     byte [wide],1
+        mov     cl,12                   ; 4 pixels for each word, the left ones first
+.word:  mov     di,96
+        mov     bp,8888h                ; the bit of this plane in each pixel
+        xor     dx,dx
+.plane: mov     ax,[bx+di]
+        shr     ax,cl
+        and     ax,15
+        add     ax,ax
+        push    bx
+        mov     bx,ax
+        mov     ax,[nibbles+bx]
+        pop     bx
+        and     ax,bp
+        or      dx,ax
+        shr     bp,1
+        sub     di,32
+        jns     .plane
+        call    .modes
+        sub     cl,4
+        jnc     .word
+%else
+        mov     cx,[bx]
+        mov     bp,[bx+32]
+        mov     al,ch                   ; the left 8 pixels
+        mov     dx,bp
+        mov     dl,dh
+        call    .half
+        mov     al,cl
+        mov     dx,bp
+        call    .half
+%endif
+        pop     bp
+        pop     di
+        pop     si
+        pop     dx
+        ret
+%if DEEP == 2
+.half:  mov     bl,al
+        xor     bh,bh
+        add     bx,bx
+        mov     ax,[expand+bx]
+        and     ax,5555h
+        mov     bl,dl
+        xor     bh,bh
+        add     bx,bx
+        mov     dx,[expand+bx]
+        and     dx,0AAAAh
+        or      dx,ax
+%endif
+; dx = the pixels of a word -> flip and keep at si, for the writing mode
+.modes: mov     ax,dx
+        mov     di,dx                   ; dx: 1s in each pixel that is not 0
+        shr     di,1
+        or      dx,di
+%if DEEP == 4
+        shr     di,1
+        or      dx,di
+        shr     di,1
+        or      dx,di
+        and     dx,1111h
+        mov     di,dx
+        shl     dx,4
+        sub     dx,di
+%else
+        and     dx,5555h
+        mov     di,dx
+        add     dx,dx
+        or      dx,di
+%endif
+        mov     di,[w_mode]
+        dec     di
+        jz      .replace
+        dec     di
+        jz      .through
+        dec     di
+        jz      .flip
+        mov     ax,dx                   ; only the 0s
+        not     ax
+        jmp     short .put
+.replace:
+        xor     dx,dx
+        jmp     short .put
+.through:
+        not     dx
+        jmp     short .put
+.flip:  mov     dx,0FFFFh
+.put:   mov     [si],ax
+        mov     [si+2],dx
+        add     si,4
         ret
 %endif
 
@@ -1344,7 +1454,7 @@ thick_lines:
         call    full_circle
         jmp     fill_shape
 
-; ax = a distance across -> the same distance in lines
+; ax = a distance across -> the same distance in lines. Changes bx, dx.
 to_height:
         mov     bx,PIXEL_W
         imul    bx
@@ -1373,6 +1483,7 @@ thick:  mov     ax,[si]
         cmp     bx,dx
         jne     .slanted
         push    ax
+        push    bx
         push    dx
         mov     ax,[l_width]
         call    to_height
@@ -1381,6 +1492,7 @@ thick:  mov     ax,[si]
         inc     ax
 .some:  mov     di,ax
         pop     dx
+        pop     bx
         pop     ax
         mov     si,di
         shr     si,1
@@ -2265,6 +2377,14 @@ fill_user:
         mov     si,intin
         mov     di,f_pattern
         mov     cx,16
+%if DEPTH > 1                           ; a pattern in colors has 16 words for each plane
+        xor     ax,ax
+        cmp     word [contrl+6],16*DEPTH
+        jb      .plain
+        inc     ax
+        mov     cx,16*DEPTH
+.plain: mov     [f_planes],ax
+%endif
         rep     movsw
         ret
 
@@ -2742,18 +2862,9 @@ copy_raster:
         shr     ax,4
         mov     [s_word],ax
 
-        mov     bx,source
         mov     ax,[b_sy]
-        call    line_at
-        add     ax,[s_word]
-        add     ax,[s_word]
-        mov     [s_at],ax
-        mov     bx,target
-        mov     ax,[b_dy]
-        call    line_at
-        add     ax,[t_word]
-        add     ax,[t_word]
-        mov     [t_at],ax
+        mov     bx,[b_dy]
+        call    .places
         mov     ax,[source+P_ROW]
         mov     [s_step],ax
         mov     ax,[target+P_ROW]
@@ -2784,14 +2895,12 @@ copy_raster:
         mov     byte [direct],0
         jmp     short .row
 .upwards:
-        mov     ax,[b_h]                ; down the screen: begin with the last line
-        dec     ax
-        push    ax
-        mul     word [s_step]
-        add     [s_at],ax
-        pop     ax
-        mul     word [t_step]
-        add     [t_at],ax
+        mov     bx,[b_h]                ; down the screen: begin with the last line
+        dec     bx
+        mov     ax,[b_sy]
+        add     ax,bx
+        add     bx,[b_dy]
+        call    .places
         neg     word [s_step]
         neg     word [t_step]
 
@@ -2804,14 +2913,14 @@ copy_raster:
         mov     ch,[n_words]
         mov     cl,[shift]
         mov     dl,[preload]
-        mov     ds,[source+P_SEG]
+        mov     ds,[s_seg]
         call    fetch
         push    cs
         pop     ds
         mov     si,line_buf
         jmp     short .put2
-.put:   mov     ds,[source+P_SEG]
-.put2:  mov     es,[cs:target+P_SEG]
+.put:   mov     ds,[s_seg]
+.put2:  mov     es,[cs:t_seg]
         mov     di,[cs:t_at]
         mov     bp,[cs:rule_at]
         mov     cx,[cs:n_words]
@@ -2844,14 +2953,53 @@ copy_raster:
         stosw
 .done:  push    cs
         pop     ds
-        mov     ax,[s_step]
-        add     [s_at],ax
-        mov     ax,[t_step]
-        add     [t_at],ax
+        mov     ax,[s_at]
+        add     ax,[s_step]
+        mov     bx,ax
+        sar     bx,4
+        add     [s_seg],bx
+        and     ax,15
+        mov     [s_at],ax
+        mov     ax,[t_at]
+        add     ax,[t_step]
+        mov     bx,ax
+        sar     bx,4
+        add     [t_seg],bx
+        and     ax,15
+        mov     [t_at],ax
         dec     word [b_h]
         jz      .end
         jmp     .row
 .end:   ret
+; Where line ax of the source and line bx of the target begin. A picture may be larger than 64 KB,
+; so the segments move along with the lines.
+.places:
+        push    bx
+        mov     bx,source
+        mov     si,[s_word]
+        call    .far
+        mov     [s_seg],si
+        mov     [s_at],ax
+        pop     ax
+        mov     bx,target
+        mov     si,[t_word]
+        call    .far
+        mov     [t_seg],si
+        mov     [t_at],ax
+        ret
+.far:   mul     word [bx+P_ROW]
+        add     si,si
+        add     ax,si
+        adc     dx,0
+        add     ax,[bx+P_OFF]
+        adc     dx,0
+        mov     si,ax
+        shr     si,4
+        shl     dx,12
+        or      si,dx
+        add     si,[bx+P_SEG]
+        and     ax,15
+        ret
 
 CHIP_MIN    equ 64/DEEP                 ; times 16 pixels: from here on the chip is worth it
 
@@ -3187,10 +3335,17 @@ paint:  call    clip_copy
 
 ; Between GEM's standard form (planes one after the other, words with the left pixel in bit 15) and
 ; the screen's own form
+%if DEEP == 4
+PLANE_BITS  equ 2                       ; 1 shl this = number of planes
+%else
+PLANE_BITS  equ 1
+%endif
 transform:
         les     si,[contrl+14]
         mov     ax,[es:si+8]
         mul     word [es:si+6]
+        or      dx,dx
+        jnz     .no
         mov     [plane],ax              ; words in a plane
         mov     ax,[es:si+12]
         mov     [planes],ax
@@ -3204,8 +3359,18 @@ transform:
         mov     word [es:si+10],0
 .form:  les     di,[es:si]
         mov     si,cx
+        shr     cx,4                    ; both addresses with offsets below 16
+        add     dx,cx
+        and     si,15
+        mov     ax,di
+        shr     ax,4
+        mov     cx,es
+        add     ax,cx
+        mov     es,ax
+        and     di,15
         mov     cx,[plane]
         jcxz    .no
+        mov     ax,[planes]
         cmp     ax,1
         je      .one
 %if DEEP == 4
@@ -3215,11 +3380,23 @@ transform:
 %endif
         je      .more
 .no:    ret
-.one:   mov     ds,dx
+.one:   mov     bx,cx
+        mov     ds,dx
+.part:  mov     cx,1000h                ; 8 KB at a time, as it may be more than 64
+        cmp     bx,cx
+        jae     .full
+        mov     cx,bx
+.full:  sub     bx,cx
+        push    si
+        push    di
 .swap:  lodsw
         xchg    al,ah
         stosw
         loop    .swap
+        pop     di
+        pop     si
+        call    next_part
+        jnz     .part
         push    cs
         pop     ds
         ret
@@ -3233,7 +3410,13 @@ transform:
 %else
         cmp     cx,TEXT_BUF/2
 %endif
+%if DEPTH > 1
+        jbe     .small2
+.large: jmp     transform_large
+.small2:
+%else
         ja      .no
+%endif
         push    di
         push    es
         push    cs
@@ -3253,7 +3436,37 @@ transform:
         mov     si,buf_1
         mov     dx,cs
         mov     cx,[plane]
-.apart: mov     [plane_seg],dx
+.apart:
+%if DEPTH > 1
+        cmp     cx,8000h/DEPTH-16
+        jbe     .one_segment
+        cmp     cx,0FFF0h/DEPTH
+        ja      .no2
+        push    es                      ; more than 64 KB: copy it, and change the copy
+        mov     bx,cx
+        shl     bx,PLANE_BITS
+        mov     ds,dx
+.copy:  mov     cx,1000h
+        cmp     bx,cx
+        jae     .whole
+        mov     cx,bx
+.whole: sub     bx,cx
+        push    si
+        push    di
+        rep     movsw
+        pop     di
+        pop     si
+        call    next_part
+        jnz     .copy
+        push    cs
+        pop     ds
+        pop     es
+        mov     cx,[plane]
+        jmp     .large
+.no2:   ret
+.one_segment:
+%endif
+        mov     [plane_seg],dx
         mov     dx,[plane]
         add     dx,dx                   ; from one plane to the other
         or      bp,bp
@@ -3405,6 +3618,142 @@ transform:
         inc     di
         pop     cx
         loop    .planes
+        ret
+%endif
+
+; Go 8 KB on in both pictures. Zero: bx = 0, nothing is left.
+next_part:
+        mov     ax,ds
+        add     ax,200h
+        mov     ds,ax
+        mov     ax,es
+        add     ax,200h
+        mov     es,ax
+        or      bx,bx
+        ret
+
+%if DEPTH > 1
+; A picture that is too big for the buffers, changed in place, up to 128 KB: es:di, cx = words in a
+; plane, bp = 0: into planes. Each group of 16 pixels is converted where it is, which gives a word for
+; each plane. Then all words move to their places along closed chains. The text buffers have a bit
+; for each word: 1 = done.
+transform_large:
+        cmp     cx,0FFF0h/DEPTH
+        jbe     .fits
+        ret
+.fits:  mov     [big_seg],es
+        mov     [big_base],di
+        mov     [big_groups],cx
+        mov     [big_plane],cx
+        xor     ax,ax
+        xor     bx,bx
+.row:   mov     [big_rows+bx],ax
+        add     ax,cx
+        inc     bx
+        inc     bx
+        cmp     bl,2*DEPTH
+        jb      .row
+        mov     [big_all],ax            ; words in all
+        mov     word [plane],1          ; the planes of a group are one word apart
+        mov     word [big_place],.to_planes
+        mov     word [big_change],transform.planes
+        or      bp,bp
+        jz      .groups
+        mov     word [big_place],.to_groups
+        mov     word [big_change],transform.pack
+        call    .move
+.groups:
+        push    bp
+        mov     es,[big_seg]
+        mov     si,[big_base]
+.group: mov     ax,[es:si]              ; white stays as it is
+        or      ax,[es:si+2]
+%if DEEP == 4
+        or      ax,[es:si+4]
+        or      ax,[es:si+6]
+%endif
+        jz      .white
+        mov     [plane_seg],es
+        push    si
+        mov     di,si
+        mov     cx,1
+        mov     dx,2
+        call    [big_change]
+        pop     si
+.white: add     si,2*DEPTH
+        cmp     si,16
+        jb      .near
+        sub     si,16
+        mov     ax,es
+        inc     ax
+        mov     es,ax
+.near:  dec     word [big_groups]
+        jnz     .group
+        pop     bp
+        or      bp,bp
+        jnz     .end
+
+.move:  push    ds
+        pop     es
+        mov     di,buf_1
+        mov     cx,[big_all]
+        add     cx,15
+        shr     cx,4
+        xor     ax,ax
+        rep     stosw
+        mov     [big_first],ax
+.start: mov     bx,[big_first]
+        call    .bit
+        test    [di],al
+        jnz     .done
+        call    .at
+        mov     dx,[es:si]
+.push:  call    [big_place]
+        call    .bit
+        or      [di],al
+        call    .at
+        xchg    dx,[es:si]
+        cmp     bx,[big_first]
+        jne     .push
+.done:  inc     word [big_first]
+        mov     ax,[big_first]
+        cmp     ax,[big_all]
+        jb      .start
+.end:   ret
+; Word bx of the groups -> its place in the planes, and back
+.to_planes:
+        mov     si,bx
+        and     si,DEPTH-1
+        add     si,si
+        shr     bx,PLANE_BITS
+        add     bx,[big_rows+si]
+        ret
+.to_groups:
+        xor     si,si
+.less:  cmp     bx,[big_plane]
+        jb      .found
+        sub     bx,[big_plane]
+        inc     si
+        jmp     .less
+.found: shl     bx,PLANE_BITS
+        add     bx,si
+        ret
+.bit:   mov     di,bx                   ; di, al = byte and bit of word bx
+        shr     di,3
+        add     di,buf_1
+        mov     cl,bl
+        and     cl,7
+        mov     al,1
+        shl     al,cl
+        ret
+.at:    mov     si,bx                   ; es:si = its address
+        and     si,7
+        add     si,si
+        add     si,[big_base]
+        mov     ax,bx
+        shr     ax,3
+        add     ax,[big_seg]
+        mov     es,ax
         ret
 %endif
 
@@ -5669,8 +6018,12 @@ waiting:    dw 0, 0, 0, 0
         words   ln_x, ln_y, ln_sy, ln_row, ln_less, ln_more, dot_on, dot_off
         words   th_left, th_at, th_dx, th_dy, th_x, th_y
         words   shape_n, sh_y, sh_end, sh_count, sh_next, sh_edges, sh_active, sh_first, g_x, g_y, g_rx, g_ry, arc_from, arc_span, arc_n, arc_i
-        words   m_first, m_last, rule_at, n_words, t_words, t_word, s_word, s_at, t_at, s_step, t_step
+        words   m_first, m_last, rule_at, n_words, t_words, t_word, s_word, s_at, t_at, s_step, t_step, s_seg, t_seg
         words   from_buf, how, plane, planes, plane_seg, best, least
+%if DEPTH > 1
+        words   big_base, big_groups, big_all, big_first, big_plane, big_seg, big_place, big_change
+big_rows:   times DEPTH dw 0
+%endif
         words   gap, gap_rest, gap_char, tx_count, tx_at, tx_back, tx_up, tx_phase, tx_x, tx_w, tx_h
         words   now_buf, other_buf, buf_row, glyph_h, first_row, pen, turn_w, turn_h, turn_row
         words   mouse_x, mouse_y, point_x, point_y, drawn_x, drawn_y, pt_word, pt_di, pt_y
@@ -5686,7 +6039,10 @@ ws:
         words   w_mode, clip_x1, clip_y1, clip_x2, clip_y2
         words   l_type, l_color, l_width, l_begin, l_end, l_user, m_type, m_color, m_height
         words   f_int, f_style, f_color, f_border
-f_pattern:  times 16 dw 0
+f_pattern:  times 16*DEPTH dw 0
+%if DEPTH > 1
+        words   f_planes                ; not 0: the pattern has its own colors
+%endif
         words   t_id, t_color, t_effects, t_angle, t_angle10, t_halign, t_valign, t_kind, t_want
 t_font:     dw 0, 0
         words   t_double, t_count
