@@ -216,7 +216,7 @@ A page takes a few minutes. Every color but white comes out in black, or as a pa
 
 **The picture `TIGER.IMG` from the Paint disk does not print.** GEM keeps on working and never ends. The Tandy screen driver does the same. Open it in Paint, save it under another name with *Save as...*, and print that one.
 
-**In the emulator:** the next version of Mindset_Rust after 0.1.8 has a printer. Start it with `--printer pages`, and every page becomes a picture in the folder `pages`. It feeds the paper by itself, so step 3 is not needed.
+**In the emulator:** Mindset_Rust has a printer from version 0.1.9. Start it with `--printer pages`, and every page becomes a picture in the folder `pages`. It feeds the paper by itself, so step 3 is not needed.
 
 ## If It Does Not Work
 

@@ -227,7 +227,7 @@ Programs can use `INT 17h`, `INT EEh` function `23h`, DOS (`PRN`), or the printe
 
 This comes from the code of BIOS 1.07 and 2.10, and from a photo of the board, which shows the 8255. We have not tried a real module. In particular, we do not know what bit 4 of the control port does (the BIOS always sets it), or how the module interrupts.
 
-**In the emulator:** the next version of Mindset_Rust after 0.1.8 has this module, in Slot 3 (`0x8140–0x817F`), with a printer that understands Epson codes. Every page becomes a picture:
+**In the emulator:** Mindset_Rust has this module from version 0.1.9, in Slot 3 (`0x8140–0x817F`), with a printer that understands Epson codes. Every page becomes a picture:
 
 ```bash
 mindset --bios boot.rom --floppy-a dos.imd --printer pages

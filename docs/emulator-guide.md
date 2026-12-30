@@ -33,6 +33,7 @@ The MiSTer core started from MAME's description of the machine, and Mindset_Rust
 | **RAM cartridges** | Yes | Yes | No |
 | **Hard disk** | Yes | Yes | No |
 | **Serial port** | Yes, over the network | Yes. Over the network in the simulator | Yes |
+| **Printer** | Yes, pages become pictures | No | Not tried |
 | **Stereo sound module** | Yes | Yes | Yes |
 | **Mouse and joystick** | Yes | Yes | Yes |
 | **External picture (genlock)** | Yes, a picture or a video | No | No |
@@ -80,7 +81,7 @@ How to copy your own disks: [Floppy Preservation Guide](floppy-preservation.md).
    cargo build --release
    ```
 
-   **Use the newest version, 0.1.8.** Older ones [lose keys](peripherals-and-storage.md#mouse--joystick-interfaces) that you type while the mouse moves. It also shows the [640×400 mode with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) of the Mindset II. Versions before 0.1.7 leave out every second line there. With `--composite`, its TV colors have the hues of a real Mindset, as seen in a recording of the game Vyper; dark colors are still too light. Versions before 0.1.6 have other hues. Versions before 0.1.5 cannot write down music as MIDI. Versions before 0.1.4 lose slow mouse movement and have a less smooth picture and sound. Versions before 0.1.3 also lack several repairs: ports of the IBM PC that are read through `NMI`, disks with unusual sectors, and the four faults that the [accuracy test](accuracy-test.md#results-so-far) found.
+   **Use the newest version, 0.1.9.** It can [print](peripherals-and-storage.md#printer-module-any-slot-id-0x70). Versions before 0.1.8 [lose keys](peripherals-and-storage.md#mouse--joystick-interfaces) that you type while the mouse moves. Versions before 0.1.7 leave out every second line in the [640×400 mode with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) of the Mindset II. With `--composite`, its TV colors have the hues of a real Mindset, as seen in a recording of the game Vyper; dark colors are still too light. Versions before 0.1.6 have other hues. Versions before 0.1.5 cannot write down music as MIDI. Versions before 0.1.4 lose slow mouse movement and have a less smooth picture and sound. Versions before 0.1.3 also lack several repairs: ports of the IBM PC that are read through `NMI`, disks with unusual sectors, and the four faults that the [accuracy test](accuracy-test.md#results-so-far) found.
 
 2. Start it. It asks for the `boot.rom` and remembers it. The packages are not signed, so macOS and Windows warn you the first time.
 3. Choose a disk in the menu. On Linux, click the right mouse button for the menu.
@@ -97,6 +98,7 @@ Or do it all from the command line:
 | A hard disk (BIOS 1.07 also needs the hard disk cartridge) | `--hd c.hdv` |
 | The stereo module | `--stereo` |
 | A serial port on network port 2323 | `--rs232 tcp:2323` |
+| A printer whose pages become pictures (from version 0.1.9) | `--printer pages` |
 | Settings and clock that last | `--nvram mindset.nvram` |
 | Changes to a disk image that last | `--save-disks` |
 | The sound as a recording, or its [notes](../tools/guides/sound.md#record-what-the-mindset-plays) (from version 0.1.5) | `--wav sound.wav`, `--midi tune.mid` |
@@ -114,7 +116,7 @@ Without `--save-disks`, what a program writes to a disk is gone when you leave. 
 | It can | It cannot |
 | :--- | :--- |
 | BIOS 1.07 and 2.10, 256, 384 or 512 KB | Hard disk |
-| Two floppies (`.img`, `.dsk`, `.imd`) and two cartridges | Serial port |
+| Two floppies (`.img`, `.dsk`, `.imd`) and two cartridges | Serial port, printer |
 | Sound, also the stereo module, and its notes as a MIDI file | External picture (genlock), composite colors |
 | Mouse, game controllers, the arrow keys as a joystick, buttons to touch on a phone | Go on while the page is in the background |
 
