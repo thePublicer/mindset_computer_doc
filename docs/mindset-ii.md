@@ -47,6 +47,22 @@ On the Mindset II, **128 KB of VRAM** provides two 64 KB frame buffer banks, ena
 - Smooth, flicker-free **rolling titles, anti-aliased/higher-detail fonts, and real-time animation** in applications such as *Video Titler II*, *Video Animator*, *Chalkboard II*, and *PC Paintbrush II*.
 - As noted in Entropy Engineering's *Video Titler* addendum (April 1988), the 32 KB vs. 128 KB VRAM and 256 KB vs. 512 KB RAM differences directly impact **screen resolution, simultaneous colors, font complexity, and smooth rolling** between Mindset I and Mindset II.
 
+#### A Schematic Changed by Hand
+
+The CPU schematics at [Bitsavers](https://bitsavers.org/pdf/mindset/schematic_set/) (`schematic_set/`, drawing 100062-004) are those of the first Mindset, but somebody has changed three sheets with a pen. The result has 128 KB of video memory:
+
+| Sheet (file) | Change |
+| :--- | :--- |
+| Frame buffer (`cpu_16.tif`) | The four `4416` chips are crossed out and replaced by `4464`, which hold four times as much |
+| System RAM (`cpu_14.tif`) | The four RAM chips on the board are crossed out. Their address switches now serve the video memory |
+| Keyboard interface (`cpu_06.tif`) | The auxiliary output of the System MCU (pin `P11`) goes to those switches |
+
+**How the picture is chosen:** while the display chip reads, the auxiliary output takes the place of address line 16. So 1 shows the memory from `B0000h`, and 0 the memory from `A0000h`. The processor and the graphics chip always reach all of it. Programs set this output with [`INT EEh`, `AH=32h`](bios-reference.md).
+
+**What does not fit:** BIOS 2.10 makes the same choice with the same two values, but at [port `8200h`](memory-and-ports.md#mindset-ports). The drawing connects nothing to that port.
+
+**Is it the Mindset II?** The sheets do not say so. The missing RAM chips fit, because the sockets on real Mindset II boards [are empty](#2-512-kb-system-ram-in-a-mandatory-rear-expansion-cartridge). It may also show a prototype or an upgrade. Only a real Mindset II can tell which way was built.
+
 ### 2. 512 KB System RAM in a Mandatory Rear Expansion Cartridge
 
 Rather than redesigning the main motherboard to host 512 KB of soldered DRAM, Mindset packaged **all 512 KB of Mindset II system RAM inside a separate Mindset memory expansion cartridge enclosure** mounted at the rear of the system:

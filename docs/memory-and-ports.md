@@ -118,19 +118,25 @@ Chips with 8 bits use only even ports: the next register is 2 higher, not 1.
 | `8140–817F` | R/W | 8 | **Module 3**, Expansion Unit |
 | `8180–81BF` | R/W | 8 | **Module 4**, Expansion Unit |
 | `81C0–81FF` | R/W | 8 | **Module 5**, Expansion Unit |
-| `8200` | W | 8 | II: which 64 KB of the video memory the display reads. 1 = from `B0000h`, as usual, 0 = from `A0000h`. Change it with [`INT EEh`, `AH=42h`](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii). Not checked on a real one |
+| `8200` | W | 8 | II: which 64 KB of the video memory the display reads. 1 = from `B0000h`, as usual, 0 = from `A0000h`. Change it with [`INT EEh`, `AH=42h`](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii). Not checked on a real one, and [a drawing](mindset-ii.md#a-schematic-changed-by-hand) does it differently |
 | `8280` | R/W | 8 | [System MCU](peripherals-and-storage.md): data (clock, settings, keyboard, lights) |
 | `8282` | R/W | 8 | System MCU: status when read, command when written |
 | `82A0` | R/W | 8 | [Sound chip](sound-processor.md): data |
 | `82A2` | R/W | 8 | Sound chip: status when read, command when written |
-| `82C0` | R | 8 | II: the BIOS looks at bit 0 in every frame. Meaning not known |
-| `82E0` | W | 8 | II: the BIOS writes here if bit 0 of `82C0` is 1. Probably clears it |
+| `82C0` | R | 8 | II: the BIOS looks at bit 0 in every frame. Meaning not known. [Spare](#what-the-schematic-says) on the first Mindset |
+| `82E0` | W | 8 | II: the BIOS writes here if bit 0 of `82C0` is 1. Probably clears it. Spare on the first Mindset |
 | `8300` | W | 16 | [Graphics chip](graphics-vdp-gcp.md#graphics-co-processor-gcp-hardware-blitter): start the job in the mailbox |
 | `8320` | R/W | 16 | [Display chip](graphics-vdp-gcp.md#video-display-processor-vdp-hardware-registers): the register chosen at `8322` |
 | `8322` | R/W | 16 | Display chip: mode, picture 1 or 2, chosen register |
 | `8340` | W | | Clear the graphics chip's interrupt |
 
 **Modules:** each has 64 ports. Reading one while the System MCU asks for identification gives the module's number instead, so use `INT EEh` with `AH=20h`. The numbers and registers are in [Peripherals and Storage](peripherals-and-storage.md#rear-plug-in-io-module-bus).
+
+### What the Schematic Says
+
+Sheet `cpu_23.tif` of the [CPU schematics](resources-and-preservation.md#bitsavers-subdirectories-schematics-firmware-photos--hardware) has a list of all ports. It agrees with the table above and calls these ranges **spare**: `8000–803E`, `82C0–82DE` and `82E0–82FE`. The decoder has outputs for the last two, but no wire leaves them.
+
+The processor also has a select line for `8200–827F` (`PCS4`). It is not connected, and the list of ports leaves this range out. So the first Mindset has nothing at `8200`, `82C0` and `82E0`. BIOS 2.10 uses all three, so the Mindset II must have more there.
 
 ### Modules in Detail
 
@@ -214,6 +220,7 @@ To call the BIOS, see the [ROM BIOS Reference](bios-reference.md).
 | **Compared with [Mindset_Rust](emulator-guide.md#mindset_rust)** | The memory areas and the Mindset ports, except `82C0` and `82E0`, which only BIOS 2.10 uses. The emulator does not know these two. It has known `8200` since version 0.1.7 |
 | **Seen in Mindset_Rust** | The data at `0040h` under MS-DOS on both versions |
 | **From the 80186 manual** | `FF24`, `FF26`, `FF2E`, `FF36`, `FF54`, `FF5C` and `FFFE`, which the BIOS does not use |
+| **Read from the schematic** | The ports from `8000` to `833E` and the processor's select lines, on the drawing of the first Mindset |
 | **Not known** | What `82C0` and `82E0` belong to |
 | **Not tested** | A real Mindset |
 

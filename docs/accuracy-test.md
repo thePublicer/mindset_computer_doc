@@ -257,7 +257,7 @@ The [warning of page 6](#6-undocumented-the-graphics-chip) counts here too. In r
 | Display register 5: bits that change | Read 5,000 times over several pictures. A 1 is a bit that was sometimes 0 and sometimes 1. Perhaps one tells where the picture is being drawn, or whether an external picture is there |
 | interlaced | The same with the interlaced picture. Perhaps one tells which half is being shown |
 | Word at A0000, B0000, E0000 | Memory that should be empty. BIOS 2.10 machines have screen memory at the first two |
-| Ports 8000 and 8240, 82C0 and 8380 | Two digits for each, the lower byte. No document gives them a use, but BIOS 2.10 reads `82C0` again and again |
+| Ports 8000 and 8240, 82C0 and 8380 | Two digits for each, the lower byte. No document gives them a use, and [the schematic](memory-and-ports.md#what-the-schematic-says) calls `8000` and `82C0` spare. But BIOS 2.10 reads `82C0` again and again |
 | Address lines that port 8322 ignores | The display chip's port is tried with one address line changed. A 1 means that the chip answered there too: bit 2 is address line 2, up to bit 14. `0000` = only at its own address. Lines 5 and 9 are not tried, because other parts are there |
 
 ## 8. BIOS Calls

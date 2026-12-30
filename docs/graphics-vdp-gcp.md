@@ -64,7 +64,7 @@ frame:  push    ax
 - `B000h` and `A000h` are free, 32 KB each. They should do for a second picture. We did not try that.
 - Mode 2 with the same routine gives 320×400 with 16 colors. PC Paintbrush has a driver for it. We did not run it.
 
-We found this in PC Paintbrush II for the Mindset and in the code of BIOS 2.10. Our [GEM driver](../tools/guides/pc-programs.md#screen-driver-for-gem) uses it too, and is a complete example. In Mindset_Rust 0.1.7, PC Paintbrush and GEM both show all 400 lines. Older versions do not know port `8200h` and always show the even lines. **Nobody has checked it on a real Mindset II.**
+We found this in PC Paintbrush II for the Mindset and in the code of BIOS 2.10. Our [GEM driver](../tools/guides/pc-programs.md#screen-driver-for-gem) uses it too, and is a complete example. In Mindset_Rust 0.1.7, PC Paintbrush and GEM both show all 400 lines. Older versions do not know port `8200h` and always show the even lines. **Nobody has checked it on a real Mindset II.** [A schematic changed by hand](mindset-ii.md#a-schematic-changed-by-hand) shows the same choice between the two halves, but with another output instead of port `8200h`.
 
 ### IBM PC Compatible Modes (`INT 10h`)
 

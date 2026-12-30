@@ -113,7 +113,7 @@ The programs themselves, with prices and what still runs: [**Software Catalog**]
 
 | Directory / File | Contents |
 | :--- | :--- |
-| `Mindset_Schematics/` & `schematic_set/` | System, bus connector, RS-232, and cartridge schematics |
+| `Mindset_Schematics/` & `schematic_set/` | System, bus connector, RS-232, and cartridge schematics. The CPU sheets have [changes by hand](mindset-ii.md#a-schematic-changed-by-hand) for 128 KB of video memory, and `cpu_23.tif` has [a list of all ports](memory-and-ports.md#what-the-schematic-says) |
 | `Mindset_PCB_Dimensions.large.png` | Measured outline of a *cartridge* board (not of a rear module) |
 | `Brochures/` | `Mindset_Brochure.pdf`, `Mindset_II_Brochure.pdf`, `Mindset_Video_Production_System_Brochure.pdf`, `GTCA_Brochure.pdf` (Image Capture), `Mindset_Price_List_198607.pdf`, Designer / Glyph / Lumena / PC Paintbrush II / Video Animator / Video Titler II brochures |
 | `firmware/` & `code/` | Archived system/peripheral ROM dumps and code |

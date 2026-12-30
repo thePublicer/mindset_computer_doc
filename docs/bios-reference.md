@@ -235,7 +235,7 @@ Select function in register `AH`:
 | `2Fh` | RS-232 | **Get Comm Control** | `DX` = port; Out: `AL` = DTR/RTS, `BL` = RX/TX enables |
 | `30h` | RS-232 | **Get Modem Status** | Out: `AH` = number of serial ports; `AL` bit 2 = module `5Fh` is there, its port in bits 3–4; bit 5 = module `3Fh`, its port in bits 6–7 |
 | `31h` | RS-232 | **Set Comm Break** | `DX` = port, `AL` = break enable (`1` on, `0` off) |
-| `32h` | System | **Set Auxiliary Output Port** | `AL` = `1` on / `0` off (external device control line) |
+| `32h` | System | **Set Auxiliary Output Port** | `AL` = `1` on / `0` off (external device control line). On [one drawing](mindset-ii.md#a-schematic-changed-by-hand) it chooses the half of the video memory that is shown |
 | `33h` | System | **Set Module Int** | `ES:BX` = `FAR` ISR for expansion module IRQs (`0:0` disables; `RETF`) |
 | `34h` | Timer | **Set System Timer Rate** | `CX` = number of 2.5 ms ticks per timer interrupt. The start value (18.2 a second) is close to 22 |
 | `35h` | Timer | **Get System Timer Rate** | Out: `CX` = current 2.5 ms tick multiplier, rounded down: `21` before any change |
