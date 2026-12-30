@@ -3425,6 +3425,7 @@ class Basic(unittest.TestCase):
         ('10 PRINT ")":\' (', None), ("10 SCREEN 8", "0 to 7"), ("10 SCREEN 1\n20 LINE (0,0)-(9,9),4,BF", "color 4 is too high"),
         ("10 SCREEN 1\n20 LINE (0,0)-(9,9),3,BF:CIRCLE (9,9),9,3", None), ("10 SCREEN 1:SCREEN 4\n20 PSET (1,1),9", None),
         ("10 SCREEN 3:CIRCLE (9,FN A(1,2)),9,2", "color 2"), ("10 IF STICK(0)>100 THEN 10", "not the large numbers"),
+        ("10 J=STICK(1)", "read STICK(0) first"), ("10 J=STICK(1):J=STICK(0)", None), ("10 J=STICK(1):J=STICK(I)", None),
         ("10 J=STICK(0)\n20 IF 42>J THEN 10", "not the large numbers"), ("10 J=STICK(0):IF J>0 THEN 10", None),
         ("10 J=STICK(0):J=J*50:IF J>42 THEN 10", None), ("10 A=INP(&H201)", "Use STICK"), ("10 WAIT &H3DA,8", "does not wait"),
         ('10 PLAY "C","E+"', "Write F"), ('10 PLAY "CD-E-F+"', None), ('10 PLAY A$,B$,C$,D$,E$', "four voices"),
@@ -3581,7 +3582,7 @@ class BasicEditor(unittest.TestCase):
         self.assertEqual(re.search(r'<script id="disk-core">(.*?)</script>', page, re.S).group(1), page_core("diskbuilder.html"))
         with open(os.path.join(TOOLS, "examples", "catch.txt"), encoding="utf-8") as f:
             known = [f.read()]
-        for game in ("wallball.txt", "dragon.txt", "swarm.txt"):
+        for game in ("wallball.txt", "dragon.txt", "swarm.txt", "reef.txt"):
             with open(os.path.join(TOOLS, "examples", game), encoding="utf-8") as f:
                 known += [f.read()]
         with open(os.path.join(TOOLS, "..", "docs", "basic-guide.md"), encoding="utf-8") as f:
@@ -3594,11 +3595,17 @@ class BasicEditor(unittest.TestCase):
             sprites = run_js(self, page_core("spriteeditor.html"), "return Array.from(Mindset.toSprites(Mindset.parse(%s), 10));" % f.read())
         self.assertEqual(base64.b64decode(re.search(r'id="SWARM.SPR">(.*?)<', page)[1]), bytes(sprites))
         self.assertIn(f"DIM S({(len(sprites) - 7) // 2 - 1})", examples["swarm"])
+        with open(os.path.join(TOOLS, "examples", "reef-level.json"), encoding="utf-8") as f, \
+                open(os.path.join(TOOLS, "examples", "reef.json"), encoding="utf-8") as g:
+            level, words = run_js(self, page_core("leveleditor.html"), """const v = Mindset.parse(%s), s = Mindset.parseSprite(%s, v.palette),
+                r = Mindset.toScroller(v, s, 6, 128, 24); return [Array.from(r.file), r.words];""" % (json.dumps(f.read()), json.dumps(g.read())))
+        self.assertEqual(base64.b64decode(re.search(r'id="REEF.LVL">(.*?)<', page)[1]), bytes(level))
+        self.assertIn(f"DIM S({words - 1})", examples["reef"])
 
     def test_same_hints(self):
         """The list of mistakes is that of basic.py, also for damaged programs."""
         programs = [text for text, _ in Basic.WRONG]
-        for name in ("catch", "wallball", "dragon", "swarm"):
+        for name in ("catch", "wallball", "dragon", "swarm", "reef"):
             with open(os.path.join(TOOLS, "examples", name + ".txt"), encoding="utf-8") as f:
                 programs.append(f.read())
         lines = [line.split(" ", 1)[1] for text in programs for line in text.splitlines()]
@@ -3692,12 +3699,15 @@ class PcChecker(unittest.TestCase):
         end = " B8004C CD21"
         for code, verdict, rules in (
                 ("B409 BA0002 CD21" + end, "nothing found against it", set()),
-                ("B80F25 BA0002 CD21" + end, "probably does not run", {"keyboard"}),
-                ("31C0 8ED8 C70634000002" + end, "probably does not run", {"hardware"}),
-                ("31C0 8EC0 BF3C00 AB" + end, "probably does not run", {"keyboard"}),
+                ("B80F25 BA0002 CD21" + end, "needs help: try it with PCGAME", {"keyboard"}),
+                ("31C0 8ED8 C70634000002" + end, "needs help: try it with PCGAME", {"hardware"}),
+                ("31C0 8EC0 BF3C00 AB" + end, "needs help: try it with PCGAME", {"keyboard"}),
                 ("B80C25 BA0002 CD21" + end, "runs with limits", {"serial"}),
                 ("BA0102 EC" + end, "runs with limits", {"joystick"}),
                 ("BADA03 EC" + end, "nothing found against it", {"retrace"}),
+                ("B80F25 BA0002 CD21 BAF203 B01C EE" + end, "probably does not run", {"keyboard", "floppy"}),
+                ("B005 E60A 28C0 E60C B049 E60B" + end, "nothing found against it", {"sound"}),       # DMA channel 1
+                ("B006 E60A 28C0 E60C B046 E60B" + end, "probably does not run", {"floppy"}),         # channel 2
                 ("BAF203 B01C EE" + end, "probably does not run", {"floppy"}),
                 ("B80825 BA0002 CD21 B020 E620" + end, "runs with limits", {"timer"}),
                 ("B81300 CD10" + end, "runs with limits", {"mode"}),
@@ -4021,15 +4031,31 @@ class BasicGame(unittest.TestCase):
     def test_third(self):
         self.check("third-basic-game.md", "swarm.txt", 6)
 
+    def test_fourth(self):
+        lines, _ = self.check("fourth-basic-game.md", "reef.txt", 6)
+        things = [int(n) for line in sorted(k for k in lines if k > 2005) for n in lines[line].split("DATA ")[1].split(",")]
+        things = [tuple(things[i:i + 3]) for i in range(0, len(things), 3)]
+        self.assertIn(f"2005 DATA {len(things)}", lines.values())
+        self.assertEqual(things, sorted(things, key=lambda t: t[0]))         # the game takes them one after the other
+        with open(os.path.join(TOOLS, "examples", "reef-level.json"), encoding="utf-8") as f:
+            level = json.load(f)
+        self.assertEqual((level["width"] * level["tile"] - 320, "485 IF T(1,0)=1728 THEN 900"), (1728, lines[485]))
+        solid = lambda x, y: level["types"][int(level["map"][y // 16][x // 16 * 2:x // 16 * 2 + 2], 16)] == 1
+        for column, y, picture in things:
+            near = sum(1 for c, _, p in things if p and column <= c <= column + 20)
+            self.assertLessEqual(near, 5)                                    # there are five sprites for them
+            x = column * 16 - (0 if picture else 256)
+            self.assertFalse(any(solid(x + i, y + j) for i in (0, 15) for j in (0, 15)), (column, y))
+
 
 class BasicCookbook(unittest.TestCase):
     def test_games(self):
         files = dict(cookdisk.game_files())
-        self.assertEqual(sorted(files), ["CATCH.BAS", "DRAGON.BAS", "GAMES.TXT", "MENU.BAS", "SWARM.BAS", "SWARM.SPR", "WALLBALL.BAS"])
+        self.assertEqual(sorted(files), ["CATCH.BAS", "DRAGON.BAS", "GAMES.TXT", "MENU.BAS", "REEF.BAS", "REEF.LVL", "SWARM.BAS", "SWARM.SPR", "WALLBALL.BAS"])
         listing = lambda name: b"\n".join(basic.to_text(files[name])).decode()
         self.assertIn("MINDSET BASIC GAMES", listing("MENU.BAS"))
-        self.assertIn("1010 DATA 4\n", listing("MENU.BAS"))
-        for name in ("CATCH", "WALLBALL", "DRAGON", "SWARM"):
+        self.assertIn("1010 DATA 5\n", listing("MENU.BAS"))
+        for name in ("CATCH", "WALLBALL", "DRAGON", "SWARM", "REEF"):
             self.assertIn(f"DATA {name},", listing("MENU.BAS"))
             text = listing(name + ".BAS")
             self.assertTrue(text.rstrip().endswith('RUN "MENU"'), name)
@@ -4132,7 +4158,7 @@ class Unpack(unittest.TestCase):
                 self.assertEqual(struct.unpack_from("<2H", new.head, new.table), (10, 0))
                 self.assertGreaterEqual(new.memory, unpack.Exe(packed).memory - 16)
                 scan = pccheck.check_program(packed, "T.EXE")
-                self.assertEqual((scan.verdict(), scan.opened), ("probably does not run", True))
+                self.assertEqual((scan.verdict(), scan.opened), ("needs help: try it with PCGAME", True))
 
     def test_refuses(self):
         plain = self.file(self.CODE, 0, 0)

@@ -84,7 +84,7 @@ table { border-collapse: collapse; width: 100%; } td { padding: 5px 12px 5px 0; 
       <tr><td><span class="answer unsure">May not run</span></td><td>A serious problem, but in bytes that may not be code</td></tr>
       <tr><td><span class="answer bad-one">Probably does not run</span></td><td>A serious problem in the program's code</td></tr>
       <tr><td><span class="answer unsure">Cannot tell</span></td><td>It is packed, so most of the code is hidden</td></tr>
-      <tr><td><span class="answer unsure">Needs help</span></td><td>A disk that starts itself. The <a href="gameloader.html" target="_blank">game loader</a> can help some of them</td></tr>
+      <tr><td><span class="answer unsure">Needs help</span></td><td>The <a href="gameloader.html" target="_blank">game loader</a> can help some of these programs and disks</td></tr>
       <tr><td><span class="answer good">Knows the Mindset</span></td><td>It calls the Mindset's own BIOS</td></tr>
     </table>
     <p class="soft" style="margin-top:8px"><b>Take the answer as a hint.</b> A program may never use the code that was found, or hide a problem that the page cannot see. Copy protection is not checked.
@@ -792,7 +792,7 @@ var Check = (function () {
   class Scan {
     constructor() {                          // pairs: [in bytes that may not be code, in code]
       Object.assign(this, {sure: new Map(), maybe: new Map(), vectors: [new Set(), new Set()], eoi: [[], []], latched: null, asked: 0, empty2f: true,
-        basic: [[], []], dma: [new Map(), new Map()], calls: [0, 0], packer: null, fpu: [], says: [], memory: 0, opened: false, kept: new Set(), hidden: false});
+        basic: [[], []], dma: [new Map(), new Map()], channels: [new Set(), new Set()], calls: [0, 0], packer: null, fpu: [], says: [], memory: 0, opened: false, kept: new Set(), hidden: false});
     }
     add(rule, at, sure) { const m = sure ? this.sure : this.maybe; m.set(rule, [...(m.get(rule) || []), at]); }
     vector(number, at, sure) {
@@ -830,7 +830,8 @@ var Check = (function () {
       for (const sure of [true, false]) {
         if (this.basic[+sure].length > 2) this.add("rombasic", this.basic[+sure][0], sure);
         if (this.vectors[+sure].has(8) && this.eoi[+sure].length) this.add("timer", this.eoi[+sure][0], sure);
-        if (this.dma[+sure].size === 3) this.add("floppy", this.dma[+sure].get(0x0A), sure);    // mask, mode and flip-flop
+        if (this.dma[+sure].size === 3)       // mask, mode and flip-flop. Sound cards have channel 1 or 3, the floppy drive has 2
+          this.add(this.channels[+sure].size && [...this.channels[+sure]].every(c => c & 1) ? "sound" : "floppy", this.dma[+sure].get(0x0A), sure);
       }
     }
     look(n, s, at, sure, exact, after) {     // exact: certainly code. Elsewhere, believe only what data rarely looks like
@@ -876,7 +877,7 @@ var Check = (function () {
       else if (within(0x3B4, 0x3BB)) rule = "mono";
       else if (within(0x3C0, 0x3CF)) rule = "ega";
       else if (within(0x3F0, 0x3F7)) rule = "floppy";
-      else if (within(0x0A, 0x0C) && !reading) { if (!this.dma[+sure].has(p)) this.dma[+sure].set(p, at); }
+      else if (within(0x0A, 0x0C) && !reading) { if (!this.dma[+sure].has(p)) this.dma[+sure].set(p, at); if (p === 0x0A && al !== null) this.channels[+sure].add(al & 3); }
       else if (within(0x320, 0x323) || within(0x1F0, 0x1F7)) rule = "disk";
       else if (p === 0x388 || p === 0x389 || within(0x220, 0x22F)) rule = "sound";
       else if (p === 0x21 && exact) rule = "mask";
@@ -893,9 +894,10 @@ var Check = (function () {
       if (this.mindset) return "made for the Mindset, or knows it";
       const bad = new Set([...this.sure.keys()].map(r => RULES[r][0]));
       if (this.memory) bad.add(this.memory > FREE_512 ? "problem" : this.memory > FREE_256 ? "limit" : "note");
-      if (ownDisk) return "starts from its own disk and needs help: " + ([...this.sure.keys()].every(r => RULES[r][0] !== "problem" || LOADER.includes(r))
+      const helps = [...this.sure.keys()].every(r => RULES[r][0] !== "problem" || LOADER.includes(r));
+      if (ownDisk) return "starts from its own disk and needs help: " + (helps
         ? "try gameloader.py" : "gameloader.py cannot solve everything below");
-      if (bad.has("problem")) return "probably does not run";
+      if (bad.has("problem")) return helps ? "needs help: try it with PCGAME" : "probably does not run";
       if ([...this.maybe.keys()].some(r => RULES[r][0] === "problem")) return "may not run";
       if (this.hidden) return "cannot tell, it is packed";
       return bad.has("limit") ? "runs with limits" : "nothing found against it";
@@ -1029,7 +1031,8 @@ const upper = t => t[0].toUpperCase() + t.slice(1);
 const say = (words, bad) => { $("status").textContent = words; $("status").className = bad ? "bad" : "soft"; };
 const breathe = () => new Promise(done => setTimeout(done));
 const isProgram = name => /\.(com|exe)$/i.test(name), isDisk = name => /\.(img|ima|dsk|imd)$/i.test(name);
-const SHORT = {"nothing found against it": "Nothing found", "made for the Mindset, or knows it": "Knows the Mindset", "cannot tell, it is packed": "Cannot tell"};
+const SHORT = {"nothing found against it": "Nothing found", "made for the Mindset, or knows it": "Knows the Mindset", "cannot tell, it is packed": "Cannot tell",
+  "needs help: try it with PCGAME": "Needs help"};
 
 function add(entry, check) {
   try {
@@ -1056,6 +1059,12 @@ function fill(r, why) {
     const p = el("p", "This disk starts itself, without MS-DOS. "), a = el("a", "The game loader");
     a.href = "gameloader.html"; a.target = "_blank";
     p.append(a, r.scan.verdict(true).includes("cannot") ? " cannot solve everything below." : " may help.");
+    why.append(p);
+  }
+  if (r.scan.verdict() === "needs help: try it with PCGAME" && !r.own) {
+    const p = el("p", "It probably does not run alone. Try it with "), a = el("a", "PCGAME.COM");
+    a.href = "gameloader.html#msdos"; a.target = "_blank";
+    p.append(a, " from the game loader.");
     why.append(p);
   }
   const found = r.scan.findings(), ul = document.createElement("ul");
@@ -1101,7 +1110,7 @@ async function open(files) {                 // [[file, path]]
     if (turn !== busy) return;               // cleared, or more files were opened
   }
   if (results.length === before + 1) $("list").lastChild.firstChild.open = true;
-  const warned = results.filter(r => r.own || r.level === "bad").length, n = results.length;
+  const warned = results.filter(r => r.answer === "Needs help" || r.level === "bad").length, n = results.length;
   say(n === 1 ? `${results[0].name}: ${results[0].answer}` : `${n} checked. ${warned ? `${warned} with a serious problem` : "None has a serious problem that is certain"}. Click one for the reasons`);
 }
 function report() {

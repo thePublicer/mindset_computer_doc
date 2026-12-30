@@ -109,7 +109,7 @@ Open `basiceditor.html` in a web browser, or choose it on the start page, `start
 | Part | What it does |
 | :--- | :--- |
 | Editor | Colors the program as you type. The Mindset's own words, such as `OBJECT`, are pink. `Return` at the end of a line writes the next number; `Return` on an empty line stops that |
-| `Example` | Five short programs from the [Mindset BASIC Guide](../../docs/basic-guide.md), and four games: Catch, Wallball from [Your First BASIC Game](../../docs/basic-game.md), Dragon from [the second](../../docs/second-basic-game.md), and Swarm from [the third](../../docs/third-basic-game.md) |
+| `Example` | Five short programs from the [Mindset BASIC Guide](../../docs/basic-guide.md), and five games: Catch, Wallball from [Your First BASIC Game](../../docs/basic-game.md), Dragon from [the second](../../docs/second-basic-game.md), Swarm from [the third](../../docs/third-basic-game.md), and Reef from [the fourth](../../docs/fourth-basic-game.md) |
 | `Renumber` | Gives the lines the numbers 10, 20, 30 … and changes every `GOTO`, `GOSUB` and `THEN` to match |
 | List on the right | Mistakes, while you type: see [below](#mistakes-it-finds). Click one to go there |
 | `Open` | A `.BAS` program, a text, or a disk image. An image shows its `.BAS` files, and your program is then added to a copy of that disk. Pictures and levels (`.SPR`, `.PIC`, `.LVL`) go on the disk next to your program |
@@ -132,7 +132,7 @@ The BASIC editor and `basic.py` look for the same mistakes. Some of them are fin
 | Pairs | A missing bracket, `FOR` without `NEXT`, `WHILE` without `WEND` |
 | Numbers | `SCREEN 8`, a color that the `SCREEN` does not have, object 17 |
 | Sound | `PLAY "E+"`, five voices, `SOUND` together with music that never ends |
-| Joystick | `STICK(0)>100`: the Mindset gives -1, 0 or 1. Port `201h` |
+| Joystick | `STICK(0)>100`: the Mindset gives -1, 0 or 1. `STICK(1)` without `STICK(0)`, which is the one that looks at the joystick. Port `201h` |
 | Events | `ON ARRIVAL(1) GOSUB` without `ARRIVAL ON`, also for `COLLISION`, `CLIP`, `PLAY` and `TIMER` |
 | Crashes | `BLOAD` to the screen [without its `POKE`](../../docs/basic-guide.md#pictures-from-a-file), and `CALL` with an [old address](../../docs/basic-guide.md#rules) |
 
@@ -183,13 +183,13 @@ The programs are those of the cookbook page, with one difference: where they wou
 
 ### The BASIC games disk
 
-**[Download `basicgames.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/basic-games-1.0/basicgames.img)**, or build it yourself:
+**[Download `basicgames.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/basic-games-1.1/basicgames.img)**, or build it yourself:
 
 ```bash
 ./cookdisk.py --games basicgames.img
 ```
 
-This floppy has the four BASIC games and the same menu. Start it like the cookbook disk above: BASIC first, then this disk in the same drive, then `RUN "MENU"`.
+This floppy has the five BASIC games and the same menu. Start it like the cookbook disk above: BASIC first, then this disk in the same drive, then `RUN "MENU"`.
 
 | Game | What to do | How it is made |
 | :--- | :--- | :--- |
@@ -197,8 +197,9 @@ This floppy has the four BASIC games and the same menu. Start it like the cookbo
 | **Wallball** | A ball flies back from a wall. Hit it with your paddle | [First tutorial](../../docs/basic-game.md) |
 | **Dragon** | Spit fire at the bats | [Second tutorial](../../docs/second-basic-game.md) |
 | **Swarm** | Shoot a swarm of bugs | [Third tutorial](../../docs/third-basic-game.md) |
+| **Reef** | Steer a submarine through a cave and collect pearls | [Fourth tutorial](../../docs/fourth-basic-game.md) |
 
-Play with a joystick or the arrow keys. The space bar fires, and `Esc` ends a game. Dragon and Swarm save the best score, so do not write-protect the disk. In the browser emulator, click `Save` at the drive to keep it.
+Play with a joystick or the arrow keys. The space bar fires, and `Esc` ends a game. Dragon, Swarm and Reef save the best score, so do not write-protect the disk. In the browser emulator, click `Save` at the drive to keep it.
 
 ## Disassembler
 

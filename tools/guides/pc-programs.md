@@ -21,6 +21,7 @@ It reads the program without running it and ends up with one of these:
 | nothing found against it | None of the known problems was seen |
 | runs with limits | Something will be missing, such as the joystick |
 | may not run | A serious problem, but in bytes that may not be code |
+| needs help: try it with PCGAME | Everything serious that was found is something that [`PCGAME`](#games-that-run-under-ms-dos) can help with. It probably does not run alone |
 | probably does not run | A serious problem in the program's code |
 | starts from its own disk and needs help | A self-starting PC disk. It says whether the [game loader](#pc-game-loader) could help |
 | cannot tell, it is packed | Most of the program is hidden, and nothing bad was seen in the rest |
@@ -251,7 +252,7 @@ It starts the game, keeps the same faults away while it runs, and puts everythin
 
 - Try a game without it first. Many do not need it.
 - It needs about 2 KB of memory. A game that asks for a sound card or VGA graphics still does not get them.
-- `pccheck.py` says "probably does not run" about games that take over the Mindset's interrupts. Those are the ones to try with `PCGAME`.
+- [`pccheck.py`](#pc-program-checker) says "needs help: try it with PCGAME" when it sees that a game takes over the Mindset's interrupts. It cannot look into a packed game such as Planet X3. If one of those hangs, try `PCGAME` as well.
 - The source is [`examples/pcgame.asm`](../examples/pcgame.asm).
 
 #### Prince of Persia on one floppy

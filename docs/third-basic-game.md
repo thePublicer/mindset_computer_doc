@@ -265,6 +265,7 @@ Every step and the finished game were run in Mindset_Rust with Mindset GW-BASIC 
 ## See Also
 
 - [Start Here: BASIC](basic-start.md): all guides and tools for BASIC, in order
+- **[Your Fourth BASIC Game: Reef](fourth-basic-game.md)**: the same sprites in front of a level that scrolls
 - [Many Sprites at Once](basic-guide.md#many-sprites-at-once): all the rules
 - [BASIC Cookbook](basic-cookbook.md): more sounds, big letters and a high-score table
 - [Music Guide](music-guide.md)

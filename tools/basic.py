@@ -412,6 +412,8 @@ def look(program):
     mode = drawn.pop() if None not in screens and len(drawn) == 1 else None
     switched = {s[0][1] for _, s in code if word(s, 1, "ON") and s[0][0] == "word"}
     dims = any(word(s, 0, "DIM") for _, s in code)      # without one it may be a part of a program
+    asked = [number(s, i + 2) for _, s in code for i in range(len(s)) if word(s, i, "STICK")]
+    asleep = bool(asked) and 0 not in asked and None not in asked   # only STICK(0) looks at the joystick
     sticks = {}                                 # variables that only STICK gives a value
     for _, s in code:
         if simple(s):
@@ -461,6 +463,8 @@ def look(program):
             say("set the SCREEN before DIM OBJECT. The size of the picture depends on it")
         for i in range(len(s)):
             sticky = word(s, i, "STICK") and sign(s, i + 1, "(") and sign(s, i + 3, ")")
+            if sticky and asleep:
+                say("read STICK(0) first. Only that one looks at the joystick")
             if sticky or sticks.get(name(s, i)):
                 left, start = i - 1, i + 4 if sticky else i + 1
                 right = start

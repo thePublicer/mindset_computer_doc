@@ -337,7 +337,7 @@ tools/basic.py tools/examples/catch.txt -o catch.bas
 
 Copy it to a disk, and start it in BASIC with `RUN "CATCH"`. It is made for the first Mindset. On a Mindset II the basket reacts slowly, for the reason above.
 
-[Your First BASIC Game](basic-game.md) builds another one, Wallball, and [Your Second BASIC Game](second-basic-game.md) a bigger one, Dragon. [Your Third BASIC Game](third-basic-game.md), Swarm, uses the fast sprites. All three are equally good on both machines.
+[Your First BASIC Game](basic-game.md) builds another one, Wallball, and [Your Second BASIC Game](second-basic-game.md) a bigger one, Dragon. [Your Third BASIC Game](third-basic-game.md), Swarm, uses the fast sprites, and [Your Fourth BASIC Game](fourth-basic-game.md), Reef, scrolls through a cave. All four are equally good on both machines.
 
 BASIC's own disk has two more examples from Mindset: `AT.BAS` and `SATURN.BAS`.
 
@@ -395,7 +395,8 @@ The numbers are the bytes `B8 04 06 CD EE CB`: `mov ax,0604h`, `int 0EEh`, `retf
 - [Your Second BASIC Game](second-basic-game.md): Dragon, with music and a best score
 - [Your Third BASIC Game](third-basic-game.md): Swarm, with ten fast sprites
 - [Scrolling Levels in BASIC](basic-scrolling.md): a level larger than the screen, with fast sprites on top
-- [The BASIC games disk](../tools/guides/programming.md#the-basic-games-disk): all four games with a menu
+- [Your Fourth BASIC Game](fourth-basic-game.md): Reef, with a level that scrolls
+- [The BASIC games disk](../tools/guides/programming.md#the-basic-games-disk): all five games with a menu
 - [BASIC Cookbook](basic-cookbook.md): short programs to copy into your own
 - [Your First Game](first-game.md): the next step, in assembly
 - [C Starter Kit](c-starter-kit.md)

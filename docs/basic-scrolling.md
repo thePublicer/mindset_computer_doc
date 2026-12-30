@@ -58,11 +58,13 @@ This program needs a level with one sprite. The level moves by itself, and the j
 30 DEF SEG:BLOAD "HILLS.LVL",VARPTR(S(0))
 40 T(0,1)=1:T(1,1)=40:T(2,1)=50:T(3,0)=4
 50 S=VARPTR(S(0)):CALL S(T(0,1))
-60 T(4,1)=-3*STICK(1)
+60 J=STICK(0):T(4,1)=-3*STICK(1)
 70 IF T(5,1)<>-1 AND T(1,0)<640 THEN 50
 80 LOCATE 23,1:IF T(5,1)=-1 THEN PRINT "CRASH" ELSE PRINT "YOU MADE IT"
 90 K$=INPUT$(1):PALETTE:SCREEN 0:END
 ```
+
+`STICK(0)` in line 60 looks at the joystick. `STICK(1)` then gives what it found, 1 for up and -1 for down.
 
 The sample level is 60 tiles of 16 dots wide, which are 960. The screen shows 320, so its left edge can go up to 640.
 
@@ -106,6 +108,7 @@ BIOS 2.10 was a little faster. With 128 lines and steps of 8 dots, 18 loops move
 - Do not show more than 128 lines. Fewer than that hardly help.
 - Move the level by 8 dots instead of 4. That costs hardly more, and is twice as fast.
 - Look after one enemy in each loop, and not after all of them. [The third game](third-basic-game.md) shows how.
+- Draw and print outside the level only when something changes.
 
 A level that is higher than the part you see needs a full redraw now and then when it moves up or down. That takes about one or two pictures longer.
 
@@ -145,7 +148,8 @@ In Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10:
 - Levels with tiles of 8x8 and 16x16 dots were scrolled at random in all directions, with six sprites that went over all edges. After each of 24 rounds, the screen and what the sprites touched were compared with a separate calculation. There was no wrong dot.
 - 40 pictures in a row were checked for torn ones while the level moved sideways, up and down, or both, with 64 to 160 lines. There were none.
 - The largest array that the Level Editor allows, 40,000 bytes with 32 sprites, left 17 KB for the program.
-- The example that the Level Editor saves and the game on this page were run.
+- The example that the Level Editor saves and the game on this page were run. The game's joystick was tried on 1.07.
+- [Reef](fourth-basic-game.md), a whole game with a level of 2048 dots, was played on both.
 
 **Nobody has run it on a real Mindset yet.** The copying behind the beam depends on how fast a real one is. If the lowest lines tear, please [tell us](https://github.com/thePublicer/mindset_computer_doc/issues).
 
@@ -155,4 +159,5 @@ In Mindset_Rust with Mindset GW-BASIC 2.01, on BIOS 1.07 and 2.10:
 
 - [Start Here: BASIC](basic-start.md): all guides and tools for BASIC, in order
 - [Mindset BASIC Guide](basic-guide.md#many-sprites-at-once): the fast sprites without a level
+- **[Your Fourth BASIC Game: Reef](fourth-basic-game.md)**: a whole game with a level that scrolls
 - [Your Third Game](third-game.md): scrolling in assembly

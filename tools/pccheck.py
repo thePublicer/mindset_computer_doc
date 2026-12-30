@@ -26,7 +26,7 @@ from mindset import ToolError, run
 
 STOP, LIMIT, NOTE = "problem", "limit", "note"
 HARDWARE = {0x0A: "the memory refresh", 0x0D: "the screen", 0x0E: "the screen"}
-# name: (how bad, what to say). gameloader.py helps with the ones in LOADER.
+# name: (how bad, what to say). gameloader.py and its PCGAME.COM help with the ones in LOADER.
 RULES = {
     "windows": (STOP, "is not a DOS program: it needs Windows or OS/2"),
     "protected": (STOP, "runs in protected mode, which needs a 286 or 386 processor"),
@@ -173,6 +173,7 @@ class Scan:
         self.vectors, self.eoi, self.latched = {False: {}, True: {}}, {False: [], True: []}, None
         self.asked, self.empty_2f, self.basic = 0, True, {False: [], True: []}
         self.dma, self.calls, self.packer = {False: {}, True: {}}, {False: 0, True: 0}, None
+        self.channels = {False: set(), True: set()}     # of the DMA controller
         self.fpu, self.says, self.memory, self.opened, self.kept = [], [], 0, False, set()
         self.hidden = False             # packed in a way that cannot be undone
 
@@ -225,7 +226,8 @@ class Scan:
             if 8 in self.vectors[sure] and self.eoi[sure]:
                 self.add("timer", self.eoi[sure][0], sure)
             if len(self.dma[sure]) == 3:            # mask, mode and flip-flop: a real DMA setup
-                self.add("floppy", self.dma[sure][0x0A], sure)
+                # sound cards have channel 1 or 3, the floppy drive has 2
+                self.add("sound" if self.channels[sure] and self.channels[sure] <= {1, 3} else "floppy", self.dma[sure][0x0A], sure)
 
     def look(self, n, s, at, sure, exact, after=""):
         """exact: this is certainly code. Elsewhere, believe only what data rarely looks like."""
@@ -300,6 +302,8 @@ class Scan:
             rule = "floppy"
         elif 0x0A <= p <= 0x0C and not reading:
             self.dma[sure].setdefault(p, at)
+            if p == 0x0A and al is not None:
+                self.channels[sure].add(al & 3)
         elif 0x320 <= p <= 0x323 or 0x1F0 <= p <= 0x1F7:
             rule = "disk"
         elif p in (0x388, 0x389) or 0x220 <= p <= 0x22F:
@@ -321,12 +325,12 @@ class Scan:
         bad = {RULES[r][0] for r in self.sure}
         if self.memory:
             bad |= {STOP if self.memory > FREE_512 else LIMIT if self.memory > FREE_256 else NOTE}
+        helps = {r for r in self.sure if RULES[r][0] == STOP} <= LOADER
         if own_disk:
             return ("starts from its own disk and needs help: "
-                    + ("try gameloader.py" if set(r for r in self.sure if RULES[r][0] == STOP) <= LOADER
-                       else "gameloader.py cannot solve everything below"))
+                    + ("try gameloader.py" if helps else "gameloader.py cannot solve everything below"))
         if STOP in bad:
-            return "probably does not run"
+            return "needs help: try it with PCGAME" if helps else "probably does not run"
         if STOP in {RULES[r][0] for r in self.maybe}:
             return "may not run"
         if self.hidden:

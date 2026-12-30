@@ -153,7 +153,7 @@ These programs were also a test for [`pccheck.py`](../tools/guides/pc-programs.m
 - **It misses** `LIST`, `ATTRIB` and `JOIN` of MS-DOS 3.30, GEM's `GEMVDI`, and a driver for *Doom* over a serial cable.
 - **False alarms:** CopyWrite drives the floppy controller, so its copying may well fail. `CHKCPU` and the network driver `PDIPX` call `INT 2Fh`, and ran anyway. A small test program mentions a DOS version.
 
-The three games that were added last, Donkey Kong, Planet X3 and Prince of Persia, are not counted under "Programs above". It finds nothing against Donkey Kong, cannot see into Planet X3, which is packed, and says that Prince of Persia probably does not run. Without `PCGAME` that is right.
+The three games that were added last, Donkey Kong, Planet X3 and Prince of Persia, are not counted under "Programs above". It finds nothing against Donkey Kong, cannot see into Planet X3, which is packed, and says that Prince of Persia needs `PCGAME`.
 
 GEM counts as failing in this table, because it was made before GEM was repaired.
 

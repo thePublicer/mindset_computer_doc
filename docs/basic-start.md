@@ -27,6 +27,7 @@ No BASIC disk? You can still write programs and let the editor check them, but n
 | 3 | [Your Second BASIC Game: Dragon](second-basic-game.md) | Several enemies, music, a best score on the disk, and keeping BASIC fast |
 | 4 | [Your Third BASIC Game: Swarm](third-basic-game.md) | Ten fast sprites at once |
 | 5 | [Scrolling Levels in BASIC](basic-scrolling.md) | A level that is larger than the screen |
+| 6 | [Your Fourth BASIC Game: Reef](fourth-basic-game.md) | A whole game that scrolls: a cave, pearls, and places to start again |
 
 Never written a program at all? Start with step 1 all the same, and type it in piece by piece. Every step already runs.
 
@@ -36,7 +37,7 @@ Never written a program at all? Start with step 1 all the same, and type it in p
 
 | … | Go to |
 | :--- | :--- |
-| play first | [The BASIC games disk](../tools/guides/programming.md#the-basic-games-disk): four games with a menu |
+| play first | [The BASIC games disk](../tools/guides/programming.md#the-basic-games-disk): five games with a menu |
 | copy a short piece of program | [BASIC Cookbook](basic-cookbook.md): a menu, big letters, a countdown, a high-score table and more. [Its disk](../tools/guides/programming.md#the-basic-cookbook-disk) has them all |
 | show a photo or a drawing | [Pictures from a File](basic-guide.md#pictures-from-a-file), with the [Picture Converter](https://thepublicer.github.io/mindset_computer_doc/tools/pictures.html) |
 | draw sprites | [Sprite Editor](https://thepublicer.github.io/mindset_computer_doc/tools/spriteeditor.html), then `For BASIC` |

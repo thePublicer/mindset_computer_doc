@@ -3,7 +3,7 @@
 
   cookdisk.py cookbook.img                the BIOS Cookbook, one 360 KB disk
   cookdisk.py --basic basicbook.img       the BASIC Cookbook
-  cookdisk.py --games basicgames.img      the four BASIC games
+  cookdisk.py --games basicgames.img      the five BASIC games
 
 The first one starts by itself in drive A, without MS-DOS. The menu runs each example and
 shows its source, in assembly and in C. The sources are on the disk as files, too.
@@ -123,6 +123,7 @@ GAMES = {
     "WALLBALL - KEEP THE BALL GOING": ("WALLBALL", []),
     "DRAGON - FIRE AGAINST BATS": ("DRAGON", []),
     "SWARM - SHOOT THE BUGS": ("SWARM", ["SWARM.SPR"]),
+    "REEF - PEARLS IN A CAVE": ("REEF", ["REEF.LVL"]),
 }
 GAMES_README = """MINDSET BASIC GAMES
 
@@ -130,6 +131,8 @@ CATCH      Catch the apples in a basket.
 WALLBALL   A ball flies back from a wall. Hit it with your paddle.
 DRAGON     A dragon spits fire at bats. It keeps the best score.
 SWARM      Shoot a swarm of bugs. It keeps the best score.
+REEF       Steer a submarine through a cave and collect pearls. It keeps the
+           best score.
 
 They need the Mindset's own GW-BASIC, which is not on this disk.
 
@@ -143,12 +146,12 @@ Play with a joystick in port A, or with the arrow keys. The space bar
 fires. Esc ends a game.
 
 All games are BASIC programs that you can read and change. The BASIC Guide
-and three tutorials explain how they work. There is one difference: on this
+and four tutorials explain how they work. There is one difference: on this
 disk, line %d goes back to the menu.
 https://github.com/thePublicer/mindset_computer_doc
 
-DRAGON.BAS and SWARM.BAS save the best score, so do not write-protect the
-disk.
+DRAGON.BAS, SWARM.BAS and REEF.BAS save the best score, so do not write-protect
+the disk.
 
 They were tried in the emulator Mindset_Rust with BIOS 1.07 and 2.10.
 Nobody has run them on a real Mindset yet. If you do, please tell us:
@@ -321,7 +324,7 @@ def main():
     p.add_argument("--force", action="store_true", help="replace an existing image")
     which = p.add_mutually_exclusive_group()
     which.add_argument("--basic", action="store_true", help="the BASIC Cookbook")
-    which.add_argument("--games", action="store_true", help="the four BASIC games")
+    which.add_argument("--games", action="store_true", help="the five BASIC games")
     a = p.parse_args()
     if a.basic or a.games:
         makedisk.store(a.image, basic_image(game_files() if a.games else basic_files()), a.force)
