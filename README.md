@@ -85,6 +85,7 @@ How the machine works, for looking things up.
 | :--- | :--- |
 | [**Full Specifications**](docs/specifications.md) | Size, weight, power, processors, memory, graphics, sound, disks, connectors, modules and prices in one place, with the source of each number |
 | [**Hardware Architecture**](docs/hardware-architecture.md) | System block diagram, clocks, Intel 80186 CPU & Integrated PCB, complete memory map, I/O port map, IRQ/DMA routing, and IBM PC hardware I/O trap |
+| [**Reading the Schematics**](docs/schematics.md) | Mindset's own circuit drawings: what each sheet shows, and what they tell about ports, interrupts, clocks and the module connector |
 | [**Memory and Port Map**](docs/memory-and-ports.md) | Every address on one page: memory, the BIOS data at `0040h`, all ports, and the hardware interrupts |
 | [**Graphics Subsystem (VDP & GCP)**](docs/graphics-vdp-gcp.md) | Video Display Processor (`0x8320–0x8323`), Graphics Co-Processor blitter (`0x8300–0x8301`), native & IBM display modes, VRAM layout, 9-bit TV / RGBI Monitor palette, genlock, VBlank/scanline interrupts, and 14-word blit packet format |
 | [**Packed-Pixel ("Chunky") Graphics**](docs/graphics-packed-pixel.md) | Deep dive into Mindset's MSB-first packed-pixel (1/2/4/8 bpp) memory layout, x86/VDP word endianness, single-pass GCP blitting & maskless transparency, and why Mindset chose packed pixels over bitplanes |

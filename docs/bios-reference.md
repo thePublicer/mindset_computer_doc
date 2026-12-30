@@ -86,7 +86,7 @@ Accesses to ports `0000h–7FFFh` are trapped and the BIOS imitates the PC hardw
 | `3D8h`, `3D9h` | CGA mode, color | — | ✓ |
 | `3DAh` | CGA status | ✓ | — |
 
-Writes are serviced from `INT 0Ch`. **Reads appear to use the NMI (`INT 02h`)**: its BIOS handler clears the trap, imitates the port and returns the value in `AX`, while the `INT 0Ch` handler discards it. An NMI also works with interrupts off, which a read inside an interrupt handler needs. This is worked out from the BIOS code and has not been checked against the schematics or a real machine. Mindset_Rust has this NMI since commit `031cf64` (December 2026). Older versions and Mindset_MiSTer do not, so PC port reads return 0 there.
+Writes are serviced from `INT 0Ch`. **Reads use the NMI (`INT 02h`)**: [the schematic](schematics.md#reading-a-pc-port) shows the circuit that raises it. Its BIOS handler clears the trap, imitates the port and returns the value in `AX`, while the `INT 0Ch` handler discards it. An NMI also works with interrupts off, which a read inside an interrupt handler needs. The BIOS code and the drawing agree. It has not been checked on a real machine. Mindset_Rust has this NMI since commit `031cf64` (December 2026). Older versions and Mindset_MiSTer do not, so PC port reads return 0 there.
 
 
 Two flaws, found by reading the code and running [Flight Simulator](pc-compatibility.md#why-flight-simulator-does-not-run) in Mindset_Rust:
@@ -235,7 +235,7 @@ Select function in register `AH`:
 | `2Fh` | RS-232 | **Get Comm Control** | `DX` = port; Out: `AL` = DTR/RTS, `BL` = RX/TX enables |
 | `30h` | RS-232 | **Get Modem Status** | Out: `AH` = number of serial ports; `AL` bit 2 = module `5Fh` is there, its port in bits 3–4; bit 5 = module `3Fh`, its port in bits 6–7 |
 | `31h` | RS-232 | **Set Comm Break** | `DX` = port, `AL` = break enable (`1` on, `0` off) |
-| `32h` | System | **Set Auxiliary Output Port** | `AL` = `1` on / `0` off (external device control line). On [one drawing](mindset-ii.md#a-schematic-changed-by-hand) it chooses the half of the video memory that is shown |
+| `32h` | System | **Set Auxiliary Output Port** | `AL` = `1` on / `0` off (external device control line). The chip's pin gets the opposite, and an inverter turns it around again for the socket. On [one drawing](mindset-ii.md#a-schematic-changed-by-hand) it chooses the half of the video memory that is shown |
 | `33h` | System | **Set Module Int** | `ES:BX` = `FAR` ISR for expansion module IRQs (`0:0` disables; `RETF`) |
 | `34h` | Timer | **Set System Timer Rate** | `CX` = number of 2.5 ms ticks per timer interrupt. The start value (18.2 a second) is close to 22 |
 | `35h` | Timer | **Get System Timer Rate** | Out: `CX` = current 2.5 ms tick multiplier, rounded down: `21` before any change |

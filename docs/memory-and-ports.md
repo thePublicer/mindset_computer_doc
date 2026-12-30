@@ -134,7 +134,7 @@ Chips with 8 bits use only even ports: the next register is 2 higher, not 1.
 
 ### What the Schematic Says
 
-Sheet `cpu_23.tif` of the [CPU schematics](resources-and-preservation.md#bitsavers-subdirectories-schematics-firmware-photos--hardware) has a list of all ports. It agrees with the table above and calls these ranges **spare**: `8000–803E`, `82C0–82DE` and `82E0–82FE`. The decoder has outputs for the last two, but no wire leaves them.
+Sheet `cpu_23.tif` of the [CPU schematics](schematics.md) has a list of all ports. It agrees with the table above and calls these ranges **spare**: `8000–803E`, `82C0–82DE` and `82E0–82FE`. The decoder has outputs for the last two, but no wire leaves them.
 
 The processor also has a select line for `8200–827F` (`PCS4`). It is not connected, and the list of ports leaves this range out. So the first Mindset has nothing at `8200`, `82C0` and `82E0`. BIOS 2.10 uses all three, so the Mindset II must have more there.
 

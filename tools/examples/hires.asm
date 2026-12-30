@@ -5,6 +5,10 @@
 ; which half comes next (see docs/graphics-vdp-gcp.md). That needs port 8200h, which we only know from
 ; the code of BIOS 2.10 and of PC Paintbrush II. So this picture has one word that is only in the even
 ; lines and one that is only in the odd lines. Who sees both has a port that works as we think.
+;
+; A schematic changed by hand chooses the half with the auxiliary output instead (see docs/mindset-ii.md).
+; So a second picture leaves the port alone and switches that output about once a second. If the words
+; take turns, the drawing shows how the machine was built.
 
         cpu     186
         org     100h
@@ -13,6 +17,7 @@ EVEN_   equ     0B800h
 ODD_    equ     0A800h
 SAMPLE  equ     37              ; ticks, about 2 seconds
 SIZE    equ     10              ; dots for each dot of a letter
+TURN    equ     16              ; ticks between two changes of the auxiliary output
 ESC_    equ     27
 
 %macro  say 1                   ; print a text that ends in 0
@@ -62,6 +67,20 @@ start:  cld
         jz      quit
         jc      .look
         mov     [flicker],ax
+        mov     word [turns],4          ; not tried
+        say     second_text
+        call    get_key
+        jz      .done
+.other: call    show_second
+        mov     ax,3
+        int     10h
+        say     turns_text
+        mov     cl,4
+        call    choose
+        jz      .done
+        jc      .other
+        mov     [turns],ax
+.done:  call    aux_off
         call    results
         say     end_text
         call    get_key
@@ -93,7 +112,7 @@ choose: push    cx
 
 ; ---------------------------------------------------------------- the picture
 
-show:   mov     ax,0004h                ; Set Screen Mode: 640x200, 4 colors
+paint:  mov     ax,0004h                ; Set Screen Mode: 640x200, 4 colors
         int     0EFh
         mov     bx,palette
         mov     cx,4
@@ -101,8 +120,10 @@ show:   mov     ax,0004h                ; Set Screen Mode: 640x200, 4 colors
         mov     ax,0A00h                ; Set Palette, from color 0
         int     0EFh
         cld
+        jmp     draw
+
+show:   call    paint
         call    count_parts
-        call    draw
         push    cs
         pop     es
         xor     ax,ax
@@ -154,6 +175,39 @@ show:   mov     ax,0004h                ; Set Screen Mode: 640x200, 4 colors
         cld
         push    cs
         pop     es
+        ret
+
+; The same picture with 200 lines from one half. Only the auxiliary output changes, until a key comes.
+show_second:
+        call    paint
+        mov     ax,4201h                ; the usual half
+        int     0EEh
+        push    byte 40h
+        pop     es
+        mov     bl,0
+.turn:  mov     al,bl
+        mov     ah,32h                  ; Set Auxiliary Output Port
+        int     0EEh
+        xor     bl,1
+        mov     cx,TURN
+.tick:  call    next_tick
+        loop    .tick
+        mov     ah,1
+        int     16h
+        jz      .turn
+        mov     ah,0                    ; take the key away
+        int     16h
+        call    aux_off
+        cld
+        push    cs
+        pop     es
+        ret
+
+; As it is after switching on. The BIOS turns the value around, so 0 makes the chip's pin high. In the
+; drawing that is the usual half of the memory. The socket gets the opposite of the pin.
+aux_off:
+        mov     ax,3200h
+        int     0EEh
         ret
 
 next_tick:
@@ -410,6 +464,11 @@ results:
         shl     bx,1
         mov     si,[flicker_answers+bx]
         call    print
+        say     saw_turns
+        mov     bx,[turns]
+        shl     bx,1
+        mov     si,[turn_answers+bx]
+        call    print
         mov     si,works_text
         mov     ax,[words]
         or      ax,[slanted]
@@ -476,6 +535,7 @@ parts   dw      0A000h,0A800h,0B000h,0B800h
 word_answers    dw both,only_even,only_odd,something
 line_answers    dw straight,ragged,something
 flicker_answers dw hardly,little,strongly
+turn_answers    dw in_turns,only_even,only_odd,something,not_tried
 
 even_word       db 0FEh,0C0h,0C0h,0F8h,0C0h,0C0h,0FEh,0        ; E
                 db 0C6h,0C6h,0C6h,0C6h,0C6h,6Ch,38h,0          ; V
@@ -504,6 +564,13 @@ lines_text      db 13,10,13,10,'The slanted lines?',13,10,13,10
                 db '1: straight. 2: ragged, like a comb or a saw. 3: something else',13,10,0
 flicker_text    db 13,10,13,10,'Did it flicker?',13,10,13,10
                 db '1: no, or hardly. 2: a little. 3: strongly',13,10,0
+second_text     db 13,10,13,10,'One more picture. An old drawing does this with the AUX OUT socket at the',13,10
+                db 'back. The program now switches that socket on and off, about once a second.',13,10
+                db 'Unplug what you may have there. Please watch the big words for 5 seconds.',13,10,13,10
+                db 'Any key: show the picture. Another key ends it. Esc: leave it out',13,10,0
+turns_text      db 'Which words did you see?',13,10,13,10
+                db '1: EVEN and ODD, in turns. 2: always EVEN. 3: always ODD. 4: something else',13,10
+                db 'V: show the picture again. Esc: leave it out',13,10,0
 
 title           db '640x400 WITH 4 COLORS',13,10,13,10,'BIOS call 40: ',0
 parts_text      db 13,10,'Separate parts of screen memory, of 4:',0
@@ -511,9 +578,12 @@ frames_text     db 13,10,'Frames in 2 seconds, even, odd, the same twice:',0
 saw_words       db 13,10,'Words: ',0
 saw_lines       db 13,10,'Slanted lines: ',0
 saw_flicker     db 13,10,'Flicker: ',0
+saw_turns       db 13,10,'Auxiliary output: ',0
 both            db 'EVEN and ODD',0
 only_even       db 'only EVEN',0
 only_odd        db 'only ODD',0
+in_turns        db 'the words take turns',0
+not_tried       db 'not tried',0
 something       db 'something else',0
 straight        db 'straight',0
 ragged          db 'ragged',0
@@ -542,6 +612,7 @@ seen_twice      resw 1
 words           resw 1
 slanted         resw 1
 flicker         resw 1
+turns           resw 1
 left            resw 1
 color           resw 1
 cleared_end:

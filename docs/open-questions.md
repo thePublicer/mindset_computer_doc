@@ -25,7 +25,7 @@ If you know something, please open an [issue](https://github.com/thePublicer/min
 | :--- | :--- | :--- |
 | **How fast is the graphics chip?** Every number in the [Graphics Speed Guide](graphics-speed.md) depends on it | The emulators disagree: a box of 160 × 100 takes 8.9 to 9.5 ms, 1.5 ms or 0.3 ms. The slowest one was fitted to a video of a real Mindset | Choice 1: `Box 160 x 100`, `Whole screen`, `Picture 160 x 100` |
 | **Are the 80 expected answers right?** Two emulators were repaired to fit them | They come from Intel's and Mindset's manuals, and a few from the BIOS or common knowledge | Choice 1. Any `FAIL` is news |
-| **What does a program get when it reads a port of the IBM PC?** Many PC games depend on it | The BIOS seems to answer through [`NMI`](bios-reference.md#emulated-ibm-pc-ports). We know that only from its code | Choice 1: the line `Port 201`, `Port 3DA` |
+| **What does a program get when it reads a port of the IBM PC?** Many PC games depend on it | The BIOS answers through [`NMI`](bios-reference.md#emulated-ibm-pc-ports). [The drawing](schematics.md#reading-a-pc-port) and the code of the BIOS agree. Nobody has seen the answers on a real one | Choice 1: the line `Port 201`, `Port 3DA` |
 | **How does the chip copy from right to left?** | Our own guess: the address is that of the last word. MAME ignores the direction | Choice 4: `Right to left: words written`. `0340` = the guess is right |
 
 ### Processor
@@ -55,7 +55,7 @@ Both chips were made for Mindset, and no data sheet is known.
 | Question | What we have so far | Answered by |
 | :--- | :--- | :--- |
 | What do empty addresses return? | `FFFF` or `0000` | Choice 4: `Word at …` |
-| Does the display chip also answer at other ports? | Not in the emulators. In real machines this is common | Choice 4: `Address lines that port 8322 ignores` |
+| Does the display chip also answer at other ports? | Not in the emulators. The decoder [selects the chip](schematics.md#ports) from `8320` to `833E`, but the chip may look at the address itself | Choice 4: `Address lines that port 8322 ignores` |
 | How soon does a held key repeat, and how fast? | About 500 ms, then about 20 a second | Choice 1, page 5 |
 | How fast does the head of the drive move? | 119–166 ms for 20 tracks | Choice 1, page 5 |
 
@@ -67,7 +67,7 @@ Both chips were made for Mindset, and no data sheet is known.
 | :--- | :--- | :--- |
 | Does slow movement to the left or up get lost? | [The keyboard's own program](peripherals-and-storage.md#mouse--joystick-interfaces) loses about half of it in the emulator. How a real mouse counts is not known | Choice 6, with a mouse |
 | Do keys get lost if you type while the mouse moves? | [The keyboard's own program](peripherals-and-storage.md#mouse--joystick-interfaces) forgets its queue after about 8 keys in the emulator. The mouse must not rest in between | Choice 7, with a mouse |
-| Does port `8200` choose which half of the video memory the Mindset II shows? | [640×400 with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) depends on it. We know it from BIOS 2.10 and PC Paintbrush II, and the emulator was made to fit. [A drawing changed by hand](mindset-ii.md#a-schematic-changed-by-hand) has the same choice, but on the auxiliary output of the System MCU | Choice 8 on a Mindset II, with a photo |
+| Does port `8200` choose which half of the video memory the Mindset II shows? | [640×400 with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) depends on it. We know it from BIOS 2.10 and PC Paintbrush II, and the emulator was made to fit. [A drawing changed by hand](mindset-ii.md#a-schematic-changed-by-hand) has the same choice, but on the auxiliary output of the System MCU. From test disk 9 on, the choice tries both | Choice 8 on a Mindset II, with a photo |
 | What are ports `82C0` and `82E0` of the Mindset II? | BIOS 2.10 reads bit 0 of `82C0` in every picture and writes to `82E0` if it is 1. On the first Mindset [both are spare](memory-and-ports.md#what-the-schematic-says) | `Ports 82C0 and 8380` in choice 4 is a first step. A drawing of the Mindset II's main board would settle it |
 | Do our results hold for the Mindset II at all? | BIOS 2.10 was only run in emulators, and one of them was made from the other | Choices 1, 4 and 8 on a Mindset II |
 
@@ -79,9 +79,9 @@ These matter to anyone who builds a [module](module-guide.md) or a [cartridge](c
 
 | Question | What we have so far |
 | :--- | :--- |
-| Is `RESET` on pin 25 high or low when it is active? | The drawings disagree. A multimeter is enough: it is the level that is *not* there while the machine runs |
-| What are the frequencies of `CLOCK 0` (pin 26) and `SYSCLK` (pin 34)? | Not known |
-| What are `AUDIO IN` and `AUDIO OUT` (pins 32 and 33)? | Direction and level are not known |
+| Is `RESET` on pin 25 low while the machine runs? | [The drawing of the main board](schematics.md#the-module-connector) says so. A multimeter is enough |
+| Do `CLOCK 0` (pin 26) and `SYSCLK` (pin 34) have 18.2 pulses a second and 6 MHz? | So says the same drawing, with the values from the BIOS |
+| Are `AUDIO IN` and `AUDIO OUT` (pins 32 and 33) connected to anything? | Probably not, by the drawing |
 | Which slot numbers are module ports 1 and 2? | The Service Manual uses the port numbers, the BIOS the slot numbers |
 | How thick is a cartridge board, and where are all its holes? | [The drawing](cartridge-guide.md) leaves this out. A ruler and a photo help |
 

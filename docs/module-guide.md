@@ -47,16 +47,16 @@ A `−` after a name means active when low. "Out" is from the computer to the mo
 | 22 | READ− | Out | |
 | 23 | WRITE− | Out | |
 | 24 | MODSEL− | Out | Low when the computer uses this slot |
-| 25 | RESET | Out | The drawings disagree on whether it is active high or low. Use pin 8 |
-| 26 | CLOCK 0 | Out | Frequency not known |
-| 27 | CLOCK 1 | Out | 1.5 MHz, see below |
+| 25 | RESET | Out | High while the computer resets, [by the drawing of the main board](schematics.md#the-module-connector). Not measured, so better use pin 8 |
+| 26 | CLOCK 0 | Out | Timer 0: a short low pulse 18.2 times a second, unless a program changes the timer |
+| 27 | CLOCK 1 | Out | Timer 1: 1.5 MHz, see below |
 | 28 | MODRDY | In | Pull low to make the computer wait |
 | 29 | MODIRQ− | In | Pull low to interrupt |
 | 30 | MODID− | Out | Low when the computer asks for the ID |
 | 31 | WAKE-UP− | In | Pull low to switch the computer on |
-| 32 | AUDIO IN | ? | Direction and level not known |
-| 33 | AUDIO OUT | ? | Direction and level not known |
-| 34 | SYSCLK | Out | The hard disk module times its signals with it. Frequency not measured |
+| 32 | AUDIO IN | ? | Probably connected to nothing on the main board |
+| 33 | AUDIO OUT | ? | The same |
+| 34 | SYSCLK | Out | The processor's clock, 6 MHz. The hard disk module times its signals with it |
 | 35, 36 | GND | | |
 
 Three things to know:
@@ -293,6 +293,7 @@ If you build it, please tell us what you measured, above all the clocks, the aud
 
 ## See Also
 
+- [Reading the Schematics](schematics.md): where the signals of the connector come from
 - [Memory and Port Map](memory-and-ports.md)
 - [Peripherals, MCUs & Storage](peripherals-and-storage.md#rear-plug-in-io-module-bus): Mindset's own modules and their registers
 - [Hardware Architecture](hardware-architecture.md): all ports and interrupts

@@ -92,7 +92,7 @@ summary { cursor: pointer; font-weight: 600; }
 </main>
 <!-- What Mindset_Rust 0.1.4 gave on BIOS 1.07. Its numbers are also the ones that files are compared with. -->
 <script id="sample" type="text/plain">
-==== Mindset test disk, version 8 ====
+==== Mindset test disk, version 9 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -102,7 +102,7 @@ Port 201: F0  Port 3DA: 09 00 09 00
 
 **** Note
 Emulator with a note
-==== Mindset test disk, version 8 ====
+==== Mindset test disk, version 9 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -395,7 +395,7 @@ Filled ellipse 40 x 40     13484  13501  13499  13504  13489  13495  13505
 Any key: the other table. Esc: end
 
 
-==== Mindset test disk, version 8 ====
+==== Mindset test disk, version 9 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -454,7 +454,7 @@ Address lines that port 8322 ignores          0000 = 0
 Press a key.
 
 
-==== Mindset test disk, version 8 ====
+==== Mindset test disk, version 9 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1055
@@ -545,7 +545,7 @@ var MindsetResults = (function () {
     const last = title => r.sections.filter(s => s.title === title).pop(), told = s => ((s && s.lines.join("\n").match(/^Result: (.+)$/m)) || [])[1];
     const keys = last("Keys and mouse"), hires = last("640x400 with 4 colors"), field = (s, name) => ((s.lines.join("\n").match(RegExp("^" + name + ":? +(.+)$", "m"))) || [])[1];
     if (told(keys)) r.keys = {result: told(keys), still: field(keys, "1 mouse still"), moving: field(keys, "2 mouse moving"), others: field(keys, "Other keys")};
-    if (told(hires)) r.hires = {result: told(hires), words: field(hires, "Words"), lines: field(hires, "Slanted lines"), flicker: field(hires, "Flicker")};
+    if (told(hires)) r.hires = {result: told(hires), words: field(hires, "Words"), lines: field(hires, "Slanted lines"), flicker: field(hires, "Flicker"), aux: field(hires, "Auxiliary output")};
     for (const s of r.sections) if (!s.lines.length) r.stopped.push(s.title);
     if (!r.starts.length && !r.lines) throw Error("This is no result of the test disk. The file is called RESULT.TXT");
     r.machine = r.starts[r.starts.length - 1] || {};
@@ -722,6 +722,8 @@ var MindsetResults = (function () {
     })(), r.keys && /LOST/.test(r.keys.result) ? NAMES.slice(0, 1) : [], !!r.keys && !/too|not held/.test(r.keys.result));
     if (r.two) other("Does port 8200 give a Mindset II 640x400 with 4 colors?", 8, r.hires && (/all 400/.test(r.hires.result) ? "Yes. " : "Not as we expected. ") +
       "Words: " + r.hires.words + ", slanted lines: " + r.hires.lines + ", flicker: " + r.hires.flicker, r.hires && /all 400/.test(r.hires.result) ? NAMES.slice(0, 1) : []);
+    if (r.two) other("Does the auxiliary output choose the half of the video memory that is shown?", 8, r.hires && r.hires.aux && r.hires.aux !== "not tried" &&
+      (/turns/.test(r.hires.aux) ? "Yes, as in the drawing. " : /^only/.test(r.hires.aux) ? "No. " : "Not clear. ") + "In the second picture: " + r.hires.aux, r.hires && r.hires.aux === "only EVEN" ? NAMES.slice(0, 1) : []);
     if (r.two) ask("What are ports 82C0 and 8380 of the Mindset II?", 4, ["7:Ports 82C0 and 8380"], x => "82C0 gives " + hex(x >> 8, 2) + ", 8380 gives " + hex(x & 255, 2));
     return out;
   }

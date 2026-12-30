@@ -34,7 +34,7 @@ After a while the turning MINDSET logo should appear. If you get the System Conf
 
 ## 2. Make the Test Disk
 
-One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), tests of the [processor's](processor-speed.md) and the [graphics chip's](graphics-speed.md) speed, two tests with the mouse, a picture for the Mindset II and four small programs. It writes the results to a file by itself. **[Download `test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-8/test.img)**, or make the same file yourself with Python 3. From the repository root:
+One disk has everything: a menu, the [hardware tester](../tools/guides/bios-and-testing.md#hardware-tester), the [accuracy test](accuracy-test.md), tests of the [processor's](processor-speed.md) and the [graphics chip's](graphics-speed.md) speed, two tests with the mouse, a picture for the Mindset II and four small programs. It writes the results to a file by itself. **[Download `test.img`](https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-9/test.img)**, or make the same file yourself with Python 3. From the repository root:
 
 ```bash
 tools/testdisk.py test.img
@@ -116,6 +116,8 @@ A star marks the parts that are done.
 
 8. **Mindset II.** One picture of [640×400 dots with 4 colors](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii). How to get it is known only from the code of BIOS 2.10 and of a program. The word `EVEN` is in the even lines only, and `ODD` in the odd lines only. You should see both, and slanted lines that are straight. The screen then asks what you saw. Please take a photo, above all if something is different. If the monitor cannot show the picture, press the space bar, then `4` and `3`. On a Mindset with BIOS 1.07 it only says that it needs a Mindset II.
 
+   **Then a second picture.** [One drawing](mindset-ii.md#a-schematic-changed-by-hand) uses the auxiliary output for the same job, so the program switches that on and off about once a second. If `EVEN` and `ODD` take turns, the drawing is right. If the word stays the same, it is not. Unplug what you may have in the `AUX OUT` socket. `Esc` leaves this picture out.
+
 `Esc` ends the test. Then you can take the disk out, or press a key to start again. You can also go on another day. New results are added to the end of the file.
 
 To hear on your computer how "Ode to Joy" should sound:
@@ -131,7 +133,7 @@ If a test fails, run it again. A real machine can have a real fault, but the tes
 It begins like this. The answers are those of the emulator with BIOS 1.07:
 
 ```
-==== Mindset test disk, version 8 ====
+==== Mindset test disk, version 9 ====
 DOS none, started from this disk
 Memory (KB): 256
 Equipment: 1065
@@ -144,7 +146,7 @@ Port 201: F0  Port 3DA: 09 00 09 00
 | :--- | :--- |
 | `DOS` | The version of MS-DOS, if you started `test` from there |
 | `BIOS at` | `F800` is the Mindset, `F000` the Mindset II. The sum is `8E78` for version 1.07 and `924C` for 2.10. **Another number is a BIOS we have not seen** |
-| `Port 201`, `Port 3DA` | We do not know for sure how the Mindset imitates *reading* a PC's ports. The emulator does it [the way the BIOS code suggests](bios-reference.md#emulated-ibm-pc-ports): `F0`, and `09` and `00` in turn, starting with either. This needs the Expansion Unit with the floppy drive |
+| `Port 201`, `Port 3DA` | What a program gets when it *reads* a PC's ports. The emulator does it [as the drawing and the BIOS code say](bios-reference.md#emulated-ibm-pc-ports), but nobody has checked it on a real one: `F0`, and `09` and `00` in turn, starting with either. This needs the Expansion Unit with the floppy drive |
 
 Then come the [saved settings](../tools/guides/bios-and-testing.md#saved-settings), four digits that you need if you ever want to put them back, and the text of every test screen. If a `****` title has nothing below it, the machine stopped there. That is a result, too.
 
@@ -243,6 +245,7 @@ The commands in steps 2, 5 and 6 were run, except `gw`. In Mindset_Rust:
 - Part 6 ran on both versions, with the mouse in either socket. One step per frame gave about 52 % for the slow ways left and up, and 100 % for the fast ones. Two steps per frame gave 100 % everywhere. `Esc` in the middle goes back to the menu. No hand has moved a real mouse for it.
 - Part 7 ran on both versions, with the mouse in either socket. In socket B, keys were lost and wrong ones came. In socket A, keys were lost. With the emulator's own remedy switched on, no key was lost.
 - Part 8 ran on 2.10, and all 400 lines were there. In a copy of the emulator without port `8200h`, only `EVEN` appeared. On 1.07 it says that it needs a Mindset II.
+- The second picture of part 8 always showed `EVEN` in Mindset_Rust 0.1.8. In a copy that was wired like the drawing, the words took turns, and the text came back afterwards at eight different moments.
 - `TEST` also works from MS-DOS 2.11. Started from the wrong drive, it gives a message.
 
 Not tried: changing disks during the test, a write-protected disk, and a machine that really stops. Nothing on this page was done with a real Mindset, a real floppy or real EPROMs. The advice about handling them is general and not special to the Mindset.

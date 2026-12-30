@@ -702,7 +702,7 @@ class ResultReader(unittest.TestCase):
 
     def test_faults(self):
         text = self.sample
-        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 8", "disk, version 3"), ("0340 = 832", "0045 = 69"),
+        for a, b in (("sum 8E78", "sum 1234"), ("disk, version 9", "disk, version 3"), ("0340 = 832", "0045 = 69"),
                      ("String instructions                           pass", "String instructions                           FAIL 10  found 0002 not 0000"),
                      ("Count above the maximum, maximum 0            pass", "Count above the maximum, maximum 0            FAIL 1  found 0020 not 0000"),
                      ("Directions                                    pass", "Directions                                    FAIL 3  found 1111 not 1122")):
@@ -779,6 +779,23 @@ Any key: end
         bad = self.js((two + good + part % ("only EVEN", "ragged", "NOT THE PICTURE THAT WE EXPECTED")).encode(), body)[0]
         self.assertTrue(bad[0].startswith("Not as we expected. Words: only EVEN"))
         self.assertEqual(bad[1], [])
+
+    def test_auxiliary_output(self):
+        """The second picture of choice 8. Test disk 8 did not have it yet."""
+        name = "Does the auxiliary output choose the half of the video memory that is shown?"
+        body = "return R.questions(r, S).filter(q => q.question === %s).map(q => [q.answer, q.same, q.need]);" % json.dumps(name)
+        two = self.sample.replace("F800, sum 8E78", "F000, sum 924C")
+        part = "\n**** 640x400 with 4 colors\n640x400 WITH 4 COLORS\n\nWords: EVEN and ODD\nSlanted lines: straight\nFlicker: hardly\n%sResult: all 400 lines are there\n"
+        with open(os.path.join(TOOLS, "examples", "hires.asm")) as f:
+            source = f.read()
+        for text, answer, same in (("the words take turns", "Yes, as in the drawing. ", []), ("only EVEN", "No. ", ["Mindset_Rust"]),
+                                   ("only ODD", "No. ", []), ("something else", "Not clear. ", [])):
+            self.assertIn("'%s'" % text, source)                # the page and the program use the same words
+            q = self.js((two + part % ("Auxiliary output: %s\n" % text)).encode(), body)[0]
+            self.assertEqual(q[:2], [answer + "In the second picture: " + text, same])
+        for text in ("", "Auxiliary output: not tried\n"):
+            self.assertIn("choice 8", self.js((two + part % text).encode(), body)[0][2])
+        self.assertEqual(self.js(self.sample.encode(), body), [])
 
     def test_disk(self):
         """The file is found in the image of the whole disk, across clusters."""

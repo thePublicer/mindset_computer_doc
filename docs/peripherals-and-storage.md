@@ -18,9 +18,11 @@ The System MCU is an **Intel `i8042` (UPI-41A)** running firmware `253002-001.u1
 | `T1` | Active-Low Input | `~FDC_INT` (Floppy controller interrupt sense) |
 | `P2[0]` | Active-Low Output | Front-panel **Yellow LED** |
 | `P2[1]` | Active-Low Output | Front-panel **Green LED** |
-| `P2[2]` | Active-Low Output | Front-panel **Red LED** |
+| `P2[2]` | Active-Low Output | Relay that switches the computer on. The red light is on the power itself |
 | `P2[6]` | Active-Low Output | `~module_id_mode` — when low (`module_id_mode = 1`), reading any rear module slot returns its 8-bit **Module ID** instead of device registers |
 | `P2[7]` | Active-Low Output | `~INT3` — asserts 80186 `INT3` (vector `0x0F`, priority 2) for keyboard/mouse/RTC/system events |
+
+The other pins are in [Reading the Schematics](schematics.md#the-system-mcu).
 
 ### Battery-Backed System NVRAM & Real-Time Clock (32 Bytes)
 
