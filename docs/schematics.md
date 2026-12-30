@@ -98,7 +98,7 @@ So far we knew this only from the code of the BIOS. [What the BIOS then does](bi
 | `DRQ0` | Always off. DMA 0 is started by timer 2, to refresh the memory |
 | `DRQ1` | Floppy and port catcher. No pin of a module slot leads here |
 
-**`TEST` is interesting for programs.** The processor's `WAIT` instruction stops until this pin allows it to go on. So one byte should be enough to wait for the graphics chip. We have not tried it.
+**`TEST` is interesting for programs.** The processor's `WAIT` instruction stops until this pin allows it to go on. So one byte is enough to wait for the graphics chip. Mindset's BIOS does that itself, in about 15 places, in both versions. The [accuracy test](accuracy-test.md#6-undocumented-the-graphics-chip) checks it.
 
 ### Clocks
 
@@ -129,7 +129,7 @@ The drawings show the wires. How strong and clean the signals are can only be me
 
 - **`82C0` and `82E0` are spare**, and nothing is connected at `8200`. See [What the Schematic Says](memory-and-ports.md#what-the-schematic-says).
 - **The decoder looks at two address lines** in the area of the graphics chips. So it selects the graphics chip at every port from `8300` to `831E`, and the display chip from `8320` to `833E`. The graphics chip gets nothing but a start signal, so all 16 even ports should start it.
-- **It does not look at reading or writing.** Reading `8300` should start the graphics chip as well. Our programs only use the known ports, and yours should, too.
+- **It does not look at reading or writing.** Reading `8300` should start the graphics chip as well. Our programs only use the known ports, and yours should, too. The [accuracy test](accuracy-test.md#6-undocumented-the-graphics-chip) asks a real Mindset about both.
 
 ### The System MCU
 
@@ -171,6 +171,7 @@ The **red light** is connected to the power and nothing else. No program can swi
 
 ## See Also
 
+- [Every Chip and What It Does](chips.md)
 - [Hardware Architecture](hardware-architecture.md)
 - [Memory and Port Map](memory-and-ports.md)
 - [Module Maker's Guide](module-guide.md)

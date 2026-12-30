@@ -426,6 +426,7 @@ Waits for width 0, height 0                   0202 = 514
 Bit 15 keeps width, way, both masks           0000 = 0
 Packet bits 13, 1, 0                          0000 = 0
 Commands 0501, 0001, 0004, 0100               0000 = 0
+Start: WAIT, other ports, reading 8300        0100 = 256
 Press a key.
 
 7  UNDOCUMENTED: PROCESSOR, MEMORY, PORTS
@@ -589,7 +590,7 @@ var MindsetResults = (function () {
     "5:Ten turns of the disk, ms": [16, null], "5:First repeat of a key, ms": [513, 512], "5:Ten more repeats, ms": [505, 520], "5:Seek over 20 tracks, ms": [0, 119],
     "6:Rows of memory, density 0 and 3": [null, 0x8800], "6:Status word after drawing": [null, 0x0700],
     "6:Collision with all but one color": [null, 0x1111], "6:Collision, 8 bits for a dot": [null, 0x0111],
-    "6:Right to left: words written": [null, 0x0045], "6:in fast mode": [null, 0x0045], "6:Waits for width 0, height 0": [0, 0],
+    "6:Right to left: words written": [null, 0x0045], "6:in fast mode": [null, 0x0045], "6:Waits for width 0, height 0": [0, 0], "6:Start: WAIT, other ports, reading 8300": [0x0E00, 0x0E00],
     "7:Segment numbers 4 to 7, loaded": [null, 0x2222], "7:LEA, LES, LDS, BOUND with a register": [0x1112, 0x4335],
     "7:Opcodes C6 /1, C7 /1, 8F /1, F7 /1": [0x1113, null], "7:Wait after MOV DS, MOV ES, POP ES, MOV SS": [0x1111, null],
     "7:Undefined flags after DIV": [null, 0x0097], "7:after DAA": [0x00D7, null], "7:after SHL by 4": [0x0416, 0x0416],
@@ -638,7 +639,8 @@ var MindsetResults = (function () {
       const have = keys.filter(k => v[k] !== undefined);
       if (!have.length) {
         const skipped = keys.some(k => r.tests[k] === "not run");
-        return out.push({question, answer: null, need: skipped ? "The machine left this out (not run)" : "Not in this file: choice " + choice + " of the test disk", same: []});
+        const older = keys.every(k => Object.keys(v).some(o => o[0] === k[0]));         // the page was run, but did not have this line yet
+        return out.push({question, answer: null, need: skipped ? "The machine left this out (not run)" : older ? "Not in this file: this test is newer than your test disk" : "Not in this file: choice " + choice + " of the test disk", same: []});
       }
       const same = NAMES.filter((n, i) => have.every(k => row[k].same[i])), known = NAMES.filter((n, i) => have.some(k => row[k].others[i] !== null));
       out.push({question, answer: answer(...keys.map(k => v[k])), same, known: known.length > 0});
@@ -689,6 +691,12 @@ var MindsetResults = (function () {
     ask("What do the other bits and commands of the packet do?", 4, ["6:Packet bits 13, 1, 0", "6:Commands 0501, 0001, 0004, 0100"], (a, b) =>
       [a === undefined ? null : digits(a, ["bit 13", "bit 1", "bit 0"], {0: "no difference", 1: "another picture", 2: "another status", F: "the chip did not finish"}),
        b === undefined ? null : digits(b, ["0501", "0001", "0004", "0100"], {0: "draws nothing", 1: "the usual picture", 2: "something else", F: "the chip did not finish"})].filter(Boolean).join(". Commands: "));
+    ask("Does WAIT wait for the graphics chip, and what else starts it?", 4, ["6:Start: WAIT, other ports, reading 8300"], x => {
+      const pause = x >> 8, ports = ["8302", "8304", "8308", "8310"].filter((p, i) => x >> 4 & 1 << i), read = x & 15;
+      return [{0: "WAIT does not wait", 1: "WAIT waits until the drawing is finished", 2: "WAIT waits, but only with a pause before it"}[pause] || "The drawing was over too soon to test WAIT",
+        ports.length ? (ports.length > 1 ? "Ports " : "Port ") + list(ports) + (ports.length > 1 ? " start it, too" : " starts it, too") : "None of the ports 8302, 8304, 8308 and 8310 starts it",
+        read === 15 ? "After reading 8300 the chip did not finish" : read ? "Reading 8300 starts it, too" : "Reading 8300 does not start it"].join(". ");
+    });
     const waits = ["7:Drawing outside the picture, 2/3 us", "7:inside, 40 bytes in a row", "7:inside, 160 bytes in a row"];
     ask("Does the graphics chip wait while the picture is being shown?", 4, waits, (a, b, c) => {
       if (!a || !b || !c) return a === 0 ? "The drawing took no time at all" : "Some of the three times are missing";

@@ -4315,8 +4315,7 @@ raw_draw:
         xchg    al,ah
         mov     [es:GCP_COMMAND],ax
         mov     word [es:GCP_STATUS],0
-        mov     dx,8300h
-        out     dx,ax
+        call    [raw_start]
         mov     bx,8                    ; at least a second
         xor     cx,cx
 .wait:  mov     ax,[es:GCP_STATUS]
@@ -4349,6 +4348,12 @@ raw_draw:
 raw_usual_draw:
         mov     dx,USUAL
         jmp     raw_draw
+
+raw_start       dw start_usual          ; how the chip is started
+start_usual:
+        mov     dx,8300h
+        out     dx,ax
+        ret
 
 not_stuck:                              ; for tests that need the drawing
         cmp     byte [stuck],0
@@ -4643,6 +4648,106 @@ m_commands:
         jmp     measured
 .table  dw      0501h, 0001h, 0004h, 0100h
 .end:
+
+; Three things that Mindset's schematics promise.
+; First digit: does the instruction WAIT wait for the chip? 0 = no, 1 = yes, 2 = only with a pause
+; before it, E = this drawing is too short to tell.
+; Second digit: which ports start the chip, too? 1 = 8302, 2 = 8304, 4 = 8308, 8 = 8310, added up.
+; Third digit: 1 = reading port 8300 also starts it. F = the chip did not finish.
+m_start:
+        xor     bp,bp
+        mov     si,start_usual
+        call    .long
+        mov     al,14
+        cmp     word [raw_polls],20
+        jb      .waits
+        mov     si,start_wait
+        call    .long
+        mov     al,1
+        cmp     word [raw_polls],4
+        jbe     .waits
+        mov     si,start_pause
+        call    .long
+        mov     al,2
+        cmp     word [raw_polls],4
+        jbe     .waits
+        mov     al,0
+.waits: call    .digit
+        xor     bx,bx
+        mov     cx,8310h
+.port:  mov     [start_port],cx
+        mov     si,start_other
+        call    .try
+        shl     bx,1
+        or      bl,[started]
+        shr     cl,1                    ; 8310, 8308, 8304, 8302
+        cmp     cl,1
+        jne     .port
+        mov     al,bl
+        call    .digit
+        mov     si,start_read
+        call    .try
+        mov     al,[started]
+        call    .digit
+        mov     word [raw_start],start_usual
+        mov     ax,bp
+        jmp     measured
+.digit: cmp     byte [stuck],0
+        je      .fine
+        mov     al,15
+.fine:  xor     ah,ah
+        shl     bp,4
+        or      bp,ax
+        ret
+.long:  mov     [raw_start],si          ; 100 rows of 40 words of the second picture, onto themselves
+        push    bp
+        call    raw_ready
+        mov     word [raw.wide],640
+        mov     word [raw.high],100
+        gfx     0Eh                     ; in main memory, the chip would stop the processor
+        mov     [raw.from_segment],bx
+        mov     [raw.to_segment],bx
+        mov     word [raw.from],2000h
+        mov     word [raw.to],2000h
+        mov     word [raw.from_step],80
+        mov     word [raw.to_step],80
+        pop     bp
+        jmp     raw_usual_draw
+.try:   push    bx
+        push    cx
+        mov     [raw_start],si
+        call    raw_ready
+        call    raw_usual_draw
+        pop     cx
+        pop     bx
+        ret
+
+start_pause:
+        call    start_usual
+        mov     cx,20
+        loop    $
+        wait
+        ret
+start_wait:
+        call    start_usual
+        wait
+        ret
+start_read:
+        mov     dx,8300h
+        in      ax,dx
+        jmp     short did_it_start
+start_other:
+        mov     dx,[start_port]
+        out     dx,ax
+did_it_start:                           ; if not, start it in the usual way
+        mov     byte [started],1
+        mov     cx,4000                 ; some hundredths of a second
+.wait:  test    word [es:GCP_STATUS],200h
+        jnz     .end
+        loop    .wait
+        mov     byte [started],0
+        jmp     start_usual
+.end:   ret
 
 ; ---------------------------------------------------------------- page 7: undocumented, the rest
 
@@ -6141,6 +6246,7 @@ page6:  test_   m_density,'Rows of memory, density 0 and 3'
         test_   m_keep,'Bit 15 keeps width, way, both masks'
         test_   m_bits,'Packet bits 13, 1, 0'
         test_   m_commands,'Commands 0501, 0001, 0004, 0100'
+        test_   m_start,'Start: WAIT, other ports, reading 8300'
         dw      0
 page7:  test_   u_rep,'REP before DIV, IDIV, MUL, IMUL'
         test_   u_segment_read,'Segment numbers 4 to 7, stored'
@@ -6248,6 +6354,8 @@ raw_kept:       resw 14                 ; the BIOS's own packet
 raw_status:     resw 1
 raw_polls:      resw 1                  ; how often it was not ready yet
 raw_usual:      resw 1                  ; the same for an ordinary copy
+started:        resb 1
+start_port:     resw 1
 stuck:          resb 1                  ; the graphics chip has not finished
                 alignb 2
 silent:         resw 1

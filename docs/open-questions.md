@@ -46,6 +46,7 @@ Both chips were made for Mindset, and no data sheet is known.
 | :--- | :--- | :--- |
 | What does bit 15 of the drawing packet do? The BIOS sets it when it writes text | Perhaps "keep the other settings". [Why we think so](accuracy-test.md#6-undocumented-the-graphics-chip) | Choice 4: `Bit 15 keeps …` |
 | What do bits 13, 1 and 0 do, and the commands that the BIOS never gives? | Nothing at all is known | Choice 4: `Packet bits`, `Commands` |
+| Do the ports `8302` to `831E` start the graphics chip like `8300`, and does reading `8300` start it, too? | [The drawings](schematics.md#ports) say yes. No emulator does it | Choice 4: `Start: WAIT …`, from test disk 10 on |
 | Does the chip wait while the picture is being shown? | One emulator makes it wait a little, two do not | Choice 4: `Drawing outside the picture` and the two lines below |
 | Can a program see which line or half picture is being shown? | No bit of display register 5 changes in any emulator | Choice 4: `Display register 5` |
 | What can be read from the other display registers? | The emulators agree, but they share much of their knowledge | Choice 4: `Display register 0, 2, 3 …` |

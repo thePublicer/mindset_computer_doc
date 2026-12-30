@@ -780,6 +780,22 @@ Any key: end
         self.assertTrue(bad[0].startswith("Not as we expected. Words: only EVEN"))
         self.assertEqual(bad[1], [])
 
+    def test_start_ports(self):
+        """The line of page 6 that is newer than test disk 9."""
+        name, line = "Does WAIT wait for the graphics chip, and what else starts it?", "Start: WAIT, other ports, reading 8300        "
+        body = "return R.questions(r, S).filter(q => q.question === %s).map(q => [q.answer, q.same, q.need])[0];" % json.dumps(name)
+        self.assertIn(line + "0100 = 256", self.sample)
+        for value, words, same in (("0100", "WAIT waits until the drawing is finished. None of the ports 8302, 8304, 8308 and 8310 starts it. Reading 8300 does not start it", "Mindset_Rust"),
+                                   ("01F1", "WAIT waits until the drawing is finished. Ports 8302, 8304, 8308 and 8310 start it, too. Reading 8300 starts it, too", None),
+                                   ("0211", "WAIT waits, but only with a pause before it. Port 8302 starts it, too. Reading 8300 starts it, too", None),
+                                   ("0E00", "The drawing was over too soon to test WAIT. None", "MAME 0.289")):
+            q = self.js(self.sample.replace(line + "0100 = 256", line + "%s = %d" % (value, int(value, 16))).encode(), body)
+            self.assertTrue(q[0].startswith(words), q)
+            self.assertEqual(same in q[1] if same else q[1] == [], True, q)
+        old = self.js(self.sample.replace(line + "0100 = 256\n", "").encode(), body)
+        self.assertIsNone(old[0])
+        self.assertIn("newer than your test disk", old[2])
+
     def test_auxiliary_output(self):
         """The second picture of choice 8. Test disk 8 did not have it yet."""
         name = "Does the auxiliary output choose the half of the video memory that is shown?"
@@ -1197,6 +1213,55 @@ class CookbookDisk(unittest.TestCase):
 def open_bytes(path):
     with open(path, "rb") as f:
         return f.read()
+
+
+class ChipFinder(unittest.TestCase):
+    """chipfinder.html and docs/chips.md must say the same."""
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(TOOLS, "chipfinder.html"), encoding="utf-8") as f:
+            cls.data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', f.read(), re.S).group(1))
+        with open(os.path.join(TOOLS, "..", "docs", "chips.md"), encoding="utf-8") as f:
+            cls.doc = f.read()
+
+    def js(self, body):
+        return run_js(self, page_core("chipfinder.html"), "const C = MindsetChips, D = %s;" % json.dumps(self.data) + body)
+
+    def test_same_as_the_document(self):
+        rows = []
+        for _, name, _, chips in self.data["boards"]:
+            self.assertIn("\n## %s\n" % name, self.doc)
+            for chip, kind, flags, job, sheets, fault in chips:
+                rows.append("| `%s` | %s | %s | %s | %s |" % (chip, kind + ("\\*" if "s" in flags else ""), job, fault, ", ".join("`%s`" % s for s in sheets) or "–"))
+        self.assertEqual(re.findall(r"^\| `.*\|$", self.doc, re.M), rows)
+        self.assertEqual(re.findall(r"^\| \*\*(.*?)\*\* \| .* \| (.*) \|$", self.doc, re.M)[:len(self.data["problems"])],
+                         [(name, advice) for name, advice, _ in self.data["problems"]])
+        for name in ("README.md", "docs/repair-guide.md"):
+            with open(os.path.join(TOOLS, "..", name), encoding="utf-8") as f:
+                self.assertRegex(f.read(), r"\b%d (chips|parts)" % len(rows))
+
+    def test_lists(self):
+        with open(os.path.join(TOOLS, "..", "docs", "schematics.md"), encoding="utf-8") as f:
+            sheets = set(re.findall(r"`(\w+)\.tif`", f.read()))
+        have = {}
+        for board, _, _, chips in self.data["boards"]:
+            have[board] = {c[0] for c in chips}
+            self.assertEqual(len(have[board]), len(chips), board)               # no number twice
+            self.assertLessEqual({s for c in chips for s in c[4]}, sheets, board)
+        self.assertEqual({"U%d" % n for n in range(1, 83)} - have["main"], {"U27", "U82"})
+        for name, _, suspects in self.data["problems"]:
+            for board, chips in suspects:
+                self.assertLessEqual(set(chips), have[board], name)
+
+    def test_search(self):
+        got = self.js("""const ids = (t, b) => C.search(D, t, b).map(c => c.board + c.id);
+            return [ids("u77", ""), ids("U7", "main"), ids("U7 U8", "main"), ids("74ls244", "main"), ids("KEYBOARD dead", "key4").length, ids("nonsense", ""), ids("", "").length,
+                    D.problems.map((p, i) => C.suspects(D, i, "").every(Boolean)), C.suspects(D, D.problems.findIndex(p => p[0].startsWith("No sound")), "").map(c => c.id)];""")
+        self.assertEqual(got[:4], [["mainU77", "expU77"], ["mainU7"], ["mainU7", "mainU8"], ["mainU39", "mainU77"]])
+        self.assertGreater(got[4], 3)
+        self.assertEqual(got[5:7], [[], sum(len(b[3]) for b in self.data["boards"])])
+        self.assertEqual(set(got[7]), {True})
+        self.assertEqual(got[8][0], "U16")
 
 
 class StartPage(unittest.TestCase):

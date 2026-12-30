@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 95 things, most of them promised by a manual, and measures 74 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
+Does an emulator, or a copy of the machine in an FPGA, behave **exactly** like a Mindset? `accuracy` checks 95 things, most of them promised by a manual, and measures 75 things that no manual says. The idea comes from [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin), a test like this for the NES.
 
 > **Nobody has run it on a real Mindset yet.** The expected answers come from the manuals. If a real Mindset fails a test, the test or the manual is wrong, and we would like to know. [Send us your results](#send-in-your-results).
 
@@ -24,7 +24,7 @@ tools/accuracy.py accuracy.bin        # or from a cartridge
 | `3` | Graphics chip |
 | `4` | Display |
 | `5` | Sound, keyboard, clock and disk |
-| `6` | Undocumented, graphics chip: 21 more measured values. Read [the warning](#6-undocumented-the-graphics-chip) first |
+| `6` | Undocumented, graphics chip: 22 more measured values. Read [the warning](#6-undocumented-the-graphics-chip) first |
 | `7` | Undocumented, processor, memory and ports: 22 more. The same warning |
 | `8` | BIOS calls |
 | `A` | Pages 1 to 5 and 8, then the summary |
@@ -232,9 +232,21 @@ In an emulator these values only show what its author chose. They become useful 
 | Packet bits 13, 1, 0 | Bits that the BIOS never sets. 0 = no difference, 1 = another picture, 2 = another status, `F` = the chip did not finish |
 | Commands 0501, 0001, 0004, 0100 | The BIOS gives `0101` and `0005` to draw, and `0501` when it sets a screen mode. 0 = draws nothing, 1 = the usual picture, 2 = something else, `F` = the chip did not finish |
 
+| Start: WAIT, other ports, reading 8300 | See below. Mindset's drawings predict `01F1` |
+
 If the chip does not finish, the tests after it say `not run` or show `F`, and the BIOS may stop at its next drawing.
 
 **Bit 15 of the packet.** When the BIOS writes text, it uses two packets in turn. It sets bit 15 in each after its first use, and then changes only the addresses, the source shift and the depth. This looks like "keep the other settings", which would save the chip some reading. We changed a copy of Mindset_Rust to work like that for width, height, way of combining and both masks: the text of MS-DOS looked exactly the same on BIOS 1.07 and 2.10. So the idea fits, but it is not proven. No emulator here does anything with the bit.
+
+**Starting the graphics chip.** [Mindset's own drawings](schematics.md#ports) say three things that no manual mentions, and this line tests them. Read the four digits from the left:
+
+| Digit | Asks | Answers |
+| :---: | :--- | :--- |
+| 1 and 2 | Does the processor's `WAIT` instruction wait until a drawing is finished? | `00` = no, `01` = yes, `02` = only with a short pause before it, `0E` = the drawing was over too soon to tell |
+| 3 | Do other ports start the chip? | The sum of 1 for port `8302`, 2 for `8304`, 4 for `8308` and 8 for `8310`. `F` = all four |
+| 4 | Does *reading* port `8300` start it? | `0` = no, `1` = yes, `F` = the chip did not finish |
+
+Mindset's own BIOS uses `WAIT` around its drawing, so the first answer is almost certain. We also changed a copy of Mindset_Rust to work like the drawing for the ports: it gave `01F1`, so the test can tell.
 
 Nothing is written to unknown display registers, because the program could not put back what was there.
 
@@ -381,8 +393,11 @@ Page 6 gives the same in all three, except here:
 | Collision, 8 bits for a dot | 0110 | 0110 | 0111 * |
 | Right to left, also in fast mode | 0340 | 0340 | 0045 |
 | Waits for width 0, height 0 | 0202 | 0000 | 0000 |
+| Start: WAIT, other ports, reading 8300 | 0100 | 0E00 † | 0E00 † |
 
 \* MAME reports a collision after every drawing.
+
+† The first look of the program already finds the drawing finished, so these two cannot be tested for `WAIT`. MAME draws in no time, and the MiSTer core stops the processor while it draws.
 
 Page 7, where the three differ:
 

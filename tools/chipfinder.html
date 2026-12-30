@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Chip Finder</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; } .home a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:enabled { border-color: var(--ink); }
+button[aria-pressed=true] { background: var(--ink); color: var(--case); border-color: var(--ink); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number], input[type=text], select { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+input[type=number] { width: 72px; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); width: 100%; min-width: 0; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gap { flex: 1; }
+.bar { margin: 14px 0 0; }
+#status { min-height: 1.5em; margin: 8px 0; }
+#status.bad { color: var(--accent); font-weight: 600; }
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 12px 14px 14px; margin-bottom: 14px; }
+main.over .panel { border-color: var(--accent); }
+#empty { border: 2px dashed var(--line); border-radius: 8px; padding: 34px 16px; text-align: center; }
+.wide { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th { text-align: left; font-weight: 600; font-size: 13px; color: var(--soft); }
+th, td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.new { font-weight: 600; color: var(--accent); }
+#text { flex: 1 1 260px; min-width: 0; padding: 6px 9px; }
+select { padding: 6px; max-width: 100%; }
+#chips td:first-child { font-weight: 600; white-space: nowrap; font-size: 17px; }
+#chips td:nth-child(2) { white-space: nowrap; }
+.tag { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin: 2px 4px 0 0; font-size: 12px; color: var(--soft); white-space: nowrap; }
+section h2 { margin-top: 0; }
+@media (max-width: 760px) { #chips thead { display: none; } #chips tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  #chips th { display: block; border: 0; }
+  #chips td { display: block; border: 0; padding: 0; } #chips td:first-child, #chips td:nth-child(2) { display: inline-block; margin-right: 10px; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a></p>
+  <h1>Mindset Chip Finder</h1>
+  <p class="soft">Which chip does what in a 1984 Mindset, and which one to suspect when something is wrong.</p>
+  <div class="row bar">
+    <label for="problem" class="soft">What is wrong?</label>
+    <select id="problem"><option value="">I am looking for a chip</option></select>
+  </div>
+  <div class="row bar">
+    <input type="text" id="text" placeholder="U77, 74LS244, sound, cpu_09 …" aria-label="Number, type or word" autocomplete="off" spellcheck="false">
+    <select id="board" aria-label="Board"><option value="">All boards</option></select>
+  </div>
+  <p id="status" role="status" class="soft"></p>
+  <section class="panel" id="advice" hidden><h2 id="adviceTitle"></h2><p id="adviceText"></p></section>
+  <section class="panel" id="list"><table id="chips"><thead><tr><th>Chip</th><th>Type</th><th>What it does</th><th>If it fails</th><th>Drawing</th></tr></thead><tbody></tbody></table></section>
+  <p class="soft"><b>This comes from reading Mindset's drawings.</b> Nobody has tried the faults on a real Mindset. Before you change a chip, check the voltages and press the chips into their sockets: see the
+    <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/repair-guide.md" target="_blank">Repair Guide</a>. Where to find the drawings:
+    <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/schematics.md" target="_blank">Reading the Schematics</a>.</p>
+</main>
+<!-- [board, name, note, chips]. Chip: [number, type, flags, job, drawings, if it fails]. Flags: s = in a socket, m = made by Mindset, x = has a program inside or cannot be bought.
+     Problem: [what you see, advice, [[board, chips, the first suspect first]]]. The same tables are in docs/chips.md; a test compares them. -->
+<script id="data" type="application/json">
+{"boards": [
+ ["main", "Main board", "100062-004, in the lower box", [
+  ["U1", "LM358", "", "Amplifies and filters the sound", ["cpu_06"], "No sound, or very quiet or distorted sound"],
+  ["U2", "74LS112", "", "Timing of the video memory: row and column", ["cpu_10"], "Dark or broken picture, Display RAM Test Failed"],
+  ["U3", "74LS112", "", "End of a video memory cycle, and a wait state for the graphics ports", ["cpu_10", "cpu_11"], "Dark or broken picture"],
+  ["U4", "74LS112", "", "Timing of the main memory", ["cpu_03"], "Dark screen"],
+  ["U5", "74LS112", "", "Timing of the main memory: row and column", ["cpu_03"], "Dark screen, System RAM Test Failed"],
+  ["U6", "74LS08", "", "Combines requests for the main memory", ["cpu_03"], "Dark screen"],
+  ["U7", "74LS195", "", "Tells the processor when the graphics side has answered", ["cpu_11"], "Dark screen: the processor waits forever"],
+  ["U8", "DAC-08", "", "Turns the sound chip's numbers into a voltage", ["cpu_06"], "No sound, or distorted sound"],
+  ["U9", "DAC-08", "", "A second converter. It seems to set the volume of U8", ["cpu_06"], "No sound, or always the same volume"],
+  ["U10", "74LS32", "", "Timing of the main memory, and switches on the data lines of the modules", ["cpu_03", "cpu_07"], "Dark screen. Or no module and no Expansion Unit"],
+  ["U11", "74LS10", "", "Video memory requests, and the data lines of the modules", ["cpu_07", "cpu_10"], "Dark or broken picture. Or no module and no Expansion Unit"],
+  ["U12", "74F00", "", "Row signal of the video memory, and requests for the main memory", ["cpu_03", "cpu_10"], "Dark screen"],
+  ["U13", "74LS112", "", "Asks for the graphics bus, and hands the processor's bus to the graphics chip", ["cpu_12"], "Dark screen, or it hangs when something is drawn"],
+  ["U14", "74LS04", "", "Inverters: beeper, video memory, graphics bus", ["cpu_02", "cpu_06", "cpu_24"], "No beep. Or a dark screen"],
+  ["U15", "74LS74", "", "Halves the picture clock for U17, and a wait state for cartridges", ["cpu_24"], "The computer does not switch on"],
+  ["U16", "8042", "sx", "Sound chip, with its own program inside", ["cpu_06"], "No sound. The beeper still works"],
+  ["U17", "8042", "sx", "System MCU: keyboard, clock, settings, lights, power", ["cpu_06"], "The computer does not switch on. Keyboard dead. Settings forgotten"],
+  ["U18", "74LS367", "", "Clock for U17, green and yellow light, power relay", ["cpu_06"], "The computer does not switch on. Green or yellow light dead"],
+  ["U19", "74F74", "", "Column signal of the video memory while the display chip reads", ["cpu_16"], "Broken picture"],
+  ["U20", "74LS155", "", "Chooses between the graphics chip, display chip, System MCU and sound chip", ["cpu_23"], "Dark screen, or keyboard and sound dead"],
+  ["U21", "74LS245", "", "Data lines 0 to 7 of the modules and the Expansion Unit", ["cpu_07"], "No module found, no disk, Expansion RAM Test Failed"],
+  ["U22", "74LS245", "", "Data lines 0 to 7 between processor and video memory", ["cpu_02"], "Stripes in the picture, Display RAM Test Failed"],
+  ["U23", "PAL10H8", "x", "Decides who gets the video memory next. A programmed chip", ["cpu_12"], "Dark screen, or it hangs when something is drawn"],
+  ["U24", "74LS279", "", "Remembers who has the video memory", ["cpu_02", "cpu_12"], "Dark screen, or it hangs when something is drawn"],
+  ["U25", "74LS00", "", "Timing for U24 and U7", ["cpu_11", "cpu_12"], "Dark screen, or it hangs when something is drawn"],
+  ["U26", "74LS21", "", "Notices that a cartridge is used", ["cpu_23"], "Cartridges fail"],
+  ["U28", "74LS138", "", "Chooses a module slot or the floppy controller", ["cpu_23"], "No module found, no disk"],
+  ["U29", "74LS11", "", "Ready signal of the processor, auxiliary input, data lines of the modules", ["cpu_05", "cpu_06", "cpu_07"], "Dark screen. Or no module"],
+  ["U30", "74LS245", "", "Data lines 8 to 15 of the Expansion Unit", ["cpu_07"], "Expansion RAM Test Failed, no disk"],
+  ["U31", "74LS245", "", "Data lines 8 to 15 between processor and video memory", ["cpu_02"], "Stripes in the picture, Display RAM Test Failed"],
+  ["U32", "74LS367", "", "Address lines 16 to 19 between processor and graphics chip", ["cpu_02"], "Graphics Coprocessor Test Failed, or a dark screen"],
+  ["U33", "74LS00", "", "Data of the keyboard, and data lines of the video memory", ["cpu_02", "cpu_06"], "Keyboard dead. Or a dark screen"],
+  ["U34", "74LS138", "", "Chooses the BIOS chips or a cartridge", ["cpu_23"], "Dark screen, or cartridges fail"],
+  ["U35", "4416", "", "First 32 KB of main memory, odd addresses", ["cpu_14"], "Dark screen, System RAM Test Failed"],
+  ["U36", "4416", "", "First 32 KB of main memory, odd addresses", ["cpu_14"], "Dark screen, System RAM Test Failed"],
+  ["U37", "4416", "", "First 32 KB of main memory, even addresses", ["cpu_14"], "Dark screen, System RAM Test Failed"],
+  ["U38", "4416", "", "First 32 KB of main memory, even addresses", ["cpu_14"], "Dark screen, System RAM Test Failed"],
+  ["U39", "74LS244", "", "Sends the picture to the RGB monitor", ["cpu_09"], "RGB monitor dark or in wrong colors, while a TV is fine"],
+  ["U40", "LM1889", "", "Makes the color signal for the composite output and the TV", ["cpu_09"], "Composite and TV without color or dark, while RGB is fine"],
+  ["U41", "LM1886", "", "Turns the color numbers into voltages for U40", ["cpu_09"], "Composite and TV in wrong colors or dark, while RGB is fine"],
+  ["U42", "Mindset", "smx", "Display chip (VDP). The drawings call it Read Processor", ["cpu_09"], "Dark screen, Display Processor Test Failed"],
+  ["U43", "Mindset", "smx", "Graphics chip (GCP). The drawings call it RHB", ["cpu_13"], "Dark screen, Graphics Coprocessor Test Failed"],
+  ["U44", "74LS373", "", "Address lines 8 to 15 of the video memory", ["cpu_11"], "Broken picture, Display RAM Test Failed"],
+  ["U45", "74LS245", "", "Address lines 8 to 15 between processor and graphics bus", ["cpu_02"], "Dark or broken picture"],
+  ["U46", "74F32", "", "Row and column signals of the main memory, data lines of the video memory", ["cpu_02", "cpu_03", "cpu_14"], "Dark screen"],
+  ["U47", "74F00", "", "Long reset, address line 19, bus handover", ["cpu_06", "cpu_12", "cpu_24"], "Dark screen"],
+  ["U48", "74LS138", "", "Recognizes the first 32 KB", ["cpu_14"], "Dark screen, System RAM Test Failed"],
+  ["U49", "74LS158", "", "Address lines of the main memory", ["cpu_14"], "Dark screen, System RAM Test Failed"],
+  ["U50", "74LS158", "", "Address lines of the main memory", ["cpu_14"], "Dark screen, System RAM Test Failed"],
+  ["U51", "74LS32", "", "Write signals of the main memory, and the signal that asks modules for their number", ["cpu_06", "cpu_14"], "Dark screen. Or no module found"],
+  ["U52", "74F04", "", "Picture clock, sync for RGB, auxiliary output", ["cpu_06", "cpu_09", "cpu_24"], "Dark screen, or a rolling RGB picture"],
+  ["U53", "74LS74", "", "Color clock of the composite output and the TV", ["cpu_09"], "Composite and TV without color, while RGB is fine"],
+  ["U54", "74LS373", "", "Address lines 0 to 7 of the video memory", ["cpu_11"], "Broken picture, Display RAM Test Failed"],
+  ["U55", "74LS245", "", "Address lines 0 to 7 between processor and graphics bus", ["cpu_02"], "Dark or broken picture"],
+  ["U56", "74LS00", "", "Interrupt of keyboard and graphics chip, timing of the main memory", ["cpu_03", "cpu_05", "cpu_24"], "Dark screen. Or keyboard dead"],
+  ["U57", "74LS32", "", "Ready signal for cartridges, timing of the main memory", ["cpu_11", "cpu_14", "cpu_24"], "Cartridges fail, or a dark screen"],
+  ["U58", "74LS08", "", "Selects the BIOS chips and the video memory", ["cpu_02", "cpu_05", "cpu_11", "cpu_23"], "Dark screen"],
+  ["U59", "EPROM", "sx", "BIOS, high half", ["cpu_01"], "Dark screen, System ROM Test Failed"],
+  ["U60", "EPROM", "sx", "BIOS, low half", ["cpu_01"], "Dark screen, System ROM Test Failed"],
+  ["U61", "14.31818 MHz", "", "Oscillator for the picture and for U17", ["cpu_24"], "The computer does not switch on"],
+  ["U62", "74F74", "", "Synchronizes with an outside picture", ["cpu_09"], "The picture cannot be mixed with a video"],
+  ["U63", "4416", "", "Video memory, even addresses", ["cpu_16"], "Wrong dots or stripes, Display RAM Test Failed"],
+  ["U64", "4416", "", "Video memory, even addresses", ["cpu_16"], "Wrong dots or stripes, Display RAM Test Failed"],
+  ["U65", "4416", "", "Video memory, odd addresses", ["cpu_16"], "Wrong dots or stripes, Display RAM Test Failed"],
+  ["U66", "4416", "", "Video memory, odd addresses", ["cpu_16"], "Wrong dots or stripes, Display RAM Test Failed"],
+  ["U67", "74LS158", "", "Address lines of the video memory", ["cpu_16"], "Broken picture, Display RAM Test Failed"],
+  ["U68", "74LS32", "", "Write signals of the video memory. Notices access to a PC port", ["cpu_05", "cpu_16"], "Broken picture. Or PC programs fail"],
+  ["U69", "74F32", "", "Write and column signals of both memories", ["cpu_03", "cpu_10", "cpu_16"], "Dark screen, or a broken picture"],
+  ["U70", "74LS74", "", "Switches the color off on the composite output", ["cpu_09"], "Composite and TV stay gray, or have color fringes"],
+  ["U71", "74LS08", "", "Raises the interrupt for PC ports, asks for floppy data, timing of the video memory", ["cpu_05", "cpu_07", "cpu_16"], "Broken picture. Or no disk, or PC programs fail"],
+  ["U72", "74LS367", "", "System clock for the memories and graphics chips", ["cpu_02", "cpu_05", "cpu_24"], "Dark screen"],
+  ["U73", "74LS04", "", "Inverters: reset, interrupts of modules, graphics chip is busy", ["cpu_02", "cpu_05", "cpu_07", "cpu_24"], "Dark screen. Or no disk"],
+  ["U74", "74LS241", "", "Read and write signals between processor and graphics chip", ["cpu_02"], "Dark screen, Graphics Coprocessor Test Failed"],
+  ["U75", "74LS158", "", "Address lines of the video memory", ["cpu_16"], "Broken picture, Display RAM Test Failed"],
+  ["U76", "74LS21", "", "Notices access to the ports of modules and floppy controller", ["cpu_23"], "No module found, no disk"],
+  ["U77", "74LS244", "", "Read and write signals for everything, clock and reset for the modules", ["cpu_05", "cpu_07"], "Dark screen. Or no module and no Expansion Unit"],
+  ["U78", "80186", "s", "The processor, 6 MHz", ["cpu_05"], "Dark screen, System Timer or DMA Controller Test Failed"],
+  ["U79", "74LS373", "", "Address lines 16 to 19", ["cpu_05"], "Dark screen"],
+  ["U80", "74LS373", "", "Address lines 8 to 15", ["cpu_05"], "Dark screen"],
+  ["U81", "74LS373", "", "Address lines 0 to 7", ["cpu_05"], "Dark screen"],
+  ["Y2", "12 MHz", "", "Crystal of the sound chip", ["cpu_06"], "No sound. The beeper still works"],
+  ["Y4", "12 MHz", "", "Crystal of the processor", ["cpu_05"], "Dark screen"],
+  ["K1", "Relay", "", "Switches 5 V and 12 V on", ["cpu_06"], "The computer does not switch on"],
+  ["Q3", "2N2222", "", "Transistor that drives the relay", ["cpu_06"], "The computer does not switch on"],
+  ["Q1", "2N4124", "", "Picture for the TV output", ["cpu_09"], "TV dark, while composite is fine"],
+  ["Q2", "2N4124", "", "Picture for the composite output and the TV", ["cpu_09"], "Composite and TV dark, while RGB is fine"],
+  ["RFM1", "UM-1285-8", "", "TV modulator, a metal box", ["cpu_09"], "TV dark or without sound, while composite is fine"]
+ ]],
+ ["exp", "Disk controller board", "in the Expansion Unit, the upper box", [
+  ["U2", "7414", "", "Receives the signals of both drives: data, index, track 0, write protect", ["cpu_21", "cpu_22"], "Disks cannot be read"],
+  ["U3", "74LS33", "", "Interrupt of the floppy controller and of the PC port circuit", ["cpu_22"], "No disk, or PC programs fail"],
+  ["U4", "74LS28", "", "Reset, and tells U24 that the transfer is over", ["cpu_17", "cpu_20"], "No disk"],
+  ["U5", "74F08", "", "Read and write signals from the lower box", ["cpu_17", "expansion_08"], "Expansion RAM Test Failed, no disk"],
+  ["U6", "74F08", "", "Clock and start signal from the lower box", ["cpu_17"], "Expansion RAM Test Failed"],
+  ["U7", "74LS245", "", "Data lines 8 to 15 from the lower box", ["cpu_19"], "Expansion RAM Test Failed"],
+  ["U8", "74LS245", "", "Data lines 0 to 7 from the lower box", ["cpu_19"], "Expansion RAM Test Failed, no disk"],
+  ["U11", "74F32", "", "Write timing of the memory", ["cpu_17"], "Expansion RAM Test Failed"],
+  ["U12", "74F32", "", "Row and write signals of the memory", ["cpu_17"], "Expansion RAM Test Failed"],
+  ["U18", "MC4024", "", "Oscillator that follows the speed of the disk", ["expansion_06"], "Disks cannot be read"],
+  ["U19", "MC4044", "", "Compares that oscillator with the data from the disk", ["expansion_06"], "Disks cannot be read"],
+  ["U20", "74LS123", "", "Pulses for the data from the disk", ["expansion_06"], "Disks cannot be read"],
+  ["U22", "74LS00", "", "Timing of the memory", ["cpu_17"], "Expansion RAM Test Failed"],
+  ["U23", "74LS112", "", "Timing of the memory", ["cpu_17"], "Expansion RAM Test Failed"],
+  ["U24", "8272", "s", "Floppy controller", ["cpu_20"], "No disk"],
+  ["U25", "74LS374", "", "Remembers the data for a PC port, bits 0 to 7", ["expansion_04"], "PC programs fail"],
+  ["U26", "74LS374", "", "Remembers the number of a PC port, bits 0 to 7", ["expansion_03"], "PC programs fail"],
+  ["U27", "74LS193", "", "Counts the bytes of a transfer", ["cpu_19"], "Disks cannot be read"],
+  ["U28", "4416", "s", "Memory 38000–3FFFF, bits 12 to 15", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U29", "4416", "s", "Memory 30000–37FFF, bits 12 to 15", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U30", "4416", "s", "Memory 28000–2FFFF, bits 12 to 15", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U31", "4416", "s", "Memory 20000–27FFF, bits 12 to 15", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U32", "4416", "", "Memory 18000–1FFFF, bits 12 to 15", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U33", "4416", "", "Memory 10000–17FFF, bits 12 to 15", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U34", "4416", "", "Memory 08000–0FFFF, bits 12 to 15", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U35", "7406", "", "Write signal for drive A, and the ready signal of the PC port circuit", ["cpu_21", "expansion_08"], "Drive A cannot write, or PC programs fail"],
+  ["U36", "74LS32", "", "Joins the data of both drives, timing of the memory", ["cpu_17", "cpu_22", "expansion_06", "expansion_08"], "Disks cannot be read. Or Expansion RAM Test Failed"],
+  ["U37", "74LS112", "", "Timing of the memory: row and column", ["cpu_17"], "Expansion RAM Test Failed"],
+  ["U38", "74LS374", "", "Remembers the data for a PC port, bits 8 to 15", ["expansion_04"], "PC programs fail"],
+  ["U39", "74LS374", "", "Remembers the number of a PC port, bits 8 to 14, and read or write", ["expansion_03"], "PC programs fail"],
+  ["U40", "74LS193", "", "Counts the bytes of a transfer", ["cpu_19"], "Disks cannot be read"],
+  ["U41", "4416", "s", "Memory 38000–3FFFF, bits 8 to 11", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U42", "4416", "s", "Memory 30000–37FFF, bits 8 to 11", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U43", "4416", "s", "Memory 28000–2FFFF, bits 8 to 11", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U44", "4416", "s", "Memory 20000–27FFF, bits 8 to 11", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U45", "4416", "", "Memory 18000–1FFFF, bits 8 to 11", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U46", "4416", "", "Memory 10000–17FFF, bits 8 to 11", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U47", "4416", "", "Memory 08000–0FFFF, bits 8 to 11", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U48", "74S74", "", "Interrupt of the floppy controller, clock of the data from the disk", ["cpu_22", "expansion_06"], "No disk"],
+  ["U49", "7438", "", "Sends direction, step, data and head to drive A", ["cpu_21"], "Drive A dead, while drive B works"],
+  ["U50", "74LS109", "", "Clock for the circuit that follows the disk's speed", ["expansion_06"], "Disks cannot be read"],
+  ["U51", "74LS00", "", "Ready signal of the PC port circuit, direction of the data lines", ["cpu_18", "expansion_08"], "PC programs fail. Or Expansion RAM Test Failed"],
+  ["U52", "16 MHz", "", "Oscillator of the floppy controller", ["cpu_18"], "No disk"],
+  ["U53", "74LS109", "", "Halves the 16 MHz, and makes the write clock", ["cpu_18"], "No disk"],
+  ["U54", "74LS08", "", "Step signal and track 0, data from U86", ["cpu_20", "expansion_05"], "No disk: the head does not find track 0"],
+  ["U55", "74LS32", "", "Decodes access to floppy and memory", ["cpu_18", "cpu_20"], "No disk. Or Expansion RAM Test Failed"],
+  ["U56", "74LS32", "", "Notices access to a PC port", ["expansion_04"], "PC programs fail"],
+  ["U57", "74LS32", "", "Gives the remembered port number and data to the processor", ["expansion_03", "expansion_04", "expansion_08"], "PC programs fail"],
+  ["U58", "74LS138", "", "Decoder of the ports 8040 to 805C", ["expansion_08"], "No disk, or PC programs fail"],
+  ["U59", "74LS193", "", "Counts the bytes of a transfer", ["cpu_19"], "Disks cannot be read"],
+  ["U60", "4416", "s", "Memory 38000–3FFFF, bits 4 to 7", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U61", "4416", "s", "Memory 30000–37FFF, bits 4 to 7", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U62", "4416", "s", "Memory 28000–2FFFF, bits 4 to 7", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U63", "4416", "s", "Memory 20000–27FFF, bits 4 to 7", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U64", "4416", "", "Memory 18000–1FFFF, bits 4 to 7", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U65", "4416", "", "Memory 10000–17FFF, bits 4 to 7", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U66", "4416", "", "Memory 08000–0FFFF, bits 4 to 7", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U67", "74LS175", "", "Shifts the data a little when it is written", ["cpu_21"], "Disks cannot be written"],
+  ["U68", "74LS153", "", "Chooses how much U67 shifts", ["cpu_21"], "Disks cannot be written"],
+  ["U69", "7438", "", "Motor and selection of drive A, and its light", ["cpu_21"], "Drive A dead, while drive B works"],
+  ["U70", "74S74", "", "Data from the disk", ["expansion_06"], "Disks cannot be read"],
+  ["U71", "74LS04", "", "Inverters: reset, clocks, PC port circuit", ["cpu_17", "expansion_05", "expansion_06", "expansion_08"], "No disk, or PC programs fail"],
+  ["U72", "74LS93", "", "Divides the clock of the floppy controller", ["cpu_18"], "No disk"],
+  ["U73", "74LS175", "", "Delays the request for the next byte", ["cpu_20"], "Disks cannot be read"],
+  ["U74", "74F138", "", "Tells memory and port access apart", ["cpu_18"], "Expansion RAM Test Failed, no disk"],
+  ["U75", "74LS08", "", "Switches the data lines on", ["cpu_18", "expansion_06"], "Expansion RAM Test Failed, no disk"],
+  ["U76", "74LS32", "", "Selects the floppy controller and the PC port circuit", ["expansion_04", "expansion_08"], "No disk, or PC programs fail"],
+  ["U77", "74LS32", "", "Loads and counts the transfer counter, switches motors", ["cpu_19", "expansion_07", "expansion_08"], "No disk"],
+  ["U78", "74LS193", "", "Counts the bytes of a transfer", ["cpu_19"], "Disks cannot be read"],
+  ["U79", "4416", "s", "Memory 38000–3FFFF, bits 0 to 3", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U80", "4416", "s", "Memory 30000–37FFF, bits 0 to 3", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U81", "4416", "s", "Memory 28000–2FFFF, bits 0 to 3", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U82", "4416", "s", "Memory 20000–27FFF, bits 0 to 3", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U83", "4416", "", "Memory 18000–1FFFF, bits 0 to 3", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U84", "4416", "", "Memory 10000–17FFF, bits 0 to 3", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U85", "4416", "", "Memory 08000–0FFFF, bits 0 to 3", [], "Expansion RAM Test Failed, or too little memory"],
+  ["U86", "FDC9216", "", "A second, simpler circuit for the data from the disk. Two jumpers choose between it and U18 to U20", ["expansion_05"], "Disks cannot be read, if the jumpers choose it"],
+  ["U87", "74LS08", "", "Order of events in the PC port circuit", ["expansion_06", "expansion_07"], "PC programs fail"],
+  ["U88", "74LS112", "", "Order of events in the PC port circuit", ["expansion_07"], "PC programs fail"],
+  ["U89", "74LS112", "", "Order of events in the PC port circuit", ["expansion_07"], "PC programs fail"],
+  ["U90", "74LS112", "", "Switches the PC port circuit on and off", ["expansion_07"], "PC programs fail"],
+  ["U91", "74LS08", "", "Interrupt of the PC port circuit, end of a floppy transfer", ["cpu_20", "expansion_07"], "PC programs fail, or no disk"],
+  ["U92", "74LS74", "", "Remembers the request for the next byte", ["cpu_20"], "Disks cannot be read"],
+  ["U93", "74LS74", "", "Remembers which drive and motor are on", ["cpu_21"], "Both drives stay off"],
+  ["U94", "74LS74", "", "End of a transfer, reset of the floppy controller", ["cpu_19", "expansion_08"], "No disk"],
+  ["U97", "7438", "", "Sends step, data, write and head to drive B", ["cpu_22"], "Drive B dead, while drive A works"],
+  ["U98", "7438", "", "Motor, selection, direction and light of drive B", ["cpu_22"], "Drive B dead, while drive A works"]
+ ]],
+ ["key1", "Keyboard 100064-001", "the older one", [
+  ["U2", "74LS37", "", "Sends the data to the computer", ["keyboard_01"], "Keyboard dead"],
+  ["U4", "4503", "", "Receives the joystick or mouse in socket J1", ["keyboard_01"], "That joystick or mouse dead, or wrong letters"],
+  ["U5", "8749 or 80C49", "x", "The keyboard's own processor, with its program inside", ["keyboard_01"], "Keyboard dead, wrong letters"],
+  ["U6", "4069", "", "Signals to both sockets", ["keyboard_01"], "Mice and touch tablets dead"],
+  ["U8", "4503", "", "Receives the joystick or mouse in socket J2", ["keyboard_01"], "That joystick or mouse dead, or wrong letters"],
+  ["Q1", "TIP29", "", "Makes 5 V out of the 12 V from the computer", ["keyboard_01"], "Keyboard dead"],
+  ["Y1", "6 MHz", "", "Crystal of the processor", ["keyboard_01"], "Keyboard dead"]
+ ]],
+ ["key4", "Keyboard 100064-004", "the newer one", [
+  ["U2", "74LS37", "", "Sends the data to the computer", ["keyboard_02"], "Keyboard dead"],
+  ["U3", "8749 or 80C49", "x", "The keyboard's own processor, with its program inside", ["keyboard_02"], "Keyboard dead, wrong letters"],
+  ["U4", "4069", "", "Signals to both sockets", ["keyboard_02"], "Mice and touch tablets dead"],
+  ["U5", "4503", "", "Receives the joystick or mouse in socket J1", ["keyboard_02"], "That joystick or mouse dead, or wrong letters"],
+  ["U6", "4503", "", "Receives the keys", ["keyboard_02"], "Keyboard dead, wrong letters"],
+  ["U7", "4503", "", "Receives the joystick or mouse in socket J2", ["keyboard_02"], "That joystick or mouse dead, or wrong letters"],
+  ["VR1", "78M05 or 78L05", "", "Makes 5 V out of the 12 V from the computer", ["keyboard_02"], "Keyboard dead"],
+  ["Y1", "6 MHz", "", "Crystal of the processor", ["keyboard_02"], "Keyboard dead"]
+ ]],
+ ["rs", "RS-232 module", "100107-001", [
+  ["U1", "1488", "", "Sends to the cable", ["rs232_01"], "Sends nothing"],
+  ["U2", "1489", "", "Receives the control lines of the cable", ["rs232_01"], "Does not notice the other side"],
+  ["U3", "1489", "", "Receives the data of the cable", ["rs232_01"], "Receives nothing"],
+  ["U4", "INS8250", "", "The serial port itself", ["rs232_01"], "Sends and receives nothing"],
+  ["U5", "74LS00", "", "Clock, reset and interrupt", ["rs232_01"], "Sends and receives nothing"],
+  ["U6", "74LS125", "", "The module's number, and its interrupt", ["rs232_01"], "Module not found"],
+  ["U7", "74LS138", "", "Tells the module's number and its registers apart", ["rs232_01"], "Module not found"]
+ ]],
+ ["sasi", "Hard disk module", "SASI interface", [
+  ["U1", "74LS244", "", "Three switches with the module's setting, and the state of the disk", ["sasi_01"], "Hard disk not found"],
+  ["U2", "74LS240", "", "Sends data to the disk's controller", ["sasi_01"], "Hard disk fails"],
+  ["U4", "7406", "", "Sends the control signals", ["sasi_01"], "Hard disk fails"],
+  ["U5", "74LS74", "", "Timing of the selection", ["sasi_01"], "Hard disk fails"],
+  ["U6", "74LS125", "", "Interrupt, and two signals from the disk", ["sasi_01"], "Hard disk not found"],
+  ["U7", "74LS02", "", "Timing of the answers", ["sasi_01"], "Hard disk fails"],
+  ["U8", "74LS74", "", "Interrupt", ["sasi_01"], "Hard disk fails"],
+  ["U9", "74LS240", "", "Receives data from the disk's controller", ["sasi_01"], "Hard disk fails"],
+  ["U10", "74LS373", "", "Remembers the data for the disk", ["sasi_01"], "Hard disk fails"],
+  ["U11", "74LS14", "", "Cleans the signals from the cable", ["sasi_01"], "Hard disk fails"],
+  ["U12", "74LS00", "", "Reset, and direction of the data", ["sasi_01"], "Hard disk fails"],
+  ["U13", "74LS74", "", "Acknowledges each byte", ["sasi_01"], "Hard disk fails"],
+  ["U14", "74LS139", "", "Decoder of the module's registers", ["sasi_01"], "Hard disk not found"],
+  ["U15", "74LS32", "", "Decoder of the module's registers", ["sasi_01"], "Hard disk not found"],
+  ["U16", "74LS164", "", "Limits how long the processor waits", ["sasi_01"], "Hard disk fails"]
+ ]]
+], "problems": [
+ ["The computer does not switch on", "Check the voltages at J8 first. U17 switches the relay, so it must run before anything else does.", [["main", ["U17", "U15", "U61", "U18", "Q3", "K1"]]]],
+ ["All three picture outputs are dark", "The manual replaces U43, U42 and U78, in this order. Try the sockets and the first 32 KB of memory before.", [["main", ["U43", "U42", "U78", "U59", "U60", "U35", "U36", "U37", "U38", "U72", "U77", "U58", "U34", "Y4"]]]],
+ ["Only the RGB monitor is dark or has wrong colors", "The computer works. Check the cable and the monitor.", [["main", ["U39", "U52"]]]],
+ ["Only composite and TV are dark or have wrong colors", "The computer works, and RGB is fine.", [["main", ["U41", "U40", "U53", "U70", "Q2"]]]],
+ ["Only the TV is dark", "Check the channel switch on the back.", [["main", ["RFM1", "Q1"]]]],
+ ["Stripes, wrong dots, or one plain color", "Or it says Display RAM Test Failed. One bad chip changes the same bits everywhere.", [["main", ["U63", "U64", "U65", "U66", "U67", "U75", "U22", "U31", "U44", "U54", "U42"]]]],
+ ["It hangs when something is drawn", "The processor and both graphics chips share the video memory.", [["main", ["U43", "U23", "U24", "U25", "U13", "U7"]]]],
+ ["No sound, or distorted sound", "If the beeper works, the computer is fine. Check the sound cable, too: the TV output has the same sound.", [["main", ["U16", "Y2", "U8", "U9", "U1"]]]],
+ ["No beep", "The beeper does not use the sound chip.", [["main", ["U14", "U17"]]]],
+ ["Keyboard dead or wrong letters", "Unplug mouse and joystick, and try the cable.", [["key1", ["U5", "U2", "Q1", "Y1"]], ["key4", ["U3", "U2", "VR1", "Y1", "U6"]], ["main", ["U17", "U33", "U56"]]]],
+ ["Mouse or joystick dead", "Try the other socket. If that one works, it is the receiver of the first.", [["key1", ["U4", "U8", "U6"]], ["key4", ["U5", "U7", "U4"]]]],
+ ["Settings and time are lost", "Does the power cord stay in? The settings live in U17.", [["main", ["U17"]]]],
+ ["Cartridges fail", "Clean the contacts, and try the other slot.", [["main", ["U34", "U26", "U57", "U15"]]]],
+ ["Expansion RAM Test Failed", "Our hardware tester names the bad memory chip. If it names many, look for a bad contact, then at these.", [["exp", ["U7", "U8", "U12", "U11", "U37", "U23", "U22", "U5", "U6", "U74"]], ["main", ["U21", "U30"]]]],
+ ["No disk works", "Try another disk, clean the heads, and check cables P2 to P5.", [["exp", ["U24", "U52", "U53", "U72", "U58", "U93", "U76", "U8"]], ["main", ["U28", "U76", "U71", "U21"]]]],
+ ["The drives turn, but nothing can be read", "Try another disk, and clean the heads.", [["exp", ["U18", "U19", "U20", "U70", "U48", "U50", "U2", "U24", "U86"]]]],
+ ["Only drive A fails", "Swap the cables of the drives. If the fault stays with the cable, it is the board.", [["exp", ["U69", "U49", "U35", "U2"]]]],
+ ["Only drive B fails", "Swap the cables of the drives. If the fault stays with the cable, it is the board.", [["exp", ["U98", "U97", "U2"]]]],
+ ["Disks can be read but not written", "Is the notch of the disk open?", [["exp", ["U67", "U68", "U49", "U97", "U35", "U24"]]]],
+ ["PC programs fail, Mindset programs work", "Many PC programs fail on a good Mindset, too. Try one that is known to work.", [["main", ["U68", "U71"]], ["exp", ["U56", "U57", "U25", "U26", "U38", "U39", "U88", "U89", "U90", "U91", "U87", "U51", "U3"]]]],
+ ["No module is found", "Try another slot, and clean the contacts.", [["main", ["U28", "U76", "U21", "U51", "U77", "U29"]], ["rs", ["U6", "U7"]], ["sasi", ["U14", "U15", "U1", "U6"]]]],
+ ["The serial port sends or receives nothing", "Check the cable first.", [["rs", ["U4", "U1", "U3", "U5"]]]]
+]}
+</script>
+<script id="core">
+var MindsetChips = (function () {
+  "use strict";
+  const FLAGS = {s: "in a socket", m: "made by Mindset", x: "a new one is empty"};
+  const flat = d => d.boards.flatMap(b => b[3].map(c => ({board: b[0], boardName: b[1], id: c[0], type: c[1], tags: tags(c[2]), job: c[3], sheets: c[4], fault: c[5]})));
+  function tags(flags) {
+    if (flags.includes("m")) return ["in a socket", "made by Mindset, not sold"];
+    return flags.split("").map(f => FLAGS[f]);
+  }
+  // Every word must be there. A chip number such as U7 means only this one, and not U77
+  function search(d, text, board) {
+    const words = text.toLowerCase().replace(/[,;]/g, " ").split(/\s+/).filter(Boolean), numbers = words.filter(w => /^([uykq]|vr|rfm)\d+$/.test(w)), rest = words.filter(w => !numbers.includes(w));
+    return flat(d).filter(c => (!board || c.board === board) && (!numbers.length || numbers.includes(c.id.toLowerCase())) &&
+      rest.every(w => [c.type, c.job, c.fault, c.boardName, ...c.tags, ...c.sheets].join(" ").toLowerCase().includes(w)));
+  }
+  function suspects(d, index, board) {
+    const all = flat(d);
+    return d.problems[index][2].flatMap(([b, ids]) => ids.map(id => all.find(c => c.board === b && c.id === id))).filter(c => !board || c.board === board);
+  }
+  return {flat, search, suspects};
+})();
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id), D = JSON.parse($("data").textContent), C = MindsetChips;
+  const el = (tag, text, name) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (name) e.className = name; return e; };
+  D.problems.forEach((p, i) => { const o = el("option", p[0]); o.value = i; $("problem").append(o); });
+  D.boards.forEach(b => { const o = el("option", b[1]); o.value = b[0]; $("board").append(o); });
+  function draw() {
+    const index = $("problem").value, wrong = index !== "", board = $("board").value;
+    const chips = wrong ? C.suspects(D, +index, board) : C.search(D, $("text").value, board);
+    $("text").disabled = wrong;
+    $("advice").hidden = !wrong;
+    if (wrong) { $("adviceTitle").textContent = "Before you change a chip"; $("adviceText").textContent = D.problems[index][1]; }
+    $("status").textContent = !chips.length ? (wrong ? "No chip on this board causes that." : "Nothing found. Try one word, such as keyboard.")
+      : wrong ? "Suspects, the likeliest first on each board:" : chips.length + (chips.length === 1 ? " chip" : " chips");
+    $("list").hidden = !chips.length;
+    let last = null;
+    $("chips").tBodies[0].replaceChildren(...chips.flatMap(c => {
+      const rows = [];
+      if (c.board !== last) {
+        last = c.board;
+        const b = D.boards.find(b => b[0] === c.board), h = el("th", b[1] + ", " + b[2]), r = el("tr");
+        h.colSpan = 5; h.style.paddingTop = "14px"; r.append(h); rows.push(r);
+      }
+      const r = el("tr"), job = el("td", c.job);
+      if (c.tags.length) { const p = el("div"); c.tags.forEach(t => p.append(el("span", t, "tag"))); job.append(p); }
+      r.append(el("td", c.id), el("td", c.type), job, el("td", c.fault), el("td", c.sheets.join(", ") || "not in the set", "soft"));
+      rows.push(r);
+      return rows;
+    }));
+  }
+  $("problem").onchange = $("board").onchange = $("text").oninput = draw;
+  draw();
+}
+</script>
+</body>
+</html>

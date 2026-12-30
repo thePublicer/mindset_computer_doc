@@ -200,8 +200,8 @@ tools/hwtest.py hwtest.bin             # a cartridge, for a machine that cannot 
 | `1` Automatic | `BIOS ROM`: `U59`, `U60`. `Memory`: [see above](#finding-a-bad-memory-chip). `Display memory`: main board. `Graphics chip`: `U43`. `Clock running`: `U17` |
 | `2` Picture | Missing color bars on one output only: cable or monitor. On all of them: `U42` or picture memory |
 | `3` Sound | Built-in chip silent: volume, cable, then `U16` |
-| `4` Keyboard | A key without a code: clean the keyboard. No key works: cable, `U5` in the keyboard, `U17` |
-| `5` Joystick, mouse | They are connected to the keyboard: `U5` |
+| `4` Keyboard | A key without a code: clean the keyboard. No key works: cable, [the keyboard's processor](#the-chips), `U17` |
+| `5` Joystick, mouse | They are connected to the keyboard: [its processor](#the-chips), or the [receiver of that socket](chips.md#what-is-wrong) |
 | `6` Read a disk | Some `X`: try another disk, then clean the heads. All `X`: `U24` in the Expansion Unit, then the drive |
 
 Let the automatic test run for an hour, too: press the space bar now and then. Some faults only show when the machine is warm.
@@ -215,8 +215,8 @@ A disk needs the Expansion Unit, and the Expansion Unit may be the problem. For 
 | Problem | Check, in this order |
 | :--- | :--- |
 | **Configuration screen at every start** | Does the cord stay in between? The settings need it. If yes, look at the trickle charge (pin 6 of `J8`) and `U17` |
-| **Keyboard dead** | Unplug mouse and joystick. Cable, `U5` in the keyboard, keyboard board, `U17` |
-| **Wrong letters** | `U5` in the keyboard |
+| **Keyboard dead** | Unplug mouse and joystick. Cable, [the keyboard's processor](#the-chips), keyboard board, `U17` |
+| **Wrong letters** | [The keyboard's processor](#the-chips) |
 | **Cartridge does not start** | Knob turned? `Cart 1` before `Disk` in the configuration? Contacts clean? Try the other slot, and without the Expansion Unit. Then `U78` and the board with the slots |
 | **`Bad Cartridge`** | Clean the contacts of the cartridge. If it stays, a chip in it may have lost data |
 | **RAM cartridge forgets** | Leave it in the computer, with the cord in, for 24 hours. If that does not help, its battery is worn out |
@@ -229,6 +229,8 @@ A disk needs the Expansion Unit, and the Expansion Unit may be the problem. For 
 
 ## The Chips
 
+**Looking for another number?** [Every Chip and What It Does](chips.md) lists 211 parts of all boards, and the [Chip Finder](https://thepublicer.github.io/mindset_computer_doc/tools/chipfinder.html) searches them in your browser.
+
 **On the main board**, all of these were in sockets in 1984. Later machines may have some soldered in.
 
 | Chip | What it is | Can you replace it? |
@@ -239,7 +241,7 @@ A disk needs the Expansion Unit, and the Expansion Unit may be the problem. For 
 | `U17` | 8042 for keyboard, clock and settings | The same |
 | `U42`, `U43` | Mindset's own display and graphics chips | Only from another Mindset |
 
-**In the keyboard:** `U5`, a processor with its own program. **In the Expansion Unit:** `U24`, the floppy controller, and 16 memory chips.
+**In the keyboard:** a processor with its own program. It is `U5` on the older board 100064-001, and `U3` on the newer 100064-004. **In the Expansion Unit:** `U24`, the floppy controller, and 16 memory chips.
 
 Changing a chip in a socket:
 
@@ -281,6 +283,7 @@ Did you repair a Mindset? Please tell us in an [issue](https://github.com/thePub
 
 ## See Also
 
+- [Every Chip and What It Does](chips.md)
 - [BIOS Walkthrough](bios-walkthrough.md)
 - [Hardware tester](../tools/guides/bios-and-testing.md#hardware-tester)
 - [Testing on a Real Mindset](real-mindset-testing.md)
