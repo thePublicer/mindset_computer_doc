@@ -116,7 +116,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`pccheck.py`](pccheck.py) | Look through PC programs and disks for things a Mindset cannot do |
 | [`pcchecker.html`](pcchecker.html) | The same check in a web browser, without Python ([how](guides/pc-programs.md#checker-in-the-browser)) |
 | [`hangfind.py`](hangfind.py) | Run a program in an emulator and show where it hangs and what it waits for. The [browser emulator](guides/pc-programs.md#hang-finder-in-the-browser) has a button for this |
-| [`gameloader.py`](gameloader.py) | Make PC games that start from their own disk, such as Flight Simulator, work on the Mindset |
+| [`gameloader.py`](gameloader.py) | Make PC games work that hang or ignore the keyboard, such as Flight Simulator, Planet X3 and Prince of Persia |
 | [`gameloader.html`](gameloader.html) | The same in a web browser, without Python ([how](guides/pc-programs.md#game-loader-in-the-browser)) |
 | [`unpack.py`](unpack.py) | Undo EXEPACK and LZEXE, which many PC programs are packed with |
 | [`mouse.asm`](examples/mouse.asm) | A driver that lets PC programs use the Mindset's mouse |

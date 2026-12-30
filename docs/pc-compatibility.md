@@ -39,7 +39,7 @@ Period sources put it at about 80% of PC programs of the time ([Mindset II](mind
 4. **Keys go wrong when you touch the mouse or joystick**: unplug them, or use a BIOS with the [`joystick` patch](../tools/guides/bios-and-testing.md#bios).
 5. **It wants a joystick**: use the keyboard. The PC joystick port is not imitated.
 6. **It wants a mouse driver**: our [`MOUSE.COM`](../tools/guides/pc-programs.md#mouse-driver-for-pc-programs) answers `INT 33h` with the Mindset's own mouse. `MNDKBMSE.SYS`, `MSMOUSE` and `VPMOUSE` are on some utility disks. The last two of these turn mouse movement into cursor keys.
-7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/guides/pc-programs.md#pc-game-loader). The [`ports` patch](../tools/guides/bios-and-testing.md#bios) for the BIOS helps other programs that hang when they use PC ports.
+7. **A game that starts from its own disk ignores the keyboard or hangs**: try the [PC game loader](../tools/guides/pc-programs.md#pc-game-loader). For one that runs under MS-DOS, there is [`PCGAME`](../tools/guides/pc-programs.md#games-that-run-under-ms-dos). The [`ports` patch](../tools/guides/bios-and-testing.md#bios) for the BIOS helps other programs that hang when they use PC ports.
 8. **"Incorrect DOS version", or a DOS command that hangs**: it belongs to another version of DOS. Use the one from your Mindset's DOS disk. [`GUARD`](../tools/guides/pc-programs.md#guard-for-empty-interrupts) turns such a hang into the message.
 9. **It does nothing in an emulator**: PC port reads need the NMI that Mindset_Rust has had since December 2026 ([details](bios-reference.md#emulated-ibm-pc-ports)).
 
@@ -170,6 +170,15 @@ Other games fail for the same kind of reason. Those that start from their own di
 
 With it, Flight Simulator 2.1 and 2.12 reach the runway on both BIOS versions with the clock running, and version 2.1 took off and flew past Chicago. Some dots can stay in the bottom lines of the instrument panel, which also happened without the loader.
 
+### Games That Run Under MS-DOS
+
+Two DOS games hang for similar reasons, and [`PCGAME`](../tools/guides/pc-programs.md#games-that-run-under-ms-dos) helps both:
+
+- **Planet X3** has its own timer handler. In our test the timer stopped while the game was loading, and it waited for the next tick forever. That is probably the same fault as in Flight Simulator.
+- **Prince of Persia** uses a PC port while the BIOS is still busy with another one, and the BIOS never returns. It also puts two timer handlers on top of each other: one counts the waiting time, the other plays the sound and passes some of its ticks on. A helper has to keep that chain, or the game waits forever.
+
+The `ports` patch for the BIOS alone was not enough for Prince of Persia: it stopped while it drew the title.
+
 ## Writing for Both
 
 - Use DOS and BIOS calls for everything that does not have to be fast, and write only to screen memory directly.
@@ -216,6 +225,7 @@ In Mindset_Rust, with both BIOS versions unless noted:
 - **PC programs under MS-DOS 2.11**: about 100, listed with their results in [Tested PC Programs](tested-programs.md). They were not chosen at random, so they say nothing about the 80% figure.
 - **Flight Simulator 2.1 and 2.12**: loaded from their disk images in Mindset_Rust, on both BIOS versions, up to the first question. This needs a Mindset_Rust that supports 1024-byte sectors. What happens with the keyboard vector put back was tried with a small test program around the emulator. 2.12 was tried only in its Tandy version.
 - **The same two with the game loader**, on both BIOS versions: from a changed copy of the disk, from the start-up disk and from the cartridge. Random keys during loading and flight did not hang them. The take-off was flown with 2.1 only.
+- **Planet X3 and Prince of Persia with `PCGAME`**, on both BIOS versions. What was played is in the [list](tested-programs.md#games-and-pictures).
 - **Test programs of our own**: the text attributes, CGA pictures written straight to memory, palettes and modes set by port, the ports named above, the timer rates, a keyboard handler that never calls the BIOS, the speaker, the shift by 33, and `is_mindset`.
 - The time for a port read was measured on 1.07; on 2.10 it was about a third longer. It is only as good as the emulator's timing.
 

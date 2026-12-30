@@ -48,7 +48,7 @@ ul { margin: 8px 0 0; padding-left: 20px; } li + li { margin-top: 4px; }
 <main>
   <p class="home"><a href="start.html" target="_blank">All tools</a></p>
   <h1>Mindset PC Game Loader</h1>
-  <p class="soft">For PC games that start from their own disk and then ignore the Mindset's keyboard or hang.</p>
+  <p class="soft">For PC games that hang or ignore the keyboard on a Mindset. Open the disk of a game that starts by itself. For games that run under MS-DOS, <a href="#msdos">see below</a>.</p>
   <div class="row bar"><button class="main" id="open">Open game disk</button></div>
   <p id="status" role="status" class="soft"></p>
   <input type="file" id="file" accept=".img,.ima,.dsk,.imd" hidden>
@@ -66,11 +66,16 @@ ul { margin: 8px 0 0; padding-left: 20px; } li + li { margin-top: 4px; }
     <div class="row"><button id="boot">Save start-up disk (.img)</button><button id="cart">Save cartridge (.bin)</button></div>
   </section>
 
+  <section class="panel" id="msdos"><h2>Games that run under MS-DOS</h2>
+    <p>Put <b>PCGAME.COM</b> on the game's disk, and type it before the game's name: <b>PCGAME PRINCE CGA</b>. The game's own options follow as usual.</p>
+    <div class="row"><button id="dos">Save PCGAME.COM</button><a href="diskbuilder.html" target="_blank">Put it on a disk image</a></div>
+  </section>
+
   <section class="panel"><h2>What it can do</h2>
-    <p>Such games take over interrupts that the Mindset needs for its keyboard, and lose the timer while they read the disk. The loader puts both right.
+    <p>Such games take over interrupts that the Mindset needs, or use PC ports in a way that makes its BIOS hang. The loader puts that right.
       <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/pc-compatibility.md#why-flight-simulator-does-not-run" target="_blank">How it works</a></p>
     <ul>
-      <li>Only <b>Flight Simulator</b> 2.1 and the Tandy version of 2.12 were tried, in an emulator. Both reached the runway. Other games may work or not.</li>
+      <li>In an emulator, <b>Flight Simulator</b> 2.1 and the Tandy version of 2.12 reached the runway. With PCGAME, <b>Planet X3</b> and <b>Prince of Persia</b> could be played. Prince needs 512 KB of memory. Other games may work or not.</li>
       <li>It does not help with a joystick, EGA graphics or copy protection.</li>
       <li>The <a href="pcchecker.html" target="_blank">PC Program Checker</a> shows what else a game disk needs.</li>
     </ul>
@@ -367,9 +372,11 @@ var Mindset = (function () {
 // The same as gameloader.py. tools/tests compares the disks.
 var Loader = (function () {
   // examples/pcload.asm, assembled: 512 bytes, with settings at the end
-  const PROGRAM = "fce800005e83ee040e1f31c0fa8ed0bc007cfb8ec026ff0e1304cd12c1e0068ec031ffb90001f3a506682d00cb0e0731c08ed8fabe2000bf0002b91000f3a5be4c00a5a5be0800a5a50e1f8cc8be1002bf2802b90400f3a5bf1002c705e400894502c74504b100894506e8a400fb803efa01007415be9801ac84c07409b40ebb0700cd10ebf231c0cd16bf040031d28ec2bb007c8b0efc01b80102cd13730931c0cd134f75e7ebcd31d28edaea007c0000e85d002eff2e2c02e855005052ba28ffed0c80ef5a589c2eff1e20029cfa5052ba28ffed247fef5a589dca020053bb2402eb0453bb28025250ba28ffed2ea334020c91efba22ffb80c00ef585a9c2eff1ffa5250ba28ff2ea13402ef585a5bcf601e06fc0e1f31c08ec026c7060800de00268c0e0a0026c7064c00b900268c0e4e00be0802bf2800b90c00f3a5bf20008cc8268b550239c2741781fa00f0731192a33202b86601268705a3300226895502071f61c32e803ec8010075252efe06c8019c2eff1e3002fa2efe0ec8015052ba2cffeda8017407ba22ffb80800ef5a58cf2eff2e00020d0a507574207468652067616d65206469736b20696e206472697665204120616e642070726573732061206b65792e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100010055aa";
+  const PROGRAM = "fce800005e83ee040e1f31c0fa8ed0bc007cfb8ec026ff0e1304cd12c1e0068ec031ffb90001f3a506682d00cb0e0731c08ed8fabe2000bf0002b91000f3a5be4c00a5a5be0800a5a50e1f8cc8be1002bf2802b90400f3a5bf1002c705e400894502c74504b100894506e8a700fb803efa01007415be9b01ac84c07409b40ebb0700cd10ebf231c0cd16bf040031d28ec2bb007c8b0efc01b80102cd13730931c0cd134f75e7ebcd31d28edaea007c0000e860002eff2e2c02e858005052ba28ffed0c80ef5a589c2eff1e20029cfa5052ba28ffed247fef5a589dca020053bb2402eb0453bb28025252505589e5ba28ffed8946060c91efba22ffb80c00ef5d585a9c2eff1ffa5b5250ba28ff89d8ef585a5bcf601e06fc0e1f31c08ec026c7060800de00268c0e0a0026c7064c00b900268c0e4e00be0802bf2800b90c00f3a5bf20008cc8268b550239c2741781fa00f0731192a33202b86901268705a3300226895502071f61c32e803ecb010075252efe06cb019c2eff1e3002fa2efe0ecb015052ba2cffeda8017407ba22ffb80800ef5a58cf2eff2e00020d0a507574207468652067616d65206469736b20696e206472697665204120616e642070726573732061206b65792e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100010055aa";
+  // examples/pcgame.asm, assembled: PCGAME.COM, for games that run under MS-DOS
+  const DOS_PROGRAM = "e95501e860002eff2ef804e858005052ba28ffed0c80ef5a589c2eff1eec049cfa5052ba28ffed247fef5a589dca020053bbf004eb0453bbf4045252505589e5ba28ffed8946060c91efba22ffb80c00ef5d585a9c2eff1ffa5b5250ba28ff89d8ef585a5bcf601e06fc0e1f31c08ec026c70608003001268c0e0a0026c7064c000b01268c0e4e00bed404bf2800b90c00f3a5bf20008cc8268b5502268b1dbef8ff3b16ce0475063b1ecc04742989de81eedf0139c2741f8b36450283fe18740383c608899cfc048994fe048d9cdf0126891d2689450289364502071f61c353bbfc04e919009053bb0405e911009053bb0c05e909009053bb1405e9010090fa502e8b072ea31c052e8b47022ea31e05585b2e803e44020075252efe0644029c2eff1e1c05fa2efe0e44025052ba2cffeda8017407ba22ffb80800ef5a58cf2eff2e1c0500f8ff505355b40ebb0700cd105d5b58cf31c0cffcbc0809bb9100b44acd21be8100ac3c2074fb3c0974f73c0d7506bad803e98400bff20631db3c2e750289fb3c5c750231dbaaac3c2077ee4ec60500893e2405891e2205bf710631c9acaa3c0d740341ebf7880e7006be7106bf2606b80129cd21bf4b06b80129cd218cc8a3bf04a3c304a3c704a12c00a3bb04e86400833e2205007516bece03e82f00e83400731f83f802750bbed303e81f00e82400730fe8b100ba6b04b409cd21b8014ccd21e8a200b44dcd21b44ccd218b3e2405a5a5a4c389262005baf206bbbb04b8004bcd21fa8ccb8ed32e8b262005fb8edb8ec3fcc30631c08ed8fa31f6bf2605b98000f3a50e1fbe4605bfcc04b91000f3a5be7205bfec04a5a5be2e05a5a5bedc04a5a5a5a58cc8c706dc043601a3de04c706e0040301a3e20431c08ec0bebe03b90400ad89c7ad268b15260b5502740a1e26c51d803fcf1f7504ab268c0de2e3e8befdfb07c30631c08ec0fabe260531ffb98000f3a5fb07c3a4004702a8005702bc005702cc0055022e434f4d002e45584500504347414d452068656c70732050432067616d657320746861742068616e67206f720d0a69676e6f726520746865206b6579626f617264206f6e2061204d696e647365742e0d0a5479706520504347414d452c207468652067616d652773206e616d6520616e64206974730d0a6f7074696f6e732c20737563682061733a20504347414d45205052494e4345204347410d0a24504347414d452063616e6e6f7420737461727420746861742070726f6772616d2e2049730d0a746865206e616d652072696768743f20497320746865726520656e6f756768206d656d6f72793f0d0a24000070060000260600004b060000";
   // the same as a cartridge, without the empty space behind it
-  const CARTRIDGE = "4144150004000000fce8d9001e078f063c00892638008c163a000e1fbe8202bf0001b90001bafeff8cc03d00087403ba0067f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab89d002687068000a33e008cc82687068200a34000b839012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8430031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb89e583c50431c08ec026a166008b5e088b4e068b56048b76028e46008d660c50ff760c8e1e3c00ca0200581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe9e3fee847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a00fce800005e83ee040e1f31c0fa8ed0bc007cfb8ec026ff0e1304cd12c1e0068ec031ffb90001f3a506682d00cb0e0731c08ed8fabe2000bf0002b91000f3a5be4c00a5a5be0800a5a50e1f8cc8be1002bf2802b90400f3a5bf1002c705e400894502c74504b100894506e8a400fb803efa01007415be9801ac84c07409b40ebb0700cd10ebf231c0cd16bf040031d28ec2bb007c8b0efc01b80102cd13730931c0cd134f75e7ebcd31d28edaea007c0000e85d002eff2e2c02e855005052ba28ffed0c80ef5a589c2eff1e20029cfa5052ba28ffed247fef5a589dca020053bb2402eb0453bb28025250ba28ffed2ea334020c91efba22ffb80c00ef585a9c2eff1ffa5250ba28ff2ea13402ef585a5bcf601e06fc0e1f31c08ec026c7060800de00268c0e0a0026c7064c00b900268c0e4e00be0802bf2800b90c00f3a5bf20008cc8268b550239c2741781fa00f0731192a33202b86601268705a3300226895502071f61c32e803ec8010075252efe06c8019c2eff1e3002fa2efe0ec8015052ba2cffeda8017407ba22ffb80800ef5a58cf2eff2e00020d0a507574207468652067616d65206469736b20696e206472697665204120616e642070726573732061206b65792e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100010055aa";
+  const CARTRIDGE = "4144150004000000fce8d9001e078f063c00892638008c163a000e1fbe8202bf0001b90001bafeff8cc03d00087403ba0067f3a5061fc7060000cd2031c0cd12c1e006a30200c7068000000dc7064600000031c08ec0fab89d002687068000a33e008cc82687068200a34000b839012687068400a342008cc82687068600a344008cd88ec08ed089d4fb6a005068000131c031db31c931d231f631ffcbfcfae8430031c08ec0be3e00bf8000b90400f3a5fa8e163a008b263800fb89e583c50431c08ec026a166008b5e088b4e068b56048b76028e46008d660c50ff760c8e1e3c00ca0200581e50cd123d8000b800087303b880008ed8c35053b40ebb0700cd105b58c31e5350e8dbff31c08606460008c0750acd1608c07504882646001f5b88fc5b1fc31e50e8bbff803e4600007504b401cd161f581fc3fbfc80fc007503e9740080fc017503e96f0080fc027503e9930080fc067503e96a0080fc077503e95e0080fc087503e9560080fc097503e9790080fc0b7503e9800080fc0c7503e9820080fc257503e9980080fc2c7503e9b30080fc307503e9ba0080fc357503e9960080fc4c7503e90c00b801005589e5804e06015dcfe9e3fee847ffe838ffcfe840ffcf80faff751ce858ff750b5589e5804e06405db000cf5589e5806606bf5de81fffcf88d0e80dffcf5689d6ac3c247405e801ffebf65ecfe827ffb0007402b0ffcf50e81cff7405e8f6feebf65888c43c0174083c0672073c087703e917ffcf065331db8ec388c3c1e302fa268917268c5f025b07cf31db8ec388c3c1e30226c41fcf53b40ccdee88cd88f988deb2005bcfb8020b31db31c9cf4e656564732074686520657870616e73696f6e20756e69742773206d656d6f72792e0d0a00fce800005e83ee040e1f31c0fa8ed0bc007cfb8ec026ff0e1304cd12c1e0068ec031ffb90001f3a506682d00cb0e0731c08ed8fabe2000bf0002b91000f3a5be4c00a5a5be0800a5a50e1f8cc8be1002bf2802b90400f3a5bf1002c705e400894502c74504b100894506e8a700fb803efa01007415be9b01ac84c07409b40ebb0700cd10ebf231c0cd16bf040031d28ec2bb007c8b0efc01b80102cd13730931c0cd134f75e7ebcd31d28edaea007c0000e860002eff2e2c02e858005052ba28ffed0c80ef5a589c2eff1e20029cfa5052ba28ffed247fef5a589dca020053bb2402eb0453bb28025252505589e5ba28ffed8946060c91efba22ffb80c00ef5d585a9c2eff1ffa5b5250ba28ff89d8ef585a5bcf601e06fc0e1f31c08ec026c7060800de00268c0e0a0026c7064c00b900268c0e4e00be0802bf2800b90c00f3a5bf20008cc8268b550239c2741781fa00f0731192a33202b86901268705a3300226895502071f61c32e803ecb010075252efe06cb019c2eff1e3002fa2efe0ecb015052ba2cffeda8017407ba22ffb80800ef5a58cf2eff2e00020d0a507574207468652067616d65206469736b20696e206472697665204120616e642070726573732061206b65792e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100010055aa";
   const ASK = 506, SECTOR = 508, KEPT = 77;  // KEPT: number of the extra sector that keeps the game's boot sector
   const TRACK_BYTES = 6250 - 146, SECTOR_BYTES = 62;                 // room on a 360 KB drive's track, and what each sector needs besides its data
   const range = (n, f) => Array.from({length: n}, (_, i) => f(i));
@@ -430,11 +437,12 @@ var Loader = (function () {
     }
     return join([data.subarray(0, start), [mode, cylinder, head, count + 1, code], ...lists.flatMap((l, i) => l ? [l, [i ? 0 : KEPT]] : []), ...records, boot, data.subarray(pos)]);
   }
+  const dos = () => unhex(DOS_PROGRAM);
   const disk = () => join([program(), new Uint8Array(368640 - 512).fill(0xF6)]);
   function cartridge() {
     const out = new Uint8Array(0x4000).fill(0xFF), code = unhex(CARTRIDGE);
     out.set(code);
-    out.set([0x85, 0x9E], 0x3FFE);              // the checksum
+    out.set([0xEB, 0x20], 0x3FFE);              // the checksum
     return out;
   }
   // What a user should know about a disk before trying it
@@ -447,12 +455,12 @@ var Loader = (function () {
     if (img) {
       let files = 0;
       try { files = new Mindset.Disk(img).walk().length; } catch (e) { /* no MS-DOS disk */ }
-      if (files) out.push("It holds MS-DOS files. If the game is one of them, start MS-DOS and run it there, without the loader.");
+      if (files) out.push("It holds MS-DOS files. If the game is one of them, start MS-DOS and run it there. If it hangs or ignores the keyboard, save PCGAME.COM below.");
       if (img.subarray(0, 512).every(b => b === img[0])) out.push("Its first sector is empty, so it does not start by itself.");
     }
     return out;
   }
-  return {program, patch, disk, cartridge, hints};
+  return {program, patch, disk, cartridge, dos, hints};
 })();
 </script>
 <script>
@@ -500,6 +508,7 @@ $("file").onchange = e => { const file = e.target.files[0]; e.target.value = "";
 $("save").onclick = () => { save(made.data, made.name); say(`Saved ${made.name}`); };
 $("try").onclick = () => { try { tryIt(made); } catch (e) { say(e.message, true); } };
 $("boot").onclick = () => { save(Loader.disk(), "loader.img"); say("Saved loader.img"); };
+$("dos").onclick = () => { save(Loader.dos(), "PCGAME.COM"); say("Saved PCGAME.COM"); };
 $("cart").onclick = () => { save(Loader.cartridge(), "loader.bin"); say("Saved loader.bin"); };
 for (const type of ["dragover", "dragleave", "drop"]) addEventListener(type, e => {
   if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;

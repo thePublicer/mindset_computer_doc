@@ -144,30 +144,36 @@ new13:  call    guard
         retf    2
 
 ; The BIOS imitates ports in interrupts 02h (reads: the answer is in al) and 0Ch (writes).
+; One can come inside another, so the old mask goes on the stack.
 new02:  push    bx
         mov     bx,old02
         jmp     short alone
 new0C:  push    bx
         mov     bx,old0C
-alone:  push    dx
+alone:  push    dx                      ; place for the mask
+        push    dx
         push    ax
+        push    bp
+        mov     bp,sp
         mov     dx,MASK
         in      ax,dx
-        mov     [cs:mask],ax
+        mov     [bp+6],ax
         or      al,TICKS | WRITES | KEYS
         out     dx,ax
         mov     dx,EOI                  ; let the screen's interrupts through
         mov     ax,PORTS
         out     dx,ax
+        pop     bp
         pop     ax
         pop     dx
         pushf
         call    far [cs:bx]
         cli
+        pop     bx                      ; the mask
         push    dx
         push    ax
         mov     dx,MASK
-        mov     ax,[cs:mask]
+        mov     ax,bx
         out     dx,ax
         pop     ax
         pop     dx
@@ -248,4 +254,3 @@ old02:  resd    1
 old0C:  resd    1
 old0D:  resd    1
 game08: resd    1
-mask:   resw    1

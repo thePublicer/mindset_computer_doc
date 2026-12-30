@@ -12,8 +12,8 @@ IBM PC programs that were started on an emulated Mindset, and what happened. For
 
 | | Programs |
 | :--- | ---: |
-| Work | 71 |
-| Work only with the [game loader](../tools/guides/pc-programs.md#pc-game-loader) | 2 |
+| Work | 72 |
+| Work only with the [game loader](../tools/guides/pc-programs.md#pc-game-loader) | 4 |
 | Do not work, or only on one BIOS version | 30 |
 
 **Do not read this as a percentage of all PC software.** Most of the programs come from the hard disk and floppies of Mindset owners, who will have kept what worked. Of the 30 failures, 28 are parts of MS-DOS 3 and 4 or IBM's own BASIC. Games that drive the PC's hardware directly are hardly represented.
@@ -62,6 +62,9 @@ What the results show:
 | Star3D | The moving stars | ✓ |
 | Children's memory game: `PICTURE`, `SAME`, `WORDS`, `BELONG` | Showed the menu and the first question of each | `PICTURE`, `SAME` |
 | AllMac (MacPaint viewer) | Showed a picture on 1.07 | Main screen only |
+| Donkey Kong (1983, as `DK.EXE`) | Started a game on the first level. Not played any further | ✓ |
+| Planet X3 (2019, the 360 KB version) | **Only with [`PCGAME`](../tools/guides/pc-programs.md#games-that-run-under-ms-dos)**, else it hangs before the title. In 4 colors with the PC speaker, a mission began and its clock ran. 256 KB of memory are enough | ✓ |
+| Prince of Persia (1990) | **Only with [`PCGAME`](../tools/guides/pc-programs.md#games-that-run-under-ms-dos) and 512 KB**: `PCGAME PRINCE CGA`. The story ran, the prince walked in level 1, and `Ctrl`+`Q` went back to DOS. We left out the files for VGA and sound cards, so that it fits on one floppy. [How](../tools/guides/pc-programs.md#prince-of-persia-on-one-floppy) | ✓ |
 | Flight Simulator 2.1 and 2.12 (Tandy) | **Only with the [game loader](../tools/guides/pc-programs.md#pc-game-loader)**: reached the runway. Took off in 2.1 | ✓ |
 
 ### Disk and File Utilities
@@ -150,11 +153,13 @@ These programs were also a test for [`pccheck.py`](../tools/guides/pc-programs.m
 - **It misses** `LIST`, `ATTRIB` and `JOIN` of MS-DOS 3.30, GEM's `GEMVDI`, and a driver for *Doom* over a serial cable.
 - **False alarms:** CopyWrite drives the floppy controller, so its copying may well fail. `CHKCPU` and the network driver `PDIPX` call `INT 2Fh`, and ran anyway. A small test program mentions a DOS version.
 
+The three games that were added last, Donkey Kong, Planet X3 and Prince of Persia, are not counted under "Programs above". It finds nothing against Donkey Kong, cannot see into Planet X3, which is packed, and says that Prince of Persia probably does not run. Without `PCGAME` that is right.
+
 GEM counts as failing in this table, because it was made before GEM was repaired.
 
 "Working" is generous for the other programs: many only got as far as asking for a missing file, driver or graphics card. 35 more were left out, because they are parts of something bigger or we could not judge them. The demo *Area 5150* is most of these.
 
-New in this round: **Donkey Kong** (1983) works on both BIOS versions up to its first level. AutoCAD 2.62 starts with 512 KB, but we did not have all its files.
+AutoCAD 2.62 starts with 512 KB, but we did not have all its files.
 
 ---
 

@@ -95,7 +95,7 @@ Many PC programs do not run on a real Mindset either. [Running PC Software](runn
 | :--- | :--- |
 | "I need an 80x25 display" | It needs [`SETEQUIP`](pc-compatibility.md#if-a-pc-program-will-not-run) |
 | `Incorrect DOS version`, or a DOS command hangs | It belongs to another DOS. Use the one from your Mindset's disk. [`GUARD`](../tools/guides/pc-programs.md#guard-for-empty-interrupts) prevents the hang |
-| A game ignores every key | It takes over the keyboard in a way that a Mindset does not know: [PC game loader](../tools/guides/pc-programs.md#pc-game-loader) |
+| A game ignores every key, or hangs on a black screen | It takes over the keyboard in a way that a Mindset does not know: [PC game loader](../tools/guides/pc-programs.md#pc-game-loader), or [`PCGAME`](../tools/guides/pc-programs.md#games-that-run-under-ms-dos) if it runs under MS-DOS |
 | It runs far too fast | It counts loops, or waits for the screen in a way that [does not slow it down](pc-compatibility.md#graphics) here |
 
 ---

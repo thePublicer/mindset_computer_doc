@@ -2470,7 +2470,7 @@ class Embedded(unittest.TestCase):
     def test_no_386_jumps(self):
         """yasm makes long conditional jumps, which an 80186 lacks, even with cpu 186."""
         with tempfile.TemporaryDirectory() as d:
-            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "cookmenu", "basicsprite", "basicscroll",
+            for name in (*self.PROGRAMS, "hwtest", "setnvram", "pcload", "modtest", "mouse", "cookmenu", "basicsprite", "basicscroll", "pcgame",
                          "../../examples/gem/boxes"):
                 listing = os.path.join(d, "x.lst")
                 subprocess.run(["yasm", "-f", "bin", os.path.join(TOOLS, "examples", name + ".asm"),
@@ -3632,10 +3632,20 @@ class GameLoader(unittest.TestCase):
     def test_program_matches_its_source(self):
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "l.bin")
-            subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin",
-                            os.path.join(TOOLS, "examples", "pcload.asm"), "-o", out], check=True)
-            with open(out, "rb") as f:
-                self.assertEqual(f.read(), gameloader.PROGRAM)
+            for name, program in (("pcload", gameloader.PROGRAM), ("pcgame", gameloader.DOS_PROGRAM)):
+                subprocess.run([shutil.which("yasm") or shutil.which("nasm"), "-f", "bin",
+                                os.path.join(TOOLS, "examples", name + ".asm"), "-o", out], check=True)
+                with open(out, "rb") as f:
+                    self.assertEqual(f.read(), program, name)
+
+    def test_dos_program(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, good in (("PCGAME.COM", True), ("pcgame.exe", False)):
+                out = os.path.join(d, name)
+                done = subprocess.run([sys.executable, os.path.join(TOOLS, "gameloader.py"), "dos", out], capture_output=True, text=True)
+                self.assertEqual((done.returncode == 0, os.path.exists(out)), (good, good), done.stderr)
+            with open(os.path.join(d, "PCGAME.COM"), "rb") as f:
+                self.assertEqual(f.read(), gameloader.DOS_PROGRAM)
 
     def test_program_is_a_boot_sector(self):
         for ask, sector in ((True, 1), (False, 77)):
@@ -3968,10 +3978,11 @@ class GameLoaderPage(unittest.TestCase):
         got = run_js(self, engine + page_core("gameloader.html") + "\nconst D = %s;" % json.dumps([d.hex() for d in disks]), """
             const T = Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n; });
             const crc = d => { let c = -1; for (const b of d) c = T[(c ^ b) & 255] ^ c >>> 8; return ~c >>> 0; };
-            return [[Loader.disk(), Loader.cartridge()].map(crc), D.map(h => { const d = Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16));
+            return [[Loader.disk(), Loader.cartridge(), Loader.dos()].map(crc), D.map(h => { const d = Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16));
                 Loader.hints(d);
                 try { return crc(Loader.patch(d, new Date(2020, 0, 2, 3, 4, 5))); } catch (e) { return e.constructor === Error ? e.message : "crash: " + e; } })];""")
-        self.assertEqual(got[0], [zlib.crc32(gameloader.program() + bytes([imd.FILL]) * (368640 - 512)), zlib.crc32(makecart.build(gameloader.program()))])
+        self.assertEqual(got[0], [zlib.crc32(gameloader.program() + bytes([imd.FILL]) * (368640 - 512)), zlib.crc32(makecart.build(gameloader.program())),
+                                  zlib.crc32(gameloader.DOS_PROGRAM)])
         self.assertEqual(got[1], [patch(d) for d in disks])
 
 

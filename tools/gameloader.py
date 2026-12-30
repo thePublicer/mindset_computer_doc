@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Make PC games that start from their own disk work on the Mindset.
+"""Make PC games work that hang or ignore the keyboard on the Mindset.
 
   gameloader.py patch FS2.IMD -o fs2-mindset.imd    a copy of your game disk that starts by itself
   gameloader.py boot loader.img                     a start-up disk, to use with the game's own disk
   gameloader.py boot loader.bin                     the same as a cartridge image
+  gameloader.py dos PCGAME.COM                      for games that run under MS-DOS: PCGAME PRINCE CGA
 
-Such games take over interrupts that the Mindset needs for its keyboard, and lose the timer while
-they read the disk. The loader starts first, stays at the top of memory and puts both right. It
-cannot help with other differences from a PC. No games are included; patch never changes its input.
+The first three are for games that start from their own disk, the last is for the others. Such games
+take over interrupts that the Mindset needs, or use PC ports in a way that makes its BIOS hang. The
+loader starts first, stays in memory and puts that right. It cannot help with other differences from
+a PC. No games are included; patch never changes its input.
 """
 import argparse
 import base64
@@ -21,13 +23,27 @@ from mindset import ToolError, run
 
 # examples/pcload.asm, compressed; tests assemble it to check that this is current
 PROGRAM = zlib.decompress(base64.b64decode(
-    "eNr784KBIa75HQufvOGBX30X9jDU/O47oPafT5jlrNDBB2x9Bwz/72Rg/LyULUOX4TQfu+GBvhu/9ikw7Gdg2inA8HnpPh+G"
-    "pUv3cQAJPvmeE/sEmPZrMO1kAUrsF2A6zvqEodOV6bgry0YgzfZiCcPvBrtfjAwlovtmMK5pOVDCuYVvNzvDWYHXnwwPnBXb"
-    "z8JgeKnv0G6Gmm6+P4w7GJnOChdzAiWE/Uufvz4LlLr1iqGGgeFFLIPefz0dphehDAFBuzT+v+VpeB8VMUfvv5wC05xfECGV"
-    "eqDQ3FNMDMG7VZheswTv1mAKCgBJ6C02YeKZ+H6X0v8dPAzvI6KA2uR/gaX0FpowAQWizyfIsf0BBQYwFI6zcTDcY1Dr4eNi"
-    "ALJ9GHaC2H4M+ziAvmTYyQPypQJDzwm17lAmy0Ml4o2/GD4UC05abMS0I41RrZ11sQGTWmcoE7t84mG9BrsTjAylqnr/2E4w"
-    "gtxqwPRL7x/fCUage3X+v13BWMIOchMHA9Dd54HeY2Di5QooLVEoyUhVSE/MTVVIySzOVsjMU0gpyixLVXBUSMxLUSgoSi0u"
-    "VkhUyE6t1GMgHTACYegqACggt1o="))
+    "eNr784KBIa75HQufvOGBX30X9jDU/O47oPafT5jlrNDBB2x9Bwz/72Rg/LyULUOX4TQfu+GBvhu/9ikw7Gdg2inA8HnpPh+GpUv3"
+    "cQAJPvmeE/sEmPZrMO1kAUrsF2A6zvqEodOV6bgry0YgzfZiOcPvBrtfjAwlovtmM65pOVDCuYVvNzvDWYHXnwwPnBXbz8JgeKnv"
+    "0G6Gmm6+P4w7GJnOChdzAiWE/Uufvz4LlLr1iqGGgeFFAoPefz0dphcRDAFBuzT+v+VpeB8VMUfvv5wC05xfECGVeqDQ3FNMDMG7"
+    "VZheswTv1mAKCgoI7XwKkux0Y+OZ+H6X0v8dPAzvYyOigFrlf0UHBQDlOm+8j4iKPp8gx/YHFB7AgDjOxsFwj0Gth4+LAcj2YdgJ"
+    "Yvsx7OMAepRhJw/IowoMPSfUukOZLA+ViDf+YvhQLDhpsRHTjkxGtXbWxQZMap2hTOzyiYf1GuxOMzKUqur9YzvNCHKuAdMvvX98"
+    "pxmBTtb5/3YFYwk7yE0cDECnnwf6kIGJlyugtEShJCNVIT0xN1UhJbM4WyEzTyGlKLMsVcFRITEvRaGgKLW4WCFRITu1Uo+BRMAI"
+    "hKGrAFKpumk="))
+# examples/pcgame.asm, the same way
+DOS_PROGRAM = zlib.decompress(base64.b64decode(
+    "eNotUk1oG1cQnl29XdmypKbQhBZs6cm4mwTMpoISaCNsgq2Y1LErpIoKu4Fs40USiXcV7S7Fpzq4hy5STQI9uodWEYQ0ORR0sKWw"
+    "ayoauY0VHdKDwSEpKYEV+XFJS2Nk1epbO4dh5n0z833vzbxmnLLOAd/ht5GVgEi0fKTz3D2/NZVY4ju+Z2iptQ8NfEmg736jIVb5"
+    "Cz1Fsco/KBqNxPUndlI/xbqvbpX7O8tu2DqbmCKt/tZ0NEJy+sZWYmq6cc7Htr3+4OriKldju+A9ist7XUDiM9Bjx5Ng/I7MI7Di"
+    "hr+LJob8GpeL01yuz9junDh0D2nsCd86Uo/qDy+/eER98LPqzx0P0wu7b6uOhTtd+lIb6d/uom+WHlGc3sfpYVonaadfqMYqbdR8"
+    "B67EKohpvml7N9Pstv1bTJOCK60In3PyhV6Gz43RfMHHJKb5+aFRGrR3+V12lLan0Mu0+F3vKE0mMdh5fp1SnfZTu4BMpEEG18vA"
+    "dicSi5e8FSfUD5ydTjSCq4327a7uylUofVQPGJfhZgirO6Fu9VXIo7HlDUfzKzBfssHNEK/R+k7oM40Obt4gRV+8mLzDgD40wOi+"
+    "fsa8xAZ/vXkj5FEdJ5+++tqbYY1LrMmxy9TResAc3/f5tYKJClVUqKHvB6FQQdYMLAz1M6AdMu45rGNgvQ+Kf2Gb1nqM+w7LD9YA"
+    "KG9YP0H5Aip11wPL1Jl6wPoBShP1QImEOSJeLF6r6hxmyi/ZSgUtw3g90MrfXbzP5wi4s7i5WG1XWbLNjVbwX5NjVubJ1rx+4xRj"
+    "rqOVA+RgZBnzGSoWDZ5wGQ9IVCzm12rsA3ScKjxENfYP5KAKj5H9IwzDsYLgll67xeUOcj1xWnX5uF/65ocbfg39yOU9j/+0jP92"
+    "nHuKqy2DY4KdPUUCXYMx+jp8St8mtg5xmh/5eAL4cCIMkZGxkxNhnBIvZhQcGcFJYVZUsJoSVJwSpCSWsx5XOinJWZGAIr4gzn0u"
+    "C9kZLEtYwBNpaUYRVd7j+mQuI+J9rsG9QpvnsIIl4rAgzeC0qnhcckZNy5IyiBXtfAoLyoevW3AkenpyJIzJweMaeI2dFyRJVrGi"
+    "Cll1/0KZrJzMCrM8Pk24bJE99mw6mVKHCWbrkmuKkqwlU3hWnJWzc8OEDyDDAnDExon9D1Xid5I="))
 ASK, SECTOR = 506, 508          # settings at the end of the program
 KEPT = 77                       # number of the extra sector that keeps the game's boot sector
 TRACK_BYTES = 6250 - 146        # room for sectors on a 360 KB drive's track,
@@ -91,6 +107,9 @@ def main():
     s = sub.add_parser("boot", help="make a start-up disk or cartridge")
     s.add_argument("output", help="an .img or .imd file for a disk, .bin for a cartridge")
     s.add_argument("--force", action="store_true", help="replace an existing file")
+    s = sub.add_parser("dos", help="make PCGAME.COM, which starts a game from MS-DOS")
+    s.add_argument("output", help="a .com file")
+    s.add_argument("--force", action="store_true", help="replace an existing file")
     a = p.parse_args()
     kind = os.path.splitext(a.output)[1].lower()
     if a.cmd == "patch":
@@ -103,6 +122,10 @@ def main():
         if not imd.is_imd(data):
             data = imd.encode(data, imd.header("PC game disk"))
         out = patch(data)
+    elif a.cmd == "dos":
+        if kind != ".com":
+            raise ToolError("the output must end in .com")
+        out = DOS_PROGRAM
     elif kind == ".bin":
         out = makecart.build(program())
     elif kind in (".img", ".imd"):

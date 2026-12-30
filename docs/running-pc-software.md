@@ -72,7 +72,7 @@ Open it in the [PC Program Checker](https://thepublicer.github.io/mindset_comput
 | :--- | :--- |
 | nothing found, runs with limits, cannot tell | Step 3 |
 | starts from its own disk and needs help | The [PC game loader](https://thepublicer.github.io/mindset_computer_doc/tools/gameloader.html) in your browser, or [`gameloader.py`](../tools/guides/pc-programs.md#pc-game-loader). Such games do not use MS-DOS, so skip the rest |
-| probably does not run | The reason it gives. An older version of the same program may do |
+| probably does not run | If it is a game that takes over interrupts, try [`PCGAME`](../tools/guides/pc-programs.md#games-that-run-under-ms-dos). Else look at the reason it gives. An older version of the same program may do |
 
 ## Step 3: Start It
 

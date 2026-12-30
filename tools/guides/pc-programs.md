@@ -219,17 +219,53 @@ Useful before [disassembling](programming.md#disassembler) an old program: packe
 ./gameloader.py patch FS2.IMD -o fs2-mindset.imd   # a copy of the game disk that starts by itself
 ./gameloader.py boot loader.img                    # a start-up disk, used with the game's own disk
 ./gameloader.py boot loader.bin                    # the same as a cartridge
+./gameloader.py dos PCGAME.COM                     # for games that run under MS-DOS
 ```
 
-For PC games that start from their own disk and then ignore the keyboard or hang. [Why Flight Simulator Does Not Run](../../docs/pc-compatibility.md#why-flight-simulator-does-not-run) explains what goes wrong and what the loader does about it.
+For PC games that ignore the keyboard or hang. The first three are for games that start from their own disk, and the last is for [games that run under MS-DOS](#games-that-run-under-ms-dos). [Why Flight Simulator Does Not Run](../../docs/pc-compatibility.md#why-flight-simulator-does-not-run) explains what goes wrong and what the loader does about it.
 
 - **`patch`** never changes the file you give it. The copy has one extra sector on the first track, so it has to be an `.imd` file.
 - **`boot`** is for an unchanged game disk. Start the Mindset from it, change disks when it asks, and press a key.
-- The loader knows no particular game, but only Flight Simulator 2.1 and the Tandy version of 2.12 were tried. **An IBM PC version of 2.12 was not tested**, for lack of a disk.
+- The loader knows no particular game. Of those that start from their own disk, only Flight Simulator 2.1 and the Tandy version of 2.12 were tried. **An IBM PC version of 2.12 was not tested**, for lack of a disk.
 - In Flight Simulator, `F2` and `F4` open the throttle.
 - It takes 1 KB at the top of memory. A game that uses all the memory without asking would overwrite it.
 - It does not help with a joystick, EGA graphics or copy protection.
 - No game is included. The loader is [`examples/pcload.asm`](../examples/pcload.asm).
+
+### Games that run under MS-DOS
+
+Put `PCGAME.COM` on the game's disk and type it before the game's name:
+
+```
+PCGAME PX3
+PCGAME PRINCE CGA
+```
+
+It starts the game, keeps the same faults away while it runs, and puts everything back when it ends. It also does the work of [`GUARD`](#guard-for-empty-interrupts), so you do not need both.
+
+| Game | Without `PCGAME` | With it |
+| :--- | :--- | :--- |
+| Planet X3, 360 KB version | Hangs before the title | Can be played. Choose *CGA 320x200 / 4-color* and *PC Speaker* |
+| Prince of Persia | Hangs on a black screen | Can be played with 512 KB of memory |
+| Donkey Kong (1983) | Can be played | The same |
+
+- Try a game without it first. Many do not need it.
+- It needs about 2 KB of memory. A game that asks for a sound card or VGA graphics still does not get them.
+- `pccheck.py` says "probably does not run" about games that take over the Mindset's interrupts. Those are the ones to try with `PCGAME`.
+- The source is [`examples/pcgame.asm`](../examples/pcgame.asm).
+
+#### Prince of Persia on one floppy
+
+The whole game is too big for a 360 KB floppy. With CGA graphics and the PC speaker it does not need everything. Leave out the files whose names begin with `DIGISND`, `MIDISND`, `VDUNGEON`, `VPALACE` or `INSTALL`:
+
+```bash
+./gameloader.py dos PCGAME.COM
+./makedisk.py create prince.img PCGAME.COM PRINCE.EXE PRINCE.DAT KID.DAT LEVELS.DAT TITLE.DAT PV.DAT FAT.DAT \
+    SKEL.DAT SHADOW.DAT VIZIER.DAT GUARD.DAT GUARD1.DAT GUARD2.DAT CDUNGEON.DAT CPALACE.DAT EDUNGEON.DAT \
+    EPALACE.DAT IBM_SND1.DAT IBM_SND2.DAT
+```
+
+In MS-DOS, go to the game's drive before you type `PCGAME PRINCE CGA`: it looks for its files there. We played only in the first level, so a later one may ask for a file that is missing.
 
 ### Game loader in the browser
 
@@ -239,4 +275,4 @@ Open `gameloader.html` in a web browser, or choose it on the start page, `start.
 2. Read the notes, such as that the disk is too big for a Mindset.
 3. `Save disk` saves the changed copy as an `.imd` file. `Try it` starts it in the [browser emulator](../../docs/emulator-guide.md#in-the-browser).
 
-`Save start-up disk` and `Save cartridge` are for a game disk that you do not want to change.
+`Save start-up disk` and `Save cartridge` are for a game disk that you do not want to change. `Save PCGAME.COM` is for [games that run under MS-DOS](#games-that-run-under-ms-dos).
