@@ -179,7 +179,7 @@ These work on the Mindset, with our driver. "In" and "Out" name the words.
 | 23, 24, 25 | `vsf_interior`, `vsf_style`, `vsf_color` | How to fill: 1 solid or 2 pattern; which pattern; color |
 | 32 | `vswr_mode` | 1: replace what was there |
 
-**Colors:** 0 is white, 1 black, 2 red and 3 green. With `MINDM400` everything but white is black. `MINDC320` has 16.
+**Colors:** 0 is white, 1 black, 2 red and 3 green. With `MINDM400` everything but white is black. `MINDC320` has 16. `MINDC400`, for the Mindset II, has the same four as `MINDC200`.
 
 ## Things That Went Wrong for Us
 

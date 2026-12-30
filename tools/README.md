@@ -120,7 +120,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`gameloader.html`](gameloader.html) | The same in a web browser, without Python ([how](guides/pc-programs.md#game-loader-in-the-browser)) |
 | [`unpack.py`](unpack.py) | Undo EXEPACK and LZEXE, which many PC programs are packed with |
 | [`mouse.asm`](examples/mouse.asm) | A driver that lets PC programs use the Mindset's mouse |
-| [`gemdrv.asm`](examples/gemdrv.asm) | A screen and mouse driver for GEM 1.2, with up to 16 colors or 400 lines |
+| [`gemdrv.asm`](examples/gemdrv.asm) | A screen and mouse driver for GEM 1.2, with up to 16 colors or 400 lines, and both 400 lines and 4 colors on a Mindset II |
 
 ### BIOS and testing
 

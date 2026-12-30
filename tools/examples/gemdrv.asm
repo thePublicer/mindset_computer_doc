@@ -1,8 +1,10 @@
 ; A GEM screen driver for the Mindset. It replaces a driver such as TD1000H3.SYS of GEM 1.2.
-; Build one or both (nasm works too):
+; Build the ones you want (nasm works too):
 ;   yasm -f bin -D LINES=200 gemdrv.asm -o MINDC200.SYS      640x200, 4 colors
 ;   yasm -f bin -D LINES=400 gemdrv.asm -o MINDM400.SYS      640x400, 2 colors, interlaced
 ;   yasm -f bin -D WIDTH=320 gemdrv.asm -o MINDC320.SYS      320x200, 16 colors
+;   yasm -f bin -D LINES=400 -D DEEP=2 gemdrv.asm -o MINDC400.SYS
+;                                                            640x400, 4 colors, interlaced, Mindset II
 ;
 ; ASSIGN.SYS then says "01 MINDC200;Mindset". The driver reads the Mindset's own mouse, 60 times a
 ; second, so GEM needs no mouse driver.
@@ -35,8 +37,15 @@ MODE        equ 4
 PIXEL_W     equ 169
 PIXEL_H     equ 372
 %else
+%ifndef DEEP
 %define DEEP 1
+%endif
+%if DEEP == 2
+%define LACED                           ; even and odd lines are 64 KB apart
+MODE        equ 4                       ; 640x200, and the rest is done here: see graphics_on
+%else
 MODE        equ 6
+%endif
 PIXEL_W     equ 169
 PIXEL_H     equ 186
 %endif
@@ -56,6 +65,50 @@ MONO_WORDS  equ LINE_BUF
 %endif
 STACK_SIZE  equ 1024
 FRAME_STACK equ 512
+
+; With LACED, line y is line y/2 of one of two pictures with 200 lines: the even lines are at B800h,
+; the odd ones at A800h. Bit 12 of the segment tells them apart.
+%macro to_line 1                        ; es:di = where line %1 of the screen begins
+%ifdef LACED
+        mov     di,%1
+        and     di,1
+        add     di,di
+        mov     es,[screen+di]
+        mov     di,%1
+        sar     di,1
+        imul    di,di,ROW
+%else
+        mov     es,[screen]
+        imul    di,%1,ROW
+%endif
+%endmacro
+
+%macro next_line 1                      ; es:di: one line down. LACED changes the register %1x
+%ifdef LACED
+        mov     %1 %+ x,es
+        xor     %1 %+ h,10h
+        mov     es,%1 %+ x
+        test    %1 %+ h,10h
+        jz      %%odd
+%endif
+        add     di,ROW
+%%odd:
+%endmacro
+
+%macro line_row 0                       ; es:di: to the next line, up or down, for "line"
+%ifdef LACED
+        xor     byte [ln_half+1],10h
+        test    byte [ln_half+1],10h
+        mov     es,[ln_half]
+        jz      %%odd
+        add     di,[ln_even]
+        jmp     short %%end
+%%odd:  add     di,[ln_odd]
+%%end:
+%else
+        add     di,[ln_row]
+%endif
+%endmacro
 
         section .header start=0
         db      "MZ"
@@ -216,7 +269,21 @@ one:    mov     [intout],ax
 
 open_work:
         call    find_bios
-        jc      .fail
+        jnc     .found
+        jmp     .fail
+.found:
+%ifdef LACED
+        mov     ax,4000h                ; only the BIOS of the Mindset II answers with its version
+        int     0EEh
+        cmp     ax,4000h
+        jne     .second
+        mov     dx,only_second          ; GEM would hang without a screen: end it
+        mov     ah,9
+        int     21h
+        mov     ax,4C01h
+        int     21h
+.second:
+%endif
         mov     ah,0Fh
         int     10h
         and     al,7Fh
@@ -322,10 +389,21 @@ close_virtual:
 
 clear_work:
 clear_screen:
+%ifdef LACED
+        mov     es,[screen+2]
+        call    .half
+%endif
         mov     es,[screen]
+%ifdef LACED
+.half:
+%endif
         xor     di,di
         xor     ax,ax
+%ifdef LACED
+        mov     cx,ROW*LINES/4
+%else
         mov     cx,ROW*LINES/2
+%endif
         rep     stosw
         ret
 
@@ -377,6 +455,10 @@ graphics_on:
         mov     ah,0Eh
         call    bios
         mov     [screen],bx
+%ifdef LACED
+        sub     bh,10h
+        mov     [screen+2],bx           ; the odd lines
+%endif
         push    ds
         pop     es
         mov     bx,palette
@@ -391,7 +473,15 @@ graphics_on:
         pop     es
         mov     bx,frame                ; the BIOS calls it once in each frame
         mov     ah,0Fh
+%ifdef LACED
+        call    bios
+        mov     ax,0604h                ; send the frames interlaced; "frame" chooses the half to show
+        int     0EEh
+        cld
+        ret
+%else
         jmp     bios
+%endif
 
 graphics_off:
         cmp     byte [graphics],0
@@ -401,6 +491,10 @@ graphics_off:
         mov     es,bx
         mov     ah,0Fh
         call    bios
+%ifdef LACED
+        mov     ax,0600h                ; not interlaced
+        int     0EEh
+%endif
         mov     al,[text_mode]
         xor     ah,ah
         int     10h
@@ -724,7 +818,7 @@ PAIRS       equ 2
 %endif
 %endmacro
 
-; Fill from x = ax to bx in line dx, on the screen, with row_fk. es = screen. Keeps dx.
+; Fill from x = ax to bx in line dx, on the screen, with row_fk. Keeps dx.
 span:   push    dx
 %if DEEP == 4
         shl     ax,2
@@ -735,7 +829,7 @@ span:   push    dx
         add     bx,bx
         inc     bx
 %endif
-        imul    di,dx,ROW
+        to_line dx
         mov     cl,al
         and     cl,15
         mov     si,0FFFFh
@@ -851,7 +945,6 @@ clipped_span:
         call    row_pattern
         pop     bx
         pop     ax
-        mov     es,[screen]
         jmp     span
 .no:    ret
 
@@ -891,7 +984,7 @@ R_KIND      equ 24                      ; which loop to use for the middle
         inc     dx
         mov     [r_lines],dx
         mov     [r_y],bx
-        imul    di,bx,ROW
+        to_line bx
         mov     bx,cx
 %if DEEP == 4
         shl     ax,2
@@ -944,7 +1037,6 @@ R_KIND      equ 24                      ; which loop to use for the middle
         loop    .entry
         mov     [r_end],bp
 
-        mov     es,[screen]
         mov     di,[r_start]
         mov     si,buf_2
         mov     cx,[r_words]
@@ -954,7 +1046,9 @@ R_KIND      equ 24                      ; which loop to use for the middle
         inc     cx
         inc     cx
         add     cx,cx
+%ifndef LACED
         sub     cx,ROW
+%endif
         neg     cx
         mov     [r_skip],cx
 .line:  mov     ax,[es:di]
@@ -970,6 +1064,9 @@ R_KIND      equ 24                      ; which loop to use for the middle
         xor     ax,[si+R_RIGHT]
         stosw
         add     di,[r_skip]
+%ifdef LACED
+        next_line a
+%endif
         add     si,32
         cmp     si,[r_end]
         jne     .more
@@ -986,7 +1083,7 @@ R_KIND      equ 24                      ; which loop to use for the middle
         and     ax,[si+R_LEFT+2]
         xor     ax,[si+R_LEFT]
         mov     [es:di],ax
-        add     di,ROW
+        next_line a
         add     si,32
         cmp     si,bp
         jne     .s_more
@@ -1242,7 +1339,17 @@ line:   cmp     bx,dx
         neg     si
         neg     di
 .down:  mov     [ln_sy],si
+%ifdef LACED
+        xor     ax,ax                   ; the offset changes on every second line
+        or      di,di
+        js      .from_below
+        xchg    ax,di
+.from_below:
+        mov     [ln_even],ax            ; when an even line comes next
+        mov     [ln_odd],di
+%else
         mov     [ln_row],di
+%endif
         push    dx
         mov     dx,[c1]                 ; what to do with a pixel: dl flip, dh keep
         mov     dh,[c2]
@@ -1252,10 +1359,12 @@ line:   cmp     bx,dx
         xor     dh,[a2]
         mov     [dot_on],dx
         pop     dx
-        imul    di,bx,ROW
+        to_line bx
+%ifdef LACED
+        mov     [ln_half],es
+%endif
         mov     ax,[ln_x]
         mov     bx,ax
-        mov     es,[screen]
 %if DEEP == 4
         sar     bx,1
         add     di,bx
@@ -1297,10 +1406,10 @@ line:   cmp     bx,dx
         inc     cx
 .x:     call    dot
         dec     cx
-        jz      .off
+        jz      .last
         or      si,si
         js      .same_row
-        add     di,[ln_row]
+        line_row
         mov     bx,[ln_sy]
         add     [ln_y],bx
         sub     si,[ln_more]
@@ -1310,6 +1419,7 @@ line:   cmp     bx,dx
         ror     ah,DEPTH
         adc     di,0
         jmp     .x
+.last:  ret
 .steep: mov     si,cx
         add     si,si
         mov     [ln_less],si
@@ -1330,7 +1440,7 @@ line:   cmp     bx,dx
         adc     di,0
 .same_x:
         add     si,[ln_less]
-        add     di,[ln_row]
+        line_row
         mov     bx,[ln_sy]
         add     [ln_y],bx
         jmp     .y
@@ -1385,7 +1495,7 @@ quick_line:
         jz      .done
         or      si,si
         js      .same_row
-        add     di,[ln_row]
+        line_row
         sub     si,dx
 .same_row:
         add     si,bp
@@ -1415,7 +1525,7 @@ quick_line:
         adc     di,0
 .same_x:
         add     si,bp
-        add     di,[ln_row]
+        line_row
         jmp     .y
 .done:  ret
 
@@ -2549,8 +2659,7 @@ get_pixel:
         ja      .no
         cmp     dx,LINES-1
         ja      .no
-        mov     es,[screen]
-        imul    di,dx,ROW
+        to_line dx
         mov     cx,bx
 %if DEEP == 4
         shr     bx,1
@@ -2743,11 +2852,27 @@ bit_masks:
         mov     [m_last],dx
         ret
 
-; Where line y of a picture begins: bx = description, ax = y -> ax = offset
+; Where line y of a picture begins: bx = description, ax = y -> ax = offset; LACED: dx = segment
 line_at:
+%ifdef LACED
+        cmp     word [bx+P_SCREEN],0
+        jne     screen_line
+%endif
         mul     word [bx+P_ROW]
         add     ax,[bx+P_OFF]
+%ifdef LACED
+        mov     dx,[bx+P_SEG]
+%endif
         ret
+%ifdef LACED
+screen_line:
+        mov     dx,[screen]
+        shr     ax,1
+        jnc     .even
+        mov     dx,[screen+2]
+.even:  imul    ax,ax,ROW
+        ret
+%endif
 
 ; How to shift: al = first bit in the source, ah = in the target -> shift, preload
 get_shift_count:
@@ -2837,7 +2962,20 @@ copy_raster:
         jnz     .chip
         cmp     ax,CHIP_MIN             ; but it needs long to begin
         jb      .by_hand
-.chip:  jmp     chip_copy
+.chip:
+%ifdef LACED
+        mov     ax,[b_sy]               ; even lines become odd ones, in two copies: not if they overlap
+        sub     ax,[b_dy]
+        test    al,1
+        jz      .by_chip
+        or      ax,ax
+        jns     .above
+        neg     ax
+.above: cmp     ax,[b_h]
+        jb      .by_hand
+.by_chip:
+%endif
+        jmp     chip_copy
 .by_hand:
         add     bx,bx
         mov     ax,[rules+bx]
@@ -2953,6 +3091,14 @@ copy_raster:
         stosw
 .done:  push    cs
         pop     ds
+%ifdef LACED
+        mov     bx,source
+        xor     si,si
+        call    .next
+        mov     bx,target
+        mov     si,2
+        call    .next
+%else
         mov     ax,[s_at]
         add     ax,[s_step]
         mov     bx,ax
@@ -2967,6 +3113,7 @@ copy_raster:
         add     [t_seg],bx
         and     ax,15
         mov     [t_at],ax
+%endif
         dec     word [b_h]
         jz      .end
         jmp     .row
@@ -2987,7 +3134,40 @@ copy_raster:
         mov     [t_seg],si
         mov     [t_at],ax
         ret
-.far:   mul     word [bx+P_ROW]
+%ifdef LACED
+; The next line, up or down: bx = description, si = 0 for the source, 2 for the target
+.next:  mov     ax,[s_step+si]
+        cmp     word [bx+P_SCREEN],0
+        je      .add
+        mov     cx,[s_seg+si]
+        xor     ch,10h
+        mov     [s_seg+si],cx
+        shl     ch,3                    ; upper bit: 1 = an even line comes next
+        xor     ch,ah                   ; and turned round on the way up
+        jns     .stay
+.add:   add     ax,[s_at+si]
+        mov     cx,ax
+        sar     cx,4
+        add     [s_seg+si],cx
+        and     ax,15
+        mov     [s_at+si],ax
+.stay:  ret
+%endif
+.far:
+%ifdef LACED
+        cmp     word [bx+P_SCREEN],0
+        je      .flat
+        call    screen_line
+        add     ax,si
+        add     ax,si
+        mov     si,ax
+        shr     si,4
+        add     si,dx
+        and     ax,15
+        ret
+.flat:
+%endif
+        mul     word [bx+P_ROW]
         add     si,si
         add     ax,si
         adc     dx,0
@@ -3008,20 +3188,53 @@ chip_copy:
         xor     bx,bx                   ; opaque, copy
         mov     ah,2
         call    bios
-        mov     ax,[screen]
-        mov     [blt+2],ax
         mov     ax,[b_sx]
         mov     [blt+6],ax
-        mov     ax,[b_sy]
-        mov     [blt+8],ax
         mov     ax,[b_dx]
         mov     [blt+10],ax
-        mov     ax,[b_dy]
-        mov     [blt+12],ax
         mov     ax,[b_w]
         mov     [blt+14],ax
+%ifdef LACED
+        xor     bx,bx                   ; every second line from the first one on, then the others
+        call    .lines
+        mov     bx,1
+        cmp     bx,[b_h]
+        je      .whole
+        call    .lines
+.whole: mov     bx,[screen]             ; the BIOS draws there again
+.to_half:                               ; bx = segment
+        mov     es,bx
+        xor     bx,bx
+        mov     cx,ROW
+        mov     dx,LINES/2
+        mov     ah,4
+        jmp     bios
+.lines: mov     ax,[b_h]
+        inc     ax
+        sub     ax,bx
+        shr     ax,1
+        mov     [blt+16],ax
+        mov     ax,[b_sy]
+        add     ax,bx
+        call    .half
+        mov     [blt+2],dx
+        mov     [blt+8],ax
+        mov     ax,[b_dy]
+        add     ax,bx
+        call    .half
+        mov     [blt+12],ax
+        mov     bx,dx
+        call    .to_half
+%else
+        mov     ax,[screen]
+        mov     [blt+2],ax
+        mov     ax,[b_sy]
+        mov     [blt+8],ax
+        mov     ax,[b_dy]
+        mov     [blt+12],ax
         mov     ax,[b_h]
         mov     [blt+16],ax
+%endif
         xor     dx,dx
         mov     ax,[b_dy]               ; the two places may overlap: mind the order
         cmp     ax,[b_sy]
@@ -3043,6 +3256,13 @@ chip_copy:
         call    bios
         mov     ah,18h                  ; wait for the chip
         jmp     bios
+%ifdef LACED
+.half:  mov     dx,[screen]             ; ax = line -> ax = line in its half, dx = segment
+        shr     ax,1
+        jnc     .even
+        mov     dx,[screen+2]
+.even:  ret
+%endif
 
 ; The 16 rules: ax = source, dx = target -> ax = result; dx stays
 rules:  dw      .0, .1, .2, .3, .4, .5, .6, .7, .8, .9, .10, .11, .12, .13, .14, .15
@@ -3170,6 +3390,9 @@ paint:  call    clip_copy
         add     ax,[t_word]
         add     ax,[t_word]
         mov     [t_at],ax
+%ifdef LACED
+        mov     [t_seg],dx
+%endif
         call    .choose
         mov     al,[shift]              ; nothing to shift, and it is ours: no need to fetch it
         or      al,[preload]
@@ -3210,7 +3433,11 @@ paint:  call    clip_copy
         loop    .wide
         mov     si,wide_buf
 %endif
+%ifdef LACED
+        mov     es,[t_seg]
+%else
         mov     es,[target+P_SEG]
+%endif
         add     si,[from_buf]
         mov     di,[t_at]
         mov     cx,[t_words]
@@ -3278,8 +3505,16 @@ paint:  call    clip_copy
 .done:  mov     ax,[source+P_ROW]
         add     [s_at],ax
         mov     ax,[target+P_ROW]
+%ifdef LACED
+        cmp     word [target+P_SCREEN],0
+        je      .down
+        xor     byte [t_seg+1],10h
+        test    byte [t_seg+1],10h
+        jz      .odd
+.down:
+%endif
         add     [t_at],ax
-        dec     word [b_h]
+.odd:   dec     word [b_h]
         jz      .end
         jmp     .row
 .end:   ret
@@ -5115,6 +5350,13 @@ turn_text:
 frame:  pusha
         push    ds
         push    es
+%ifdef LACED
+        test    ax,100h                 ; which lines come next? Then show their half from there on
+        mov     ax,4210h
+        jz      .half
+        inc     ax
+.half:  int     0EEh
+%endif
         mov     ax,cs
         mov     ds,ax
         mov     al,1
@@ -5339,7 +5581,6 @@ P_WORDS     equ 1+DEPTH                 ; words across that 16 pixels can touch
 
 draw_pointer:
         mov     byte [drawn],1
-        mov     es,[screen]
         mov     ax,bx                   ; bx, cx = upper left corner, perhaps outside
 %if DEEP == 4
         and     al,3
@@ -5353,7 +5594,7 @@ draw_pointer:
 %endif
         mov     [pt_shift],al
         mov     [pt_word],bx
-        imul    di,cx,ROW
+        to_line cx
         add     di,bx
         add     di,bx
         mov     [pt_di],di
@@ -5400,13 +5641,22 @@ draw_pointer:
         jb      .word
         jmp     short .down
 .skip:  add     bp,P_WORDS*2
-.down:  add     word [pt_di],ROW
+.down:
+%ifdef LACED
+        mov     di,[pt_di]
+        next_line a
+        mov     [pt_di],di
+%else
+        add     word [pt_di],ROW
+%endif
         inc     word [pt_y]
         inc     si
         inc     si
         pop     cx
-        loop    .line
-        ret
+        dec     cx
+        jz      .drawn
+        jmp     .line
+.drawn: ret
 ; 16 pixels in ax -> words at di, in the screen's form
 .shift: mov     dx,ax
         xor     ax,ax
@@ -5457,7 +5707,6 @@ draw_pointer:
 
 ; Put back what was under the pointer.
 erase:  mov     byte [drawn],0
-        mov     es,[screen]
         mov     bx,[drawn_x]
         mov     ax,[drawn_y]
 %if DEEP == 4
@@ -5467,7 +5716,7 @@ erase:  mov     byte [drawn],0
 %else
         sar     bx,4
 %endif
-        imul    di,ax,ROW
+        to_line ax
         add     di,bx
         add     di,bx
         mov     si,under
@@ -5494,7 +5743,7 @@ erase:  mov     byte [drawn],0
         jmp     short .down
 .skip:  add     si,P_WORDS*2
 .down:  pop     di
-        add     di,ROW
+        next_line d
         inc     ax
         pop     cx
         loop    .line
@@ -5859,6 +6108,11 @@ indexes:
         db      0, 1
 %endif
 
+%ifdef LACED
+only_second:
+        db      "This screen driver needs a Mindset II.", 13, 10, "$"
+%endif
+
 styles: dw      0FFFFh, 0FFF0h, 0E0E0h, 0FF18h, 0FF00h, 0F198h
 
 resident_name:
@@ -5930,7 +6184,11 @@ work_out:
         dw      6, 4, 8, 6, 1, 0, 39, 0, 7, MARKER_H, 56, MARKER_H*8
 %elif DEEP == 2
         dw      1, 1, 1, 0, 512, 2, 1, 1, 1, 2
+%if LINES == 200
         dw      6, 4, 8, 6, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
+%else
+        dw      6, 9, 8, 13, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
+%endif
 %else
         dw      0, 1, 1, 0, 2, 2, 1, 1, 1, 2
         dw      6, 9, 8, 13, 1, 0, 39, 0, 15, MARKER_H, 120, MARKER_H*8
@@ -6012,10 +6270,19 @@ tick_to:    dw 0, 0
 old_tick:   dw 0, 0
 more_fonts: dw 0, 0
 waiting:    dw 0, 0, 0, 0
-        words   old_ss, old_sp, back, screen, own_cs, frame_ss, frame_sp
+screen:     dw 0                        ; its segment
+%ifdef LACED
+            dw 0                        ; and that of the odd lines
+%endif
+        words   old_ss, old_sp, back, own_cs, frame_ss, frame_sp
         words   a1, c1, a2, c2, pat, pat_mask, one_row, style
         words   r_lines, r_y, r_words, r_start, r_skip, r_first, r_last, r_phase, r_end, r_differ
-        words   ln_x, ln_y, ln_sy, ln_row, ln_less, ln_more, dot_on, dot_off
+        words   ln_x, ln_y, ln_sy, ln_less, ln_more, dot_on, dot_off
+%ifdef LACED
+        words   ln_half, ln_even, ln_odd
+%else
+        words   ln_row
+%endif
         words   th_left, th_at, th_dx, th_dy, th_x, th_y
         words   shape_n, sh_y, sh_end, sh_count, sh_next, sh_edges, sh_active, sh_first, g_x, g_y, g_rx, g_ry, arc_from, arc_span, arc_n, arc_i
         words   m_first, m_last, rule_at, n_words, t_words, t_word, s_word, s_at, t_at, s_step, t_step, s_seg, t_seg

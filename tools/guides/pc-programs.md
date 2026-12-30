@@ -167,15 +167,17 @@ It answers `INT 33h` like Microsoft's driver:
 yasm -f bin -D LINES=200 examples/gemdrv.asm -o MINDC200.SYS
 yasm -f bin -D LINES=400 examples/gemdrv.asm -o MINDM400.SYS
 yasm -f bin -D WIDTH=320 examples/gemdrv.asm -o MINDC320.SYS
+yasm -f bin -D LINES=400 -D DEEP=2 examples/gemdrv.asm -o MINDC400.SYS
 ```
 
-[`examples/gemdrv.asm`](../examples/gemdrv.asm) is a driver that lets [GEM 1.2](../../docs/gem-guide.md) use the Mindset's own graphics and mouse. One source makes three drivers:
+[`examples/gemdrv.asm`](../examples/gemdrv.asm) is a driver that lets [GEM 1.2](../../docs/gem-guide.md) use the Mindset's own graphics and mouse. One source makes four drivers:
 
 | Driver | Screen | Size |
 | :--- | :--- | :--- |
 | `MINDC200.SYS` | 640×200, 4 colors: white, black, red and green | 30 KB |
 | `MINDM400.SYS` | 640×400, black and white, interlaced | 32 KB |
 | `MINDC320.SYS` | 320×200, 16 colors | 32 KB |
+| `MINDC400.SYS` | 640×400, 4 colors, interlaced. **Mindset II only** | 33 KB |
 
 GEM reads the driver's name from `ASSIGN.SYS`. The [guide](../../docs/gem-guide.md) shows how.
 
@@ -189,7 +191,8 @@ GEM reads the driver's name from `ASSIGN.SYS`. The [guide](../../docs/gem-guide.
 - Text that comes out taller than 45 lines is cut off after part of the screen's width, because the driver keeps its buffers small.
 - With 320×200, GEM's dialogs are wider than the screen and lose their edges. They were made for 640 dots.
 - With 2 colors, a program that draws in red or green gets black.
-- The 640×400 mode with 4 colors of the Mindset II is not used. We know no BIOS call for it.
+- `MINDC400` needs BIOS 2.10. On an older Mindset it says so and returns to MS-DOS.
+- `MINDC400` in the emulator: Mindset_Rust 0.1.6 does not know the [port that this mode needs](../../docs/graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii). It shows every second line twice and leaves out the others.
 - It leaves out two of GEM's drawing calls, *contour fill* and *cell array*. GEM Paint uses neither: it fills shapes itself.
 - A program can change a picture between GEM's form and the screen's form in place, up to 128 KB. With 16 colors, a whole page of GEM Paint takes several seconds.
 - It does not know GEM 2 or 3.
@@ -205,6 +208,8 @@ Milliseconds for one call, in Mindset_Rust with BIOS 1.07:
 | A filled circle with a radius of 40 dots | 33 | 58 | 66 |
 | A slanted line, 100×60 | 2.4 | 2.4 | 2.5 |
 | 200×100 dots moved to another place on the screen | 7.6 | 7.3 | 14 |
+
+`MINDC400` has the most dots to draw. On BIOS 2.10 the whole screen in a pattern took 71 ms, 20 big letters 8 to 11 ms, the circle 62 ms, the slanted line 3.1 ms, and the 200×100 dots 15 ms. The other drivers were about as fast there as in the table.
 
 The graphics chip moves larger parts of the screen, such as a window that you drag. The processor draws everything else. Bold, slanted, outlined, turned or double-size letters, the small letters and loaded fonts take longer than the plain big ones.
 

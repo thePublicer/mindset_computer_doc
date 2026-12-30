@@ -29,7 +29,42 @@ All native Mindset modes store scanlines **linearly** from top (row `0`) to bott
 
 > **Double Buffering:** In modes `0`, `1`, and `3`, each frame buffer uses ≤ 16,000 bytes, so the 32 KB VRAM (`0xB8000–0xBFFFF`) splits into **Frame Buffer 1** (`0xB800:0000`, offset `0`) and **Frame Buffer 2** (`+16,000` bytes / `+8,000` words, segment `0xBBE8:0000`). On a Mindset II, BIOS 2.10 puts the second one at `0xB000:0000`, so do not use a fixed address. Use `INT EFh / AH=0Eh` (`GET BUFFER INFO`) to query exact buffer segments and `INT EFh / AH=11h` (`SWITCH ACTIVE BUFFER`) to flip cleanly at late VBlank.
 
-> **Mindset II (`M1500`) Note:** With 128 KB VRAM, Mindset II adds a primary `640 × 400` 4-color **double-buffered** mode.
+> **Mindset II (`M1500`) Note:** With 128 KB VRAM, Mindset II adds a primary `640 × 400` 4-color **double-buffered** mode. It has no mode number: [a program puts it together](#640400-with-4-colors-on-the-mindset-ii).
+
+### 640×400 with 4 Colors on the Mindset II
+
+There is no single BIOS call for this mode. A program shows two pictures of 640×200 in turn, one with the even lines and one with the odd lines:
+
+1. Set mode 4 with `INT EFh`, `AX=0004h`, and then the palette.
+2. Give the BIOS a routine to call in each frame: `INT EFh`, `AH=0Fh`, `ES:BX` = its address.
+3. Turn on interlacing with `INT EEh`, `AX=0604h`.
+
+The routine gets a status word in `AX`. Bit 8 says which lines come next:
+
+```asm
+frame:  push    ax
+        test    ax,100h
+        mov     ax,4210h        ; bit 8 is 0: show the odd lines next
+        jz      .show
+        inc     ax              ; 4211h: show the even lines
+.show:  int     0EEh
+        pop     ax
+        retf
+```
+
+| Lines | Segment | Offset of line `y` |
+| :--- | :--- | :--- |
+| Even: 0, 2, 4 … 398 | `B800h` | `y / 2 × 160` |
+| Odd: 1, 3, 5 … 399 | `A800h` | `(y - 1) / 2 × 160` |
+
+- **Before you leave:** take the routine away with `AH=0Fh` and `ES:BX` = `0:0`, and call `INT EEh` with `AX=0600h`. Then set the next mode.
+- **The graphics chip** draws into one half at a time. Choose it with `INT EFh`, `AH=04h`: `CX=160`, `DX=200`, `ES:BX` = `B800h:0` or `A800h:0`.
+- **Is it a Mindset II?** Call `INT EEh` with `AX=4000h`. BIOS 2.10 answers `0A02h`, and BIOS 1.07 leaves `AX` alone.
+- **How it works:** `INT EEh`, `AH=42h` makes the BIOS write 0 or 1 to port `8200h` in its next display interrupt. With 1 the display reads from `B0000h` to `BFFFFh`, as usual. With 0 it reads 64 KB lower.
+- `B000h` and `A000h` are free, 32 KB each. They should do for a second picture. We did not try that.
+- Mode 2 with the same routine gives 320×400 with 16 colors. PC Paintbrush has a driver for it. We did not run it.
+
+We found this in PC Paintbrush II for the Mindset and in the code of BIOS 2.10. Our [GEM driver](../tools/guides/pc-programs.md#screen-driver-for-gem) uses it too, and is a complete example. Mindset_Rust 0.1.6 does not know port `8200h` and always shows the even lines. With the port added to a copy of the emulator, PC Paintbrush and GEM both showed all 400 lines. The emulator's source has had the port since 30 December 2026, so a later version should show the mode. **Nobody has checked it on a real Mindset II.**
 
 ### IBM PC Compatible Modes (`INT 10h`)
 

@@ -43,7 +43,7 @@ On the Mindset I (`M1001`), 32 KB of VRAM meant that:
 - `640 × 400` was restricted to **2 colors** (1 bpp).
 
 On the Mindset II, **128 KB of VRAM** provides two 64 KB frame buffer banks, enabling:
-- **Primary Resolution of `640 × 400` in 4 colors (2 bpp), double-buffered** (`640 × 400 × 2 bits = 64,000` bytes per frame × 2 buffers = `128,000` bytes).
+- **Primary Resolution of `640 × 400` in 4 colors (2 bpp), double-buffered** (`640 × 400 × 2 bits = 64,000` bytes per frame × 2 buffers = `128,000` bytes). It has no mode number: see [how a program sets it](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii).
 - Smooth, flicker-free **rolling titles, anti-aliased/higher-detail fonts, and real-time animation** in applications such as *Video Titler II*, *Video Animator*, *Chalkboard II*, and *PC Paintbrush II*.
 - As noted in Entropy Engineering's *Video Titler* addendum (April 1988), the 32 KB vs. 128 KB VRAM and 256 KB vs. 512 KB RAM differences directly impact **screen resolution, simultaneous colors, font complexity, and smooth rolling** between Mindset I and Mindset II.
 

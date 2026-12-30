@@ -4959,7 +4959,8 @@ class MouseDriver(unittest.TestCase):
 
 class GemCpu(SmallCpu):
     """The processor above with what gemdrv.asm needs on top, and a BIOS that knows a few calls of INT EFh."""
-    SEG, SCREEN = 0x2000, 0x8000
+    SEG, SCREEN, ODD = 0x2000, 0x9000, 0x8000                   # ODD: the odd lines of the Mindset II's 640x400 mode
+    second = True                                               # BIOS 2.10
     JUMPS = {"js": lambda r: r["sf"], "jns": lambda r: not r["sf"], "jl": lambda r: r["sf"] != r["of"],
              "jg": lambda r: not r["zf"] and r["sf"] == r["of"], "jbe": lambda r: r["cf"] or r["zf"]}
 
@@ -4968,6 +4969,7 @@ class GemCpu(SmallCpu):
         self.mem[self.SEG * 16:self.SEG * 16 + len(image) - 32] = image[32:]
         self.mem[0xF8100:0xF810E] = bytes.fromhex("26C706BC03200026C706BE0300F0")   # its INT EFh is at F000:0020
         self.calls, self.told, self.keys, self.handler, self.ws, self.code = [], [], [], None, 0, {}
+        self.system, self.target = [], self.SCREEN
         for n in range(256):                                    # characters: the same byte on all 8 lines
             self.mem[0xF9000 + 8 * n:0xF9008 + 8 * n] = bytes([n]) * 8
 
@@ -5001,9 +5003,9 @@ class GemCpu(SmallCpu):
             self.step()
         raise AssertionError("it does not end")
 
-    def frame(self):
+    def frame(self, status=0):
         """What the BIOS does 60 times a second."""
-        self.r.update(cs=self.handler[0], ip=self.handler[1], ds=0x1111, es=0x2222, ss=0x5000, sp=0x900)
+        self.r.update(cs=self.handler[0], ip=self.handler[1], ds=0x1111, es=0x2222, ss=0x5000, sp=0x900, ax=status)
         before = {k: v for k, v in self.r.items() if k not in ("cs", "ip", "cf", "zf", "sf", "of")}
         self.go()
         assert all(self.r[k] == v for k, v in before.items())
@@ -5017,8 +5019,14 @@ class GemCpu(SmallCpu):
         elif vector == 0x16:
             r["ax"] = 0 if ah == 2 else self.keys.pop(0) if not ah else self.keys[0] if self.keys else 0
             r["zf"] = int(ah == 1 and not r["ax"])
+        elif vector == 0xEE and ah in (6, 0x40, 0x42):
+            self.system.append(r["ax"])
+            if ah == 0x40 and self.second:
+                r["ax"] = 0x0A02
         else:
             super().service(vector)
+            if self.ended:
+                raise EOFError
 
     def bios(self):
         r, ah = self.r, self.r["ax"] >> 8
@@ -5029,6 +5037,9 @@ class GemCpu(SmallCpu):
             self.handler = (r["es"], r["bx"]) if r["es"] else None
         elif ah == 0x25:
             r["es"], r["si"], r["di"] = 0xF000, 0x9000, 0x9400
+        elif ah == 4:
+            assert (r["cx"], r["dx"], r["bx"]) == (160, 200, 0)
+            self.target = r["es"]
         elif ah == 0:
             self.row, self.depth = (160, 4) if r["ax"] == 2 else (160, 2) if r["ax"] == 4 else (80, 1)
         elif ah == 8:
@@ -5040,7 +5051,7 @@ class GemCpu(SmallCpu):
         assert mask == 0xFFFF and flags in (0, 3, 12)
         depth, all_bits = self.depth, (1 << self.depth) - 1
         for line in range(height)[::-1 if flags & 3 else 1]:
-            here, there = segment * 16 + offset + (sy + line) * row, self.SCREEN * 16 + (y + line) * self.row
+            here, there = segment * 16 + offset + (sy + line) * row, self.target * 16 + (y + line) * self.row
             for n in range(width)[::-1 if flags & 12 else 1]:
                 a, b = (sx + n) * depth, (x + n) * depth
                 value = self.mem[here + a // 8] >> 8 - depth - a % 8 & all_bits
@@ -5153,7 +5164,8 @@ class GemCpu(SmallCpu):
 class GemDriver(unittest.TestCase):
     """gemdrv.asm itself, all versions, run by the small processor above."""
     BUILDS = {"color": ("LINES=200", 640, 200, 2, 4), "high": ("LINES=400", 640, 400, 1, 6),
-              "16": ("WIDTH=320", 320, 200, 4, 2)}             # option, width, lines, bits for a pixel, mode
+              "16": ("WIDTH=320", 320, 200, 4, 2),
+              "second": ("LINES=400 DEEP=2", 640, 400, 2, 4)}  # options, width, lines, bits for a pixel, mode
 
     @classmethod
     def setUpClass(cls):
@@ -5161,7 +5173,7 @@ class GemDriver(unittest.TestCase):
         for name, (option, *_) in cls.BUILDS.items():
             with tempfile.TemporaryDirectory() as d:
                 path = os.path.join(d, "g.sys")
-                subprocess.run([ASSEMBLER, "-f", "bin", "-D", option,
+                subprocess.run([ASSEMBLER, "-f", "bin", *(a for o in option.split() for a in ("-D", o)),
                                 os.path.join(TOOLS, "examples", "gemdrv.asm"), "-o", path, "-l", path + ".lst"], check=True)
                 with open(path + ".lst") as f:
                     cls.listings[name] = f.read()
@@ -5175,7 +5187,10 @@ class GemDriver(unittest.TestCase):
 
     def pixel(self, name, x, y):
         cpu, (_, width, _, depth, _) = self.cpus[name], self.BUILDS[name]
-        byte = cpu.mem[cpu.SCREEN * 16 + (y * width + x) * depth // 8]
+        start = cpu.SCREEN
+        if name == "second":
+            start, y = cpu.ODD if y % 2 else start, y // 2
+        byte = cpu.mem[start * 16 + (y * width + x) * depth // 8]
         return byte >> 8 - depth - x * depth % 8 & (1 << depth) - 1
 
     def dots(self, name, x1, y1, x2, y2):
@@ -5191,7 +5206,7 @@ class GemDriver(unittest.TestCase):
             last, pages, moves, header = struct.unpack_from("<4H", image, 2)
             self.assertEqual((image[:2], moves, header), (b"MZ", 0, 2))
             self.assertEqual((pages - 1) * 512 + (last or 512), len(image))
-            self.assertLess(len(image), 33000)                  # GEM has little room on 256 KB; 38 KB still worked
+            self.assertLess(len(image), 34000)                  # GEM has little room on 256 KB; 38 KB still worked
 
     @unittest.skipUnless(ASSEMBLER and "yasm" in ASSEMBLER, "reads yasm's listing")
     def test_no_386_jumps(self):
@@ -5212,6 +5227,27 @@ class GemDriver(unittest.TestCase):
             cpu.vdi(2)
             self.assertIsNone(cpu.handler)
             self.assertIn((0x10, 3), cpu.calls)                 # the text mode from before
+
+    def test_two_halves(self):
+        """640x400 with 4 colors: one half of the lines in each frame, and only on a Mindset II."""
+        cpu = self.cpus["second"]
+        self.assertEqual(cpu.system, [0x4000, 0x0604])
+        cpu.system.clear()
+        cpu.frame()
+        cpu.frame(0x100)
+        cpu.vdi(2)
+        self.assertEqual(cpu.system, [0x4210, 0x4211, 0x0600])
+        for name, (image, *_) in self.started.items():
+            cpu = GemCpu(image)
+            cpu.second = False
+            if name == "second":
+                with self.assertRaises(EOFError):
+                    cpu.vdi(1, numbers=[1] * 10 + [2])
+                self.assertEqual((cpu.ended[0], cpu.calls), (0x4C01, []))
+                self.assertIn("needs a Mindset II", cpu.printed)
+            else:
+                self.assertTrue(cpu.vdi(1, numbers=[1] * 10 + [2])[0][8])
+                self.assertEqual(cpu.system, [])
 
     def test_no_bios(self):
         image = self.started["color"][0]
@@ -5235,12 +5271,15 @@ class GemDriver(unittest.TestCase):
             self.assertEqual(len(self.dots(name, 0, 0, 100, 60)), 11 * 4)
 
     def test_colors(self):
-        cpu = self.cpus["color"]
-        cpu.vdi(23, numbers=[1])
-        for color, value in ((0, 0), (1, 3), (2, 1), (3, 2)):
-            cpu.vdi(25, numbers=[color])
-            cpu.vdi(114, (8 * color, 40, 8 * color + 7, 41))
-            self.assertEqual(self.pixel("color", 8 * color, 40), value)
+        for name in ("color", "second"):
+            cpu = self.cpus[name]
+            cpu.vdi(23, numbers=[1])
+            for color, value in ((0, 0), (1, 3), (2, 1), (3, 2)):
+                cpu.vdi(25, numbers=[color])
+                cpu.vdi(114, (8 * color, 40, 8 * color + 7, 41))
+                for y in (40, 41):
+                    self.assertEqual(self.pixel(name, 8 * color, y), value)
+                    self.assertEqual(cpu.vdi(105, (8 * color, y))[1][:2], [value, color])
         cpu, seen = self.cpus["16"], set()
         cpu.vdi(23, numbers=[1])
         for color in range(16):
@@ -5360,7 +5399,9 @@ class GemDriver(unittest.TestCase):
                     cpu.vdi(109, (5, 3, right, bottom, 5 + dx, 3 + dy, right + dx, bottom + dy), [3],
                             pointers=(0, 0x4000, 0, 0x4000))
                     self.assertEqual({(x, y): self.pixel(name, x + dx, y + dy) for x, y in before}, before)
-                    self.assertEqual((0xEF, 0x800) in cpu.calls, chip)
+                    # On the Mindset II even lines cannot become odd ones there, if the places overlap
+                    self.assertEqual((0xEF, 0x800) in cpu.calls, chip and not (name == "second" and dy % 2))
+                    self.assertEqual(cpu.target, cpu.SCREEN)
 
     def test_copy_in_a_large_picture(self):
         """GEM Paint's page has 480x544 dots: up to 128 KB, more than one segment."""

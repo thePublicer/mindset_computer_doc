@@ -17,15 +17,16 @@ GEM's own first disk hangs on a Mindset, for two reasons:
 | **The wrong picture driver.** The text file `ASSIGN.SYS` names a driver that is not on that disk. GEM does not notice and calculates forever | Our [screen driver for the Mindset](../tools/guides/pc-programs.md#screen-driver-for-gem) |
 | **No mouse driver.** GEM's own drivers call `INT 33h`, where MS-DOS 2.11 has nothing | Our screen driver reads the mouse itself |
 
-There are three versions of our driver. Choose one:
+There are four versions of our driver. Choose one:
 
 | Driver | Screen | Good for |
 | :--- | :--- | :--- |
 | `MINDC200` | 640×200, 4 colors | A steady picture, and programs that use color |
 | `MINDM400` | 640×400, black and white | Twice as much in a window. The picture is interlaced, so it can flicker |
 | `MINDC320` | 320×200, 16 colors | Color. The desktop has a blue background, but only half as much fits across |
+| `MINDC400` | 640×400, 4 colors | **Only for a Mindset II.** The space of `MINDM400` and the colors of `MINDC200`. It can flicker too |
 
-With the first two, the desktop itself is black and white. With `MINDC320`, GEM's dialogs are wider than the screen and lose their edges.
+The desktop itself is black and white, except with `MINDC320`. There, GEM's dialogs are wider than the screen and lose their edges.
 
 How we found out is told in [Running PC Software](running-pc-software.md#an-example-gem).
 
@@ -57,8 +58,9 @@ For another version, change the `yasm` line, and use its name in the steps below
 
 | Version | Options and name |
 | :--- | :--- |
-| 640×400 | `-D LINES=400 examples/gemdrv.asm -o gem/MINDM400.SYS` |
+| 640×400, 2 colors | `-D LINES=400 examples/gemdrv.asm -o gem/MINDM400.SYS` |
 | 320×200 | `-D WIDTH=320 examples/gemdrv.asm -o gem/MINDC320.SYS` |
+| 640×400, 4 colors | `-D LINES=400 -D DEEP=2 examples/gemdrv.asm -o gem/MINDC400.SYS` |
 
 `DESKTOP.INF` tells GEM which drives and icons to show. `DESKFPY.INF` is the one for two floppy drives.
 
@@ -167,6 +169,7 @@ GEM Paint 1.0 is a separate program on its own disk. It works with our driver:
 | :--- | :--- |
 | `MINDC200`, `MINDM400` | Runs with 256 KB, but the page is smaller |
 | `MINDC320` | Needs more than 256 KB. With 256 KB, Paint goes back to the desktop. 384 KB is enough |
+| `MINDC400` | Tried with 512 KB, which every Mindset II has |
 
 **Take a driver built from the present source.** Older ones show plain blocks in place of colored patterns, and the tap spoils the picture.
 
@@ -177,6 +180,8 @@ GEM Paint 1.0 is a separate program on its own disk. It works with our driver:
 | It hangs before the desktop appears | `ASSIGN.SYS` names a driver that is not on the disk |
 | The Mindset restarts while the desktop loads | Too little memory. GEM does not check for that. With 256 KB, load nothing else before it, and prefer `MINDC200` |
 | "Drive B: is not responding" | The PC's CGA driver. Use ours |
+| "This screen driver needs a Mindset II" | `MINDC400` on an older Mindset. Take another driver |
+| `MINDC400` looks coarse, and letters have gaps | The emulator Mindset_Rust 0.1.6. It shows only half of the lines |
 | Windows hang over the right edge | `DESKTOP.INF` is for 640 dots. See the `sed` command in step 1 |
 | No *Calculator* in the *Desk* menu | Too little memory, or `CALCLOCK.ACC` is missing |
 | No pointer that moves | The mouse. The driver finds it in either socket |
@@ -223,6 +228,8 @@ In Mindset_Rust 0.1.3, with the Tandy edition and MS-DOS 2.11. BIOS 1.07 had 256
 | GEM Paint opens its picture `TIGER.IMG` | 2.10 | 2.10 | 2.10 |
 
 In GEM Paint, these also worked with `MINDC200` on 2.10: line, pencil, brush, spray, eraser, text, polygon, zoom, flipping a selected part, and saving a picture and opening it again. *Quit* came back to the desktop, tried with `MINDM400`. Printing, *To Output*, changing patterns, other fonts and `SNAPSHOT.ACC` were not tried. Paint was run in Mindset_Rust 0.1.6.
+
+**`MINDC400`** was tried on 30 December 2026, on BIOS 2.10. Mindset_Rust 0.1.6 shows only half of its lines, so we used a copy of the emulator with the [missing port](graphics-vdp-gcp.md#640400-with-4-colors-on-the-mindset-ii) added. These worked: both kinds of disk from step 2, desktop and menus, opening a disk, dragging a window, *Quit* and starting again, *Enter DOS Commands* and `EXIT`, and `MOUSE.COM` loaded too. GEM Paint drew shapes, filled one with red and opened `TIGER.IMG`. On BIOS 1.07 the driver gives its message and returns to MS-DOS.
 
 The calculator, clock and print spooler were in the *Desk* menu with 512 KB, and not with 256 KB. They were not opened. *Save Desktop* was not tried.
 
