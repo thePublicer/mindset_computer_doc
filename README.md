@@ -2,6 +2,8 @@
 
 Technical reference, hardware architecture, ROM BIOS API, software development guide, and preservation catalog for the **1984 Mindset Personal Computer** (Mindset Corporation, Sunnyvale, California).
 
+> **Hosted Site:** Browse the documentation, [Browser Tools](https://thepublicer.github.io/mindset_computer_doc/tools/start.html), and [Quick Reference Card](https://thepublicer.github.io/mindset_computer_doc/docs/quick-reference.html) at **[thepublicer.github.io/mindset_computer_doc](https://thepublicer.github.io/mindset_computer_doc/)**.
+
 ---
 
 ## Overview

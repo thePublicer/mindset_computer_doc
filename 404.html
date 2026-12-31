@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Not Found — 1984 Mindset Personal Computer</title>
+<style>
+:root {
+  --case: #e4e2db;
+  --panel: #f4f3ef;
+  --ink: #22252b;
+  --soft: #5d626c;
+  --line: #c3c0b6;
+  --accent: #a3126f;
+  --accent-hover: #820e58;
+  --on-accent: #fff;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --case: #1d1f24;
+    --panel: #282b32;
+    --ink: #eceae4;
+    --soft: #a9adb6;
+    --line: #444852;
+    --accent: #ff7fce;
+    --accent-hover: #ffa3dc;
+    --on-accent: #22101b;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--case);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, sans-serif;
+}
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 56px 16px;
+}
+.box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 28px 32px;
+}
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--soft);
+}
+h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  margin: 6px 0 10px;
+}
+p {
+  margin: 0 0 16px;
+  color: var(--soft);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.btn {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+.btn:hover { background: var(--accent-hover); }
+.pill {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--case);
+  color: var(--accent);
+  font-size: 14px;
+  text-decoration: none;
+}
+.pill:hover { border-color: var(--accent); }
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="box">
+    <span class="eyebrow">404 &middot; Bad Cartridge or Missing Page</span>
+    <h1>Page not found</h1>
+    <p>The page you requested does not exist on the 1984 Mindset Personal Computer documentation site. It may have moved, or a Markdown link may end in <code>.html</code> here.</p>
+    <div class="actions">
+      <a class="btn" href="/mindset_computer_doc/">Go to Mindset Home</a>
+      <a class="pill" href="/mindset_computer_doc/#docs">All Documentation</a>
+      <a class="pill" href="/mindset_computer_doc/tools/start.html">Browser Tools</a>
+      <a class="pill" href="/mindset_computer_doc/docs/quick-reference.html">Quick Reference Card</a>
+      <a class="pill" href="https://github.com/thePublicer/mindset_computer_doc">GitHub Repository</a>
+    </div>
+  </div>
+</main>
+</body>
+</html>
