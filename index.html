@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1984 Mindset Personal Computer — Documentation &amp; Tools</title>
+<meta name="description" content="Technical documentation, browser tools, printable quick reference card, and real-hardware test disk for the 1984 Mindset Personal Computer (M1001 &amp; Mindset II).">
+<style>
+:root {
+  --case: #e4e2db;
+  --panel: #f4f3ef;
+  --ink: #22252b;
+  --soft: #5d626c;
+  --line: #c3c0b6;
+  --accent: #a3126f;
+  --accent-hover: #820e58;
+  --on-accent: #fff;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --case: #1d1f24;
+    --panel: #282b32;
+    --ink: #eceae4;
+    --soft: #a9adb6;
+    --line: #444852;
+    --accent: #ff7fce;
+    --accent-hover: #ffa3dc;
+    --on-accent: #22101b;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--case);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, sans-serif;
+}
+main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 32px 16px 56px;
+}
+header {
+  margin-bottom: 24px;
+}
+h1 {
+  font-size: 32px;
+  line-height: 1.18;
+  margin: 0 0 8px;
+  letter-spacing: -.015em;
+}
+h2 {
+  font-size: 22px;
+  line-height: 1.3;
+  margin: 0 0 6px;
+}
+h3 {
+  font-size: 17px;
+  line-height: 1.3;
+  margin: 0;
+}
+p { margin: 0; }
+.soft { color: var(--soft); }
+a { color: var(--accent); }
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+section {
+  scroll-margin-top: 16px;
+  margin-top: 40px;
+}
+.topnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.topnav a,
+.pill-nav a {
+  padding: 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  text-decoration: none;
+  font-size: 14px;
+}
+.topnav a:hover,
+.pill-nav a:hover {
+  border-color: var(--accent);
+}
+.pill-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 24px;
+}
+
+/* Primary feature cards */
+.featured {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.card:hover {
+  border-color: var(--accent);
+}
+.card .eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--soft);
+}
+.card p {
+  font-size: 14px;
+}
+.card-actions {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.btn {
+  display: inline-block;
+  text-align: center;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+.btn:hover {
+  background: var(--accent-hover);
+}
+.sublinks {
+  font-size: 13px;
+  color: var(--soft);
+  line-height: 1.5;
+}
+.sublinks a {
+  text-decoration: none;
+}
+.sublinks a:hover {
+  text-decoration: underline;
+}
+
+/* Quick start tasks */
+.task-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.task {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 14px;
+}
+.task strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+/* Documentation groups */
+.doc-group {
+  margin-top: 24px;
+  scroll-margin-top: 16px;
+}
+.doc-group-header {
+  margin-bottom: 10px;
+}
+.doc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.doc-list li {
+  display: grid;
+  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
+  gap: 6px 18px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.doc-list li:first-child {
+  border-top: 0;
+}
+.doc-list a {
+  font-weight: 600;
+  text-decoration: none;
+}
+.doc-list a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 640px) {
+  .doc-list li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+/* Hardware specs summary */
+dl.specs {
+  margin: 14px 0 0;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 14px;
+}
+dl.specs dt { font-weight: 600; }
+dl.specs dd { margin: 0; }
+@media (max-width: 560px) {
+  dl.specs { grid-template-columns: 1fr; gap: 2px; }
+  dl.specs dd { margin-bottom: 10px; }
+}
+
+code {
+  font: 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--case);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+footer {
+  margin-top: 48px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--soft);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+footer a {
+  text-decoration: none;
+}
+footer a:hover {
+  text-decoration: underline;
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>1984 Mindset Personal Computer</h1>
+    <p class="soft">Technical documentation, browser tools, printable quick reference card, and real-hardware test disk for the Mindset M1001 and Mindset II.</p>
+    <nav class="topnav" aria-label="Primary navigation">
+      <a href="tools/start.html">Browser Tools</a>
+      <a href="docs/quick-reference.html">Quick Reference Card</a>
+      <a href="#docs">All Documentation</a>
+      <a href="#specs">Specs</a>
+      <a href="https://github.com/thePublicer/mindset_computer_doc">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="featured" aria-label="Featured resources">
+    <div class="card">
+      <span class="eyebrow">Run in your browser</span>
+      <h3>Browser Tools</h3>
+      <p>Draw sprites, fonts and levels, convert pictures, compose sound, write BASIC, check PC programs, build cartridges and disks, or run the Mindset Emulator. Your files stay on your computer.</p>
+      <div class="card-actions">
+        <a class="btn" href="tools/start.html">Open Browser Tools</a>
+        <div class="sublinks">
+          Quick links:
+          <a href="tools/emulator.html">Emulator</a> ·
+          <a href="tools/pictures.html">Pictures</a> ·
+          <a href="tools/playground.html">Sound</a> ·
+          <a href="tools/pcchecker.html">PC Checker</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">Two pages to print</span>
+      <h3>Quick Reference Card</h3>
+      <p>The most used Mindset facts on two printable pages: screen modes, 9-bit color palette, <code>INT EFh</code> &amp; <code>INT EEh</code> BIOS calls, I/O ports, memory map, and BASIC statements.</p>
+      <div class="card-actions">
+        <a class="btn" href="docs/quick-reference.html">Open Quick Reference</a>
+        <div class="sublinks">
+          Also see:
+          <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/memory-and-ports.md">Memory &amp; Ports</a> ·
+          <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/specifications.md">Full Specs</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">Real hardware testing</span>
+      <h3>Test Disk Download</h3>
+      <p>Own a real Mindset? Write this 360 KB floppy image (<code>test-disk-9</code>), press six keys, and send back the results to help answer our open hardware questions.</p>
+      <div class="card-actions">
+        <a class="btn" href="https://github.com/thePublicer/mindset_computer_doc/releases/download/test-disk-9/test.img">Download test.img</a>
+        <div class="sublinks">
+          <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/help-us-test.md">Help Us Test (30 min)</a> ·
+          <a href="tools/results.html">Result Reader</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">50+ guides &amp; references</span>
+      <h3>Documentation</h3>
+      <p>From beginner walkthroughs and BASIC games to C and assembly programming, VDP/GCP blitter internals, BIOS reference, Mindset II differences, and hardware repair.</p>
+      <div class="card-actions">
+        <a class="btn" href="#docs">Browse Documentation</a>
+        <div class="sublinks">
+          <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/README.md">View README on GitHub</a> ·
+          <a href="https://github.com/thePublicer/mindset_computer_doc/releases/tag/games-1.0">3 New Games</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="start">
+    <h2>Start here</h2>
+    <p class="soft">Jump straight to what you want to do.</p>
+    <div class="task-grid">
+      <div class="task">
+        <strong>New to the Mindset?</strong>
+        <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/first-steps.md">First Steps</a> — play three games, draw a sprite, add a tune, and build a cartridge.
+      </div>
+      <div class="task">
+        <strong>Play three new Mindset games</strong>
+        <a href="https://github.com/thePublicer/mindset_computer_doc/releases/tag/games-1.0">Games 1.0 Release</a> — downloadable cartridge and floppy images ready to run.
+      </div>
+      <div class="task">
+        <strong>Try it without owning one</strong>
+        <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/emulator-guide.md">Emulator Guide</a> — Mindset_Rust, MiSTer FPGA, MAME, and the <a href="tools/emulator.html">browser emulator</a>.
+      </div>
+      <div class="task">
+        <strong>Found or bought a Mindset?</strong>
+        <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/found-a-mindset.md">You Found a Mindset</a> — inspect it safely, check power, save disks, and see what is rare.
+      </div>
+      <div class="task">
+        <strong>Run an IBM PC program</strong>
+        Check it in <a href="tools/pcchecker.html">PC Program Checker</a>, then read <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/running-pc-software.md">Running PC Software</a>.
+      </div>
+      <div class="task">
+        <strong>Something is not working?</strong>
+        <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/troubleshooting.md">Troubleshooting</a> and the <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/repair-guide.md">Repair Guide</a> (with <a href="tools/chipfinder.html">Chip Finder</a>).
+      </div>
+    </div>
+  </section>
+
+  <section id="docs">
+    <h2>All Documentation</h2>
+    <p class="soft">Organized into seven groups, matching the repository <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/README.md">README</a>. Guides open on GitHub.</p>
+
+    <nav class="pill-nav" aria-label="Documentation groups">
+      <a href="#use-it">Use it</a>
+      <a href="#program-in-basic">Program in BASIC</a>
+      <a href="#program-in-c-and-assembly">Program in C &amp; assembly</a>
+      <a href="#tools-music-and-printing">Tools, music &amp; printing</a>
+      <a href="#hardware-and-bios">Hardware &amp; BIOS</a>
+      <a href="#own-repair-and-build">Own, repair &amp; build</a>
+      <a href="#help-us">Help us</a>
+    </nav>
+
+    <div class="doc-group" id="use-it">
+      <div class="doc-group-header">
+        <h3>Use it</h3>
+        <p class="soft">Running programs, in an emulator or on the real machine.</p>
+      </div>
+      <ul class="doc-list">
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/first-steps.md">First Steps</a><span>For beginners: set up the emulator, play three games, draw a sprite, add a tune and make a cartridge, all without commands.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/emulator-guide.md">Emulator Guide</a><span>Mindset_Rust, the MiSTer core and MAME side by side: what each can run, how to set it up, the keys, and what is wrong with it.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/running-pc-software.md">Running PC Software</a><span>A start-up disk for PC programs, checking, starting, and finding out why one hangs.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/pc-compatibility.md">PC Compatibility Guide</a><span>Which IBM PC programs run and why others fail, what to try, and how to write a program that works on both.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/tested-programs.md">Tested PC Programs</a><span>About 100 IBM PC programs started on an emulated Mindset: which work, which do not, and why.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/gem-guide.md">GEM on the Mindset</a><span>A desktop with windows and a mouse: making the disk for GEM 1.2, using it, and what to do when it hangs.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/software-catalog.md">Software Catalog</a><span>Programs made for the Mindset, with their 1986 prices, and which copies still start. Also what owners reported about PC programs in 1985.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/troubleshooting.md">Troubleshooting</a><span>From what you see on the screen to the page that helps: starting, picture, disks, keyboard, sound, PC programs, cables and emulators.</span></li>
+      </ul>
+    </div>
+
+    <div class="doc-group" id="program-in-basic">
+      <div class="doc-group-header">
+        <h3>Program in BASIC</h3>
+        <p class="soft">The easiest way to begin, in the Mindset's own GW-BASIC.</p>
+      </div>
+      <ul class="doc-list">
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/basic-start.md">Start Here: BASIC</a><span>All guides, tools and disks for the Mindset's own BASIC, and in which order to use them.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/basic-game.md">Your First BASIC Game</a><span>The easiest start: a ball game in the Mindset's own BASIC, in five steps, written in the browser.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/second-basic-game.md">Your Second BASIC Game</a><span>A dragon, three bats, music and a best score on the disk, and how to keep BASIC fast.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/third-basic-game.md">Your Third BASIC Game</a><span>A swarm of bugs, shots and explosions: ten fast sprites in about 80 lines of BASIC.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/basic-scrolling.md">Scrolling Levels in BASIC</a><span>A level much larger than the screen that scrolls with one line of BASIC, with sprites on top.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/fourth-basic-game.md">Your Fourth BASIC Game</a><span>A submarine in a cave six screens long: a level that scrolls, pearls and jellyfish in it, in about 100 lines of BASIC.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/basic-cookbook.md">BASIC Cookbook</a><span>Short BASIC programs to copy: a menu, big letters, your own colors, scrolling hills, sound effects, a high-score table.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/basic-guide.md">Mindset BASIC Guide</a><span>The Mindset's own GW-BASIC: sprites that move by themselves, collisions, four-voice sound and joystick, with short programs to type in and a small game.</span></li>
+      </ul>
+    </div>
+
+    <div class="doc-group" id="program-in-c-and-assembly">
+      <div class="doc-group-header">
+        <h3>Program in C and assembly</h3>
+        <p class="soft">Faster games and programs, up to a finished cartridge.</p>
+      </div>
+      <ul class="doc-list">
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/first-game.md">Your First Game</a><span>Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/second-game.md">Your Second Game</a><span>The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/third-game.md">Your Third Game</a><span>A scrolling game made with the browser tools: a moving reef, animated sprites, your own letters, music and effects together, and finding late frames.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/bios-cookbook.md">BIOS Cookbook</a><span>16 short examples in assembly to copy into your own program: boxes, lines, circles, text, sprites, collisions, mouse, joystick, sound, clock, cable and RAM cartridge.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/c-starter-kit.md">C Starter Kit</a><span>A small C library for graphics, sprites, sound, keyboard and joystick, with an example game to change into your own.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/c-cookbook.md">C Cookbook</a><span>The same 16 examples as whole C programs for the C Starter Kit.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/programming-guide.md">Programming Guide (C &amp; Assembly)</a><span>Developing with OpenWatcom C, <code>mindset-c</code>, and <code>mindset-examples</code>: mode setup, dual TV/Monitor palette words, hardware blitting, VBlank handlers, and pitfalls.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/sprites-and-pointer.md">Sprites and the Mouse Pointer</a><span>The Mindset has no hardware sprites. How to move pictures and a mouse pointer over a background without flicker.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/gem-programming.md">GEM Programming</a><span>A program with a menu, a window and a mouse for GEM, as a complete example in assembly, and every GEM call it uses.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/graphics-speed.md">Graphics Speed Guide</a><span>How long each graphics call takes in every mode, how many sprites fit into a frame, and how to make a game faster.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/processor-speed.md">Processor Speed Guide</a><span>How many clocks each kind of instruction takes, how fast memory and the screen can be copied, and tips for faster code.</span></li>
+      </ul>
+    </div>
+
+    <div class="doc-group" id="tools-music-and-printing">
+      <div class="doc-group-header">
+        <h3>Tools, music and printing</h3>
+        <p class="soft">For every language.</p>
+      </div>
+      <ul class="doc-list">
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/tools/README.md">Tools</a><span>More than 30 tools for sound, graphics, levels, disks, the serial cable, cartridges, debugging, PC programs, the BIOS and hardware tests.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/developer-workflow.md">Developer Workflow</a><span>From an idea to a cartridge: which tool to use when, with a build script, the emulator, the debugger, the serial cable, RAM cartridges and EPROMs.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/music-guide.md">Music Guide</a><span>Get music out of a Mindset: a tune in BASIC, a MIDI file, music in a game, six or twelve voices, and the notes of a game back as MIDI.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/printing-guide.md">Printing Guide</a><span>Print text and pictures from MS-DOS, BASIC, C and assembly, the printer codes, and pages without a printer in the emulator or your browser.</span></li>
+      </ul>
+    </div>
+
+    <div class="doc-group" id="hardware-and-bios">
+      <div class="doc-group-header">
+        <h3>Hardware and BIOS</h3>
+        <p class="soft">How the machine works, for looking things up.</p>
+      </div>
+      <ul class="doc-list">
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/specifications.md">Full Specifications</a><span>Size, weight, power, processors, memory, graphics, sound, disks, connectors, modules and prices in one place, with the source of each number.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/hardware-architecture.md">Hardware Architecture</a><span>System block diagram, clocks, Intel 80186 CPU &amp; Integrated PCB, complete memory map, I/O port map, IRQ/DMA routing, and IBM PC hardware I/O trap.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/memory-and-ports.md">Memory and Port Map</a><span>Every address on one page: memory, the BIOS data at <code>0040h</code>, all ports, and the hardware interrupts.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/schematics.md">Reading the Schematics</a><span>Mindset's own circuit drawings: what each sheet shows, and what they tell about ports, interrupts, clocks and the module connector.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/chips.md">Every Chip and What It Does</a><span>211 chips and other parts of the main board, Expansion Unit, keyboards and modules, what goes wrong without each, and which to suspect first.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/graphics-vdp-gcp.md">Graphics Subsystem (VDP &amp; GCP)</a><span>Video Display Processor, Graphics Co-Processor blitter, native &amp; IBM display modes, VRAM layout, 9-bit TV / RGBI Monitor palette, genlock, and 14-word blit packets.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/graphics-packed-pixel.md">Packed-Pixel ("Chunky") Graphics</a><span>Deep dive into Mindset's MSB-first packed-pixel (1/2/4/8 bpp) memory layout, x86/VDP word endianness, single-pass GCP blitting, and why Mindset chose packed pixels over bitplanes.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/sound-processor.md">Sound Subsystem (CSP &amp; Stereo)</a><span>On-board Custom Sound Processor (<code>i8042</code> @ 12 MHz), optional Stereo Sound Module, 4 synthesis modes, 26-register map, multiplying DAC, and <code>INT EEh</code> sound API.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/peripherals-and-storage.md">Peripherals, MCUs &amp; Storage</a><span>System <code>i8042</code> MCU (NVRAM/RTC), Keyboard <code>i8749</code> MCU (mouse, joystick), <code>i8272A</code> floppy controller, SASI hard disk, RS-232, cartridges, and rear modules.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/mindset-ii.md">Mindset II (M1000II / M1500)</a><span>Complete Mindset II documentation and side-by-side comparison with Mindset I (M1001): 512 KB RAM cartridge, 128 KB VRAM, 40 KB BIOS v2.10, analog RGB, and genlock.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/bios-reference.md">ROM BIOS Reference</a><span>Interrupt Vector Table, IBM PC compatibility, complete <code>INT EFh</code> Graphics API, complete <code>INT EEh</code> System/RTC/Cart/Sound/RS-232 API, System Configuration screen, and POST errors.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/bios-walkthrough.md">BIOS Walkthrough</a><span>What happens from power-on to the DOS prompt, step by step: self-tests, module detection, boot order, and how BIOS 1.07 and 2.10 differ.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/accuracy-test.md">Accuracy Test</a><span>A program that checks whether an emulator or FPGA core behaves exactly like a Mindset: every test, where its answer comes from, and the results so far.</span></li>
+      </ul>
+    </div>
+
+    <div class="doc-group" id="own-repair-and-build">
+      <div class="doc-group-header">
+        <h3>Own, repair and build</h3>
+        <p class="soft">For owners of a real Mindset, its disks and its cartridges.</p>
+      </div>
+      <ul class="doc-list">
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/found-a-mindset.md">You Found a Mindset</a><span>Start here with an old machine: look inside, check the power supply, first start, save the disks, test it, and which finds are rare.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/repair-guide.md">Repair Guide</a><span>What to check when a Mindset does not start: voltages, what each error message means, which chip to suspect, and how to find a bad memory chip.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/power-supply.md">Replacing the Power Supply</a><span>What it has to deliver, which modern ones could do it, and how to test one safely.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/replacement-keyboard.md">A Replacement Keyboard</a><span>Use a PS/2 keyboard and mouse with an Arduino. Without a keyboard, a Mindset cannot be switched on.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/mouse-and-joystick.md">A Mouse or Joystick</a><span>The sockets of the keyboard, a PS/2 mouse with an Arduino, and how to wire a joystick.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/modern-screens-and-drives.md">Modern Screens and Drives</a><span>HDMI converters and other screens, USB floppy emulators, and the plugs they need.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/floppy-preservation.md">Floppy Preservation Guide</a><span>How to copy old Mindset disks before they fail: reading, checking, damaged and copy-protected disks, merging bad copies, and writing back to real floppies.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/resources-and-preservation.md">Resources, ROMs &amp; Preservation</a><span>MAME &amp; <code>Mindset_MiSTer</code> ROM set (<code>boot.rom</code> assembly &amp; CRC32s), complete Bitsavers <code>/pdf/mindset/</code> archive catalog, and community repositories.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/cartridge-guide.md">Cartridge Maker's Guide</a><span>How to build a real cartridge: the 44-contact connector, which chips to use, battery-backed memory, board size, and troubleshooting.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/module-guide.md">Module Maker's Guide</a><span>How to build your own plug-in module: the 36-pin connector, module IDs, ports, interrupts, and an example with lights and buttons.</span></li>
+      </ul>
+    </div>
+
+    <div class="doc-group" id="help-us">
+      <div class="doc-group-header">
+        <h3>Help us</h3>
+        <p class="soft">We have never tried anything on a real Mindset. You could be the first.</p>
+      </div>
+      <ul class="doc-list">
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/help-us-test.md">Help Us Test</a><span>One short page for owners of a Mindset: download a disk, press six keys, send us the results.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/real-mindset-testing.md">Testing on a Real Mindset</a><span>For owners of a Mindset: how to try the tools on the real machine, step by step from harmless to risky, and what to report.</span></li>
+        <li><a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/open-questions.md">What We Still Don't Know</a><span>Every open question about the Mindset, what we have so far, and which test or measurement would answer it.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="specs">
+    <h2>Hardware at a glance (M1001)</h2>
+    <p class="soft">Released May 2, 1984. Styled by Robert Brunner (in MoMA's permanent collection). See <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/specifications.md">Full Specifications</a> and <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/docs/mindset-ii.md">Mindset II</a>.</p>
+    <dl class="specs">
+      <dt>CPU</dt>
+      <dd>Intel 80186 @ 6.000 MHz (integrated PIC, 3 timers, 2-channel DMA)</dd>
+      <dt>System RAM</dt>
+      <dd>32 KB on-board; expandable to 256 KB via Expansion Unit (up to 384 KB; 512 KB on Mindset II)</dd>
+      <dt>Graphics (VDP + GCP)</dt>
+      <dd>32 KB dual-ported VRAM (128 KB on Mindset II), hardware BitBLT blitter, 320&times;200 in 16 colors from a 512-color palette or 640&times;400 interlaced, IBM CGA compatibility, optional NTSC genlock</dd>
+      <dt>Sound (CSP)</dt>
+      <dd>Intel <code>i8042</code> @ 12 MHz + 8-bit multiplying DAC (4-voice music, 3-voice SFX/noise, 6-voice max, or direct DAC); up to 12 voices with Stereo Sound Module</dd>
+      <dt>Storage &amp; Expansion</dt>
+      <dd>Dual front ROM/NVRAM cartridge bays (up to 128 KB each), 1–2 &times; 5.25&Prime; 360 KB floppies, up to 6 rear I/O module slots (RS-232, Printer, Modem, Stereo Sound, SASI Hard Disk)</dd>
+      <dt>Operating System</dt>
+      <dd>MS-DOS 2.0 (Mindset OEM) &amp; Mindset GW-BASIC</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <span>1984 Mindset Personal Computer Documentation</span>
+    <span>
+      <a href="https://github.com/thePublicer/mindset_computer_doc">Repository</a> ·
+      <a href="tools/start.html">Browser Tools</a> ·
+      <a href="docs/quick-reference.html">Quick Reference</a> ·
+      <a href="https://github.com/thePublicer/mindset_computer_doc/releases">Releases</a> ·
+      <a href="https://github.com/thePublicer/mindset_computer_doc/issues">Issues</a>
+    </span>
+  </footer>
+</main>
+</body>
+</html>
