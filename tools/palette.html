@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindset Palette &amp; Genlock Word Calculator</title>
+<style>
+:root { --case: #e4e2db; --panel: #f4f3ef; --ink: #22252b; --soft: #5d626c; --line: #c3c0b6;
+  --accent: #a3126f; --on-accent: #fff; --screen: #0a0d14; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --case: #1d1f24; --panel: #282b32; --ink: #eceae4;
+  --soft: #a9adb6; --line: #444852; --accent: #ff7fce; --on-accent: #22101b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--case); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+p { margin: 0; } .soft { color: var(--soft); }
+.home { float: right; margin-left: 12px; font-size: 14px; } .home a { color: var(--accent); }
+a { color: var(--accent); }
+button, input, select { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; font-size: 14px; }
+button:hover { border-color: var(--accent); }
+button.main { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=text] { background: var(--case); border: 1px solid var(--line); border-radius: 5px; padding: 5px 8px; font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; }
+input[type=range] { accent-color: var(--accent); width: 100%; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+.panel { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 14px 16px 16px; margin-top: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 16px; margin-top: 16px; }
+.grid .panel { margin-top: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+
+/* 16-color palette strip */
+.strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+@media (max-width: 640px) { .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border: 2px solid var(--line); border-radius: 6px; background: var(--case); cursor: pointer; }
+.slot.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.slot .chip { width: 100%; height: 28px; border-radius: 4px; border: 1px solid var(--line); position: relative; overflow: hidden; }
+.slot .chip.trans { background-image: linear-gradient(45deg, #8884 25%, transparent 25%), linear-gradient(-45deg, #8884 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #8884 75%), linear-gradient(-45deg, transparent 75%, #8884 75%); background-size: 10px 10px; background-position: 0 0, 0 5px, 5px -5px, -5px 0; }
+.slot .chip.trans::after { content: ""; position: absolute; inset: 0; background: var(--swatch); opacity: .55; }
+.slot .chip:not(.trans) { background: var(--swatch); }
+.slot small { font: 12px ui-monospace, monospace; color: var(--soft); }
+.slot b { font-size: 12px; }
+
+/* Sliders */
+.sliders { display: grid; grid-template-columns: 64px 1fr 48px; gap: 8px 10px; align-items: center; margin: 10px 0 14px; }
+.sliders output { text-align: right; font: 14px ui-monospace, monospace; }
+
+/* Swatch previews */
+.previews { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.preview-box { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--case); }
+.preview-swatch { height: 64px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; position: relative; }
+.preview-swatch.key-clear {
+  background-image: linear-gradient(45deg, #7775 25%, transparent 25%), linear-gradient(-45deg, #7775 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #7775 75%), linear-gradient(-45deg, transparent 75%, #7775 75%);
+  background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.preview-swatch .badge { padding: 2px 7px; border-radius: 4px; background: rgba(0, 0, 0, .65); color: #fff; }
+.preview-cap { padding: 6px 8px; font-size: 12.5px; color: var(--soft); display: flex; justify-content: space-between; gap: 6px; }
+
+/* 16-bit interactive strip */
+.bits { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; margin-top: 8px; }
+@media (max-width: 640px) { .bits { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.bit { display: flex; flex-direction: column; align-items: center; padding: 5px 2px; border: 1px solid var(--line); border-radius: 5px; background: var(--case); cursor: pointer; font-size: 12px; }
+.bit[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.bit.reserved { opacity: .45; cursor: not-allowed; }
+.bit .bn { font-size: 10px; opacity: .75; }
+.bit .bl { font-weight: 700; font-size: 11px; }
+.bit .bv { font: 14px ui-monospace, monospace; }
+
+pre { margin: 8px 0 0; padding: 10px 12px; background: var(--case); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; overflow-x: auto; line-height: 1.45; }
+.hex-readout { font: 22px/1.2 ui-monospace, monospace; font-weight: 700; letter-spacing: .02em; }
+.copy-msg { font-size: 13px; color: var(--accent); min-height: 1.2em; }
+label.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="home"><a href="start.html" target="_blank">All tools</a> · <a href="../index.html">Home</a></p>
+  <h1>Mindset Palette &amp; Genlock Word Calculator</h1>
+  <p class="soft">Build and decode 16-bit Mindset palette words (<code>IRGB 00K BBB GGG RRR</code>) for TV / Analog RGB, TTL Monitor, and Genlock video overlay.</p>
+
+  <section class="panel" aria-label="16-color palette">
+    <div class="row" style="justify-content: space-between;">
+      <h2>16-Color Palette (Click a slot to edit)</h2>
+      <div class="row">
+        <button type="button" id="preset-std">Standard 16 colors</button>
+        <button type="button" id="preset-genlock">Genlock overlay (K=1 for 1–15)</button>
+        <button type="button" id="preset-clear-k">Clear all K bits</button>
+      </div>
+    </div>
+    <div class="strip" id="strip"></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-label="Color controls">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <h2>Slot <span id="slot-num">14</span> Controls</h2>
+        <div class="row">
+          <label for="hex-in" class="soft" style="font-size:13px">Hex:</label>
+          <input type="text" id="hex-in" size="7" maxlength="8" value="E03F" aria-label="Hex palette word" spellcheck="false">
+        </div>
+      </div>
+
+      <div class="previews">
+        <div class="preview-box">
+          <div class="preview-swatch" id="prev-tv"><span class="badge" id="prev-k-badge">K=0 Transparent</span></div>
+          <div class="preview-cap"><span>TV / Analog RGB</span><code id="prev-tv-hex">#FFFF00</code></div>
+        </div>
+        <div class="preview-box">
+          <div class="preview-swatch" id="prev-ttl"></div>
+          <div class="preview-cap"><span>TTL Monitor (RGBI)</span><code id="prev-ttl-hex">IRGB 1110</code></div>
+        </div>
+      </div>
+
+      <div class="sliders">
+        <label for="r-sl">Red (0–7)</label>
+        <input type="range" id="r-sl" min="0" max="7" value="7">
+        <output id="r-val">7</output>
+
+        <label for="g-sl">Green (0–7)</label>
+        <input type="range" id="g-sl" min="0" max="7" value="7">
+        <output id="g-val">7</output>
+
+        <label for="b-sl">Blue (0–7)</label>
+        <input type="range" id="b-sl" min="0" max="7" value="0">
+        <output id="b-val">0</output>
+      </div>
+
+      <div class="row" style="margin-bottom: 10px;">
+        <label class="chk"><input type="checkbox" id="k-chk"> <strong>Genlock Key bit (K = 1, opaque over external video)</strong></label>
+      </div>
+
+      <div class="row" style="margin-bottom: 8px;">
+        <span class="soft" style="font-size:13px; margin-right:4px">TTL Monitor:</span>
+        <label class="chk"><input type="checkbox" id="ttl-i"> I</label>
+        <label class="chk"><input type="checkbox" id="ttl-r"> R</label>
+        <label class="chk"><input type="checkbox" id="ttl-g"> G</label>
+        <label class="chk"><input type="checkbox" id="ttl-b"> B</label>
+        <label class="chk" style="margin-left:auto"><input type="checkbox" id="auto-ttl" checked> Auto-match RGB</label>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Word breakdown and export">
+      <div class="row" style="justify-content: space-between;">
+        <h2>Palette Word</h2>
+        <span class="hex-readout" id="word-hex">0xE03F</span>
+      </div>
+      <p class="soft" style="font-size:13px">Click any bit below to toggle it directly (bits 11–10 are always 0).</p>
+      <div class="bits" id="bits"></div>
+
+      <div class="row" style="margin-top: 14px; justify-content: space-between;">
+        <span style="font-weight:600; font-size:14px">Single-color snippets</span>
+        <span class="copy-msg" id="copy-msg" role="status"></span>
+      </div>
+      <pre id="single-out"></pre>
+      <div class="row" style="margin-top: 8px;">
+        <button type="button" class="main" id="copy-single">Copy single word</button>
+        <button type="button" id="copy-asm">Copy 16-color ASM</button>
+        <button type="button" id="copy-c">Copy 16-color C</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-label="Full 16-color table export">
+    <div class="row" style="justify-content: space-between;">
+      <h2>Full 16-Color Table (for <code>INT EFh / AH = 0Ah</code>)</h2>
+      <div class="row">
+        <button type="button" id="fmt-asm" aria-pressed="true">Assembly (NASM / YASM)</button>
+        <button type="button" id="fmt-c" aria-pressed="false">C (OpenWatcom)</button>
+      </div>
+    </div>
+    <pre id="table-out"></pre>
+  </section>
+</main>
+<script>
+(function () {
+  var LEVELS = [0, 36, 73, 109, 146, 182, 219, 255];
+  var TTL_RGB = [
+    '#000000', '#0000aa', '#00aa00', '#00aaaa',
+    '#aa0000', '#aa00aa', '#aa5500', '#aaaaaa',
+    '#555555', '#5555ff', '#55ff55', '#55ffff',
+    '#ff5555', '#ff55ff', '#ffff55', '#ffffff'
+  ];
+  var STANDARD = [
+    0x0000, 0x10C0, 0x2018, 0x30D8, 0x4003, 0x50C3, 0x601B, 0x70DB,
+    0x8049, 0x91C0, 0xA038, 0xB1F8, 0xC007, 0xD1C7, 0xE03F, 0xF1FF
+  ];
+  var BIT_LABELS = ['I', 'R', 'G', 'B', '0', '0', 'K', 'B2', 'B1', 'B0', 'G2', 'G1', 'G0', 'R2', 'R1', 'R0'];
+
+  var palette = STANDARD.slice();
+  var active = 14;
+  var tableFmt = 'asm';
+
+  var stripEl = document.getElementById('strip');
+  var bitsEl = document.getElementById('bits');
+  var slotNumEl = document.getElementById('slot-num');
+  var hexIn = document.getElementById('hex-in');
+  var wordHexEl = document.getElementById('word-hex');
+  var rSl = document.getElementById('r-sl'), gSl = document.getElementById('g-sl'), bSl = document.getElementById('b-sl');
+  var rVal = document.getElementById('r-val'), gVal = document.getElementById('g-val'), bVal = document.getElementById('b-val');
+  var kChk = document.getElementById('k-chk');
+  var ttlI = document.getElementById('ttl-i'), ttlR = document.getElementById('ttl-r'), ttlG = document.getElementById('ttl-g'), ttlB = document.getElementById('ttl-b');
+  var autoTtl = document.getElementById('auto-ttl');
+  var prevTv = document.getElementById('prev-tv'), prevTtl = document.getElementById('prev-ttl');
+  var prevKBadge = document.getElementById('prev-k-badge');
+  var prevTvHex = document.getElementById('prev-tv-hex'), prevTtlHex = document.getElementById('prev-ttl-hex');
+  var singleOut = document.getElementById('single-out'), tableOut = document.getElementById('table-out');
+  var copyMsg = document.getElementById('copy-msg');
+  var fmtAsmBtn = document.getElementById('fmt-asm'), fmtCBtn = document.getElementById('fmt-c');
+
+  function hex4(w) { return (w & 0xFFFF).toString(16).toUpperCase().padStart(4, '0'); }
+  function asmHex(w) {
+    var h = hex4(w);
+    return /^[A-F]/.test(h) ? ('0' + h + 'h') : (h + 'h');
+  }
+  function tvCss(w) {
+    var r = LEVELS[w & 7], g = LEVELS[(w >> 3) & 7], b = LEVELS[(w >> 6) & 7];
+    return '#' + [r, g, b].map(function (v) { return v.toString(16).toUpperCase().padStart(2, '0'); }).join('');
+  }
+  function nearestTtl(r, g, b) {
+    var best = 0, bestDist = 1e9;
+    var rr = LEVELS[r], gg = LEVELS[g], bb = LEVELS[b];
+    for (var i = 0; i < 16; i++) {
+      var c = TTL_RGB[i];
+      var cr = parseInt(c.slice(1, 3), 16), cg = parseInt(c.slice(3, 5), 16), cb = parseInt(c.slice(5, 7), 16);
+      var d = (rr - cr) * (rr - cr) + (gg - cg) * (gg - cg) + (bb - cb) * (bb - cb);
+      if (d < bestDist) { bestDist = d; best = i; }
+    }
+    return best;
+  }
+
+  function buildStrip() {
+    stripEl.innerHTML = '';
+    for (var i = 0; i < 16; i++) {
+      (function (idx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'slot' + (idx === active ? ' active' : '');
+        var w = palette[idx];
+        var k = (w >> 9) & 1;
+        var chip = document.createElement('div');
+        chip.className = 'chip' + (k ? '' : ' trans');
+        chip.style.setProperty('--swatch', tvCss(w));
+        var lbl = document.createElement('b');
+        lbl.textContent = idx + (k ? ' · K' : '');
+        var code = document.createElement('small');
+        code.textContent = hex4(w);
+        btn.appendChild(chip);
+        btn.appendChild(lbl);
+        btn.appendChild(code);
+        btn.addEventListener('click', function () { active = idx; render(); });
+        stripEl.appendChild(btn);
+      })(i);
+    }
+  }
+
+  function buildBits(w) {
+    bitsEl.innerHTML = '';
+    for (var b = 15; b >= 0; b--) {
+      (function (bit) {
+        var v = (w >> bit) & 1;
+        var reserved = (bit === 11 || bit === 10);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bit' + (reserved ? ' reserved' : '');
+        btn.setAttribute('aria-pressed', String(Boolean(v)));
+        btn.disabled = reserved;
+        btn.innerHTML = '<span class="bn">' + bit + '</span><span class="bl">' + BIT_LABELS[15 - bit] + '</span><span class="bv">' + v + '</span>';
+        if (!reserved) {
+          btn.addEventListener('click', function () {
+            if (bit >= 12) autoTtl.checked = false;
+            palette[active] = (palette[active] ^ (1 << bit)) & 0xF3FF;
+            render();
+          });
+        }
+        bitsEl.appendChild(btn);
+      })(b);
+    }
+  }
+
+  function formatAsmTable() {
+    var lines = ['        align   2', 'palette:'];
+    for (var i = 0; i < 16; i += 4) {
+      var chunk = [];
+      for (var j = i; j < i + 4; j++) chunk.push(asmHex(palette[j]));
+      lines.push('        dw      ' + chunk.join(', ') + '   ; colors ' + i + '..' + (i + 3));
+    }
+    lines.push('');
+    lines.push('; Load with BIOS INT EFh / AH=0Ah:');
+    lines.push(';   mov bx, palette | mov cx, 16 | xor dx, dx | mov ax, 0A00h | int 0EFh');
+    return lines.join('\n');
+  }
+
+  function formatCTable() {
+    var lines = ['static const unsigned short palette[16] = {'];
+    for (var i = 0; i < 16; i += 4) {
+      var chunk = [];
+      for (var j = i; j < i + 4; j++) chunk.push('0x' + hex4(palette[j]));
+      lines.push('    ' + chunk.join(', ') + (i < 12 ? ',' : '') + '  /* ' + i + '..' + (i + 3) + ' */');
+    }
+    lines.push('};');
+    return lines.join('\n');
+  }
+
+  function render() {
+    var w = palette[active] & 0xF3FF;
+    palette[active] = w;
+    var r = w & 7, g = (w >> 3) & 7, b = (w >> 6) & 7;
+    var k = (w >> 9) & 1;
+    var ttl = (w >> 12) & 15;
+
+    slotNumEl.textContent = String(active);
+    if (document.activeElement !== hexIn) hexIn.value = hex4(w);
+    wordHexEl.textContent = '0x' + hex4(w);
+
+    rSl.value = r; rVal.textContent = r;
+    gSl.value = g; gVal.textContent = g;
+    bSl.value = b; bVal.textContent = b;
+    kChk.checked = Boolean(k);
+
+    ttlI.checked = Boolean(ttl & 8);
+    ttlR.checked = Boolean(ttl & 4);
+    ttlG.checked = Boolean(ttl & 2);
+    ttlB.checked = Boolean(ttl & 1);
+
+    var tvColor = tvCss(w);
+    prevTv.style.backgroundColor = k ? tvColor : 'transparent';
+    prevTv.className = 'preview-swatch' + (k ? '' : ' key-clear');
+    prevTv.style.boxShadow = k ? 'none' : ('inset 0 0 0 999px ' + tvColor + '88');
+    prevKBadge.textContent = k ? 'K=1 Opaque' : 'K=0 Transparent';
+    prevTvHex.textContent = tvColor;
+
+    prevTtl.style.backgroundColor = TTL_RGB[ttl];
+    prevTtlHex.textContent = 'IRGB ' + ttl.toString(2).padStart(4, '0');
+
+    singleOut.textContent =
+      'Hex:      0x' + hex4(w) + '  (' + asmHex(w) + ')\n' +
+      'Assembly: color_' + active + ' dw ' + asmHex(w) + '   ; RGB=(' + r + ',' + g + ',' + b + ') K=' + k + ' TTL=' + ttl.toString(16).toUpperCase() + 'h\n' +
+      'C:        0x' + hex4(w) + 'u';
+
+    tableOut.textContent = (tableFmt === 'asm') ? formatAsmTable() : formatCTable();
+    buildStrip();
+    buildBits(w);
+  }
+
+  function updateFromControls() {
+    var r = Number(rSl.value) & 7;
+    var g = Number(gSl.value) & 7;
+    var b = Number(bSl.value) & 7;
+    var k = kChk.checked ? 1 : 0;
+    var ttl;
+    if (autoTtl.checked) {
+      ttl = nearestTtl(r, g, b);
+    } else {
+      ttl = (ttlI.checked ? 8 : 0) | (ttlR.checked ? 4 : 0) | (ttlG.checked ? 2 : 0) | (ttlB.checked ? 1 : 0);
+    }
+    palette[active] = ((ttl << 12) | (k << 9) | (b << 6) | (g << 3) | r) & 0xF3FF;
+    render();
+  }
+
+  [rSl, gSl, bSl, kChk, autoTtl].forEach(function (el) { el.addEventListener('input', updateFromControls); });
+  [ttlI, ttlR, ttlG, ttlB].forEach(function (el) {
+    el.addEventListener('change', function () {
+      autoTtl.checked = false;
+      updateFromControls();
+    });
+  });
+
+  hexIn.addEventListener('input', function () {
+    var clean = hexIn.value.trim().replace(/^0x/i, '').replace(/h$/i, '');
+    if (/^[0-9a-f]{1,4}$/i.test(clean)) {
+      palette[active] = parseInt(clean, 16) & 0xF3FF;
+      autoTtl.checked = false;
+      render();
+    }
+  });
+
+  document.getElementById('preset-std').addEventListener('click', function () {
+    palette = STANDARD.slice();
+    render();
+  });
+  document.getElementById('preset-genlock').addEventListener('click', function () {
+    palette = STANDARD.map(function (w, i) { return i === 0 ? (w & ~0x0200) : (w | 0x0200); });
+    render();
+  });
+  document.getElementById('preset-clear-k').addEventListener('click', function () {
+    palette = palette.map(function (w) { return w & ~0x0200; });
+    render();
+  });
+
+  fmtAsmBtn.addEventListener('click', function () {
+    tableFmt = 'asm';
+    fmtAsmBtn.setAttribute('aria-pressed', 'true');
+    fmtCBtn.setAttribute('aria-pressed', 'false');
+    render();
+  });
+  fmtCBtn.addEventListener('click', function () {
+    tableFmt = 'c';
+    fmtCBtn.setAttribute('aria-pressed', 'true');
+    fmtAsmBtn.setAttribute('aria-pressed', 'false');
+    render();
+  });
+
+  function copyText(text, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        copyMsg.textContent = 'Copied ' + label + '!';
+        setTimeout(function () { copyMsg.textContent = ''; }, 1800);
+      });
+    }
+  }
+  document.getElementById('copy-single').addEventListener('click', function () { copyText('0x' + hex4(palette[active]), '0x' + hex4(palette[active])); });
+  document.getElementById('copy-asm').addEventListener('click', function () { copyText(formatAsmTable(), '16-color ASM'); });
+  document.getElementById('copy-c').addEventListener('click', function () { copyText(formatCTable(), '16-color C'); });
+
+  render();
+})();
+</script>
+</body>
+</html>

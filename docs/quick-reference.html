@@ -174,6 +174,7 @@ box     dw      0EEEEh, 110,50, 100,100
 <tbody>
 <tr><td><code>00</code></td><td>Write text</td><td><code>ES:SI</code> text, <code>CX</code> length, <code>BH</code> page, <code>BL</code> color</td></tr>
 <tr><td><code>03</code></td><td>Move the picture</td><td><code>AL</code> y and x, a hex digit each</td></tr>
+<tr><td><code>06</code></td><td><b>Genlock, interlace</b></td><td><code>AL</code> bit 0 genlock, bit 2 interlace, bit 3 fixed phase</td></tr>
 <tr><td><code>07</code></td><td>Line for the frame call</td><td><code>AL</code> 0 to 199</td></tr>
 <tr><td><code>0C</code></td><td>Read the time</td><td>→ <code>CL</code> hour, <code>BH</code> minute, <code>BL</code> second</td></tr>
 <tr><td><code>0E</code></td><td>Read the date</td><td>→ <code>CH</code> year, <code>CL</code> month, <code>BH</code> day, <code>BL</code> weekday</td></tr>
@@ -189,6 +190,7 @@ box     dw      0EEEEh, 110,50, 100,100
 <tr><td><code>28</code>, <code>29</code></td><td>Serial: send, get</td><td><code>DX</code> port, <code>AL</code> character</td></tr>
 <tr><td><code>34</code></td><td>Clock rate</td><td><code>CX</code> steps of 2.5 ms</td></tr>
 <tr><td><code>36</code>, <code>38</code></td><td>Beeper: allow, sound</td><td><code>AL</code> 1 or 0</td></tr>
+<tr><td><code>40</code>, <code>42</code></td><td>Mindset II (2.10)</td><td><code>40</code> → <code>AX</code> <code>0A02h</code>; <code>42</code>: <code>AL</code> <code>11h</code>/<code>10h</code> video bank</td></tr>
 </tbody></table>
 <p>Joystick, 0 = pressed: bit 0 up, 1 down, 2 left, 3 right, 4 and 5 buttons.</p>
 <p>Mouse: steps since the last call, down is positive. It uses bits 0 to 3 for itself.</p>
