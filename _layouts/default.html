@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title %}{{ page.title | escape }} — {{ site.title | escape }}{% else %}{{ site.title | escape }}{% endif %}</title>
+<meta name="description" content="{{ page.description | default: site.description | escape }}">
+<style>
+:root {
+  --case: #e4e2db;
+  --panel: #f4f3ef;
+  --ink: #22252b;
+  --soft: #5d626c;
+  --line: #c3c0b6;
+  --accent: #a3126f;
+  --accent-hover: #820e58;
+  --on-accent: #fff;
+  --code-bg: #ebe9e2;
+  --head-bg: #eae8e0;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --case: #1d1f24;
+    --panel: #282b32;
+    --ink: #eceae4;
+    --soft: #a9adb6;
+    --line: #444852;
+    --accent: #ff7fce;
+    --accent-hover: #ffa3dc;
+    --on-accent: #22101b;
+    --code-bg: #1f2228;
+    --head-bg: #30343d;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--case);
+  color: var(--ink);
+  font: 15px/1.6 system-ui, -apple-system, sans-serif;
+}
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 16px 56px;
+}
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 20px;
+}
+.site-brand {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -.01em;
+}
+.site-brand:hover {
+  color: var(--accent);
+}
+.topnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.topnav a {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 14px;
+}
+.topnav a:hover {
+  border-color: var(--accent);
+}
+a { color: var(--accent); }
+a:hover { color: var(--accent-hover); }
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+article.doc {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 28px 32px;
+  overflow-wrap: break-word;
+}
+@media (max-width: 640px) {
+  article.doc {
+    padding: 18px 16px;
+  }
+}
+article.doc > :first-child { margin-top: 0; }
+article.doc > :last-child { margin-bottom: 0; }
+
+article.doc h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  letter-spacing: -.015em;
+}
+article.doc h2 {
+  font-size: 21px;
+  line-height: 1.3;
+  margin: 28px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 16px;
+}
+article.doc h3 {
+  font-size: 17px;
+  line-height: 1.35;
+  margin: 22px 0 8px;
+  scroll-margin-top: 16px;
+}
+article.doc h4 {
+  font-size: 15px;
+  line-height: 1.4;
+  margin: 18px 0 6px;
+  scroll-margin-top: 16px;
+}
+article.doc p {
+  margin: 0 0 14px;
+}
+article.doc ul,
+article.doc ol {
+  margin: 0 0 14px;
+  padding-left: 24px;
+}
+article.doc li {
+  margin: 4px 0;
+}
+article.doc li > p {
+  margin: 4px 0;
+}
+article.doc hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 24px 0;
+}
+article.doc blockquote {
+  margin: 0 0 16px;
+  padding: 10px 16px;
+  border-left: 3px solid var(--accent);
+  background: var(--case);
+  border-radius: 0 6px 6px 0;
+  color: var(--ink);
+}
+article.doc blockquote > :last-child {
+  margin-bottom: 0;
+}
+article.doc code {
+  font: 13.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+article.doc pre {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow-x: auto;
+  line-height: 1.45;
+}
+article.doc pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+}
+article.doc .table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0 0 16px;
+}
+article.doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+article.doc .table-wrap table {
+  margin: 0;
+}
+article.doc th,
+article.doc td {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+article.doc th {
+  background: var(--head-bg);
+  font-weight: 600;
+}
+article.doc img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+article.doc .mermaid {
+  margin: 0 0 16px;
+  padding: 14px;
+  background: var(--case);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow-x: auto;
+  text-align: center;
+}
+
+footer {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--soft);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+footer a {
+  text-decoration: none;
+}
+footer a:hover {
+  text-decoration: underline;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site-header">
+    <a class="site-brand" href="{{ '/' | relative_url }}">1984 Mindset Personal Computer</a>
+    <nav class="topnav" aria-label="Primary navigation">
+      <a href="{{ '/' | relative_url }}">Home</a>
+      <a href="{{ '/tools/start.html' | relative_url }}">Browser Tools</a>
+      <a href="{{ '/docs/quick-reference.html' | relative_url }}">Quick Reference</a>
+      <a href="{{ '/#docs' | relative_url }}">All Docs</a>
+      {% if page.path %}
+      <a href="https://github.com/thePublicer/mindset_computer_doc/blob/main/{{ page.path }}">View on GitHub</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main>
+    <article class="doc">
+      {{ content }}
+    </article>
+  </main>
+
+  <footer>
+    <span>1984 Mindset Personal Computer Documentation</span>
+    <span>
+      <a href="{{ '/' | relative_url }}">Home</a> ·
+      <a href="{{ '/tools/start.html' | relative_url }}">Browser Tools</a> ·
+      <a href="{{ '/docs/quick-reference.html' | relative_url }}">Quick Reference</a> ·
+      <a href="https://github.com/thePublicer/mindset_computer_doc">Repository</a> ·
+      <a href="https://github.com/thePublicer/mindset_computer_doc/issues">Issues</a>
+    </span>
+  </footer>
+</div>
+<script>
+// Wrap wide tables for clean horizontal scrolling on narrow viewports
+document.querySelectorAll('article.doc > table').forEach(function (tbl) {
+  var wrap = document.createElement('div');
+  wrap.className = 'table-wrap';
+  tbl.parentNode.insertBefore(wrap, tbl);
+  wrap.appendChild(tbl);
+});
+</script>
+{% if content contains 'language-mermaid' %}
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' });
+document.querySelectorAll('pre > code.language-mermaid').forEach(function (code) {
+  var pre = code.parentElement;
+  var div = document.createElement('div');
+  div.className = 'mermaid';
+  div.textContent = code.textContent;
+  pre.replaceWith(div);
+});
+await mermaid.run();
+</script>
+{% endif %}
+{% if content contains '$$' or content contains '\(' or content contains '\[' %}
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+{% endif %}
+</body>
+</html>
