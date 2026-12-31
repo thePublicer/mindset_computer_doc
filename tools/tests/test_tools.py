@@ -1553,11 +1553,19 @@ class StartPage(unittest.TestCase):
                 self.assertIsNone(re.search(r"^(async )?function (open|close|focus|print|find|alert|confirm|scroll)\b", self.read(name), re.M), name)
 
     def test_guides_exist(self):
-        for path, anchor in re.findall(r'href="https://github.com/thePublicer/mindset_computer_doc/blob/main/([^"#]+)#?([^"]*)"',
-                                       self.read("start.html")):
-            text = self.read(os.path.join("..", path))
+        page = self.read("start.html")
+        matches = re.findall(r'href="((?:\.\./docs|guides)/[^"#]+\.html)(?:#([^"]*))?"', page)
+        self.assertGreater(len(matches), 10)
+        for rel, anchor in matches:
+            if rel == "../docs/quick-reference.html":
+                self.assertTrue(os.path.exists(os.path.join(TOOLS, rel)))
+                continue
+            md_path = os.path.join(TOOLS, rel[:-5] + ".md")
+            self.assertTrue(os.path.exists(md_path), md_path)
+            with open(md_path, encoding="utf-8") as f:
+                text = f.read()
             slugs = [re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.M)]
-            self.assertTrue(not anchor or anchor in slugs, path + "#" + anchor)
+            self.assertTrue(not anchor or anchor in slugs, rel + "#" + anchor)
 
 
 class FontEditor(unittest.TestCase):

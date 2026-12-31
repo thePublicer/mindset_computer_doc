@@ -224,6 +224,38 @@ article.doc .mermaid {
   text-align: center;
 }
 
+article.doc details.toc {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  background: var(--case);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 14px;
+}
+article.doc details.toc summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+  user-select: none;
+}
+article.doc details.toc ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+article.doc details.toc li {
+  margin: 3px 0;
+}
+article.doc details.toc li.toc-h3 {
+  margin-left: 14px;
+  font-size: 13.5px;
+}
+article.doc details.toc a {
+  text-decoration: none;
+}
+article.doc details.toc a:hover {
+  text-decoration: underline;
+}
+
 footer {
   margin-top: 32px;
   padding-top: 16px;
@@ -243,7 +275,7 @@ footer a:hover {
 }
 </style>
 </head>
-<body>
+<body id="top">
 <div class="wrap">
   <header class="site-header">
     <a class="site-brand" href="{{ '/' | relative_url }}">1984 Mindset Personal Computer</a>
@@ -267,6 +299,7 @@ footer a:hover {
   <footer>
     <span>1984 Mindset Personal Computer Documentation</span>
     <span>
+      <a href="#top">&uarr; Top</a> ·
       <a href="{{ '/' | relative_url }}">Home</a> ·
       <a href="{{ '/tools/start.html' | relative_url }}">Browser Tools</a> ·
       <a href="{{ '/docs/quick-reference.html' | relative_url }}">Quick Reference</a> ·
@@ -283,6 +316,46 @@ document.querySelectorAll('article.doc > table').forEach(function (tbl) {
   tbl.parentNode.insertBefore(wrap, tbl);
   wrap.appendChild(tbl);
 });
+
+// Build a collapsible "On this page" TOC when a doc has at least 3 sections
+(function () {
+  var article = document.querySelector('article.doc');
+  if (!article) return;
+  var headings = Array.prototype.slice.call(article.querySelectorAll('h2, h3')).filter(function (h) {
+    return h.textContent.trim().toLowerCase() !== 'see also';
+  });
+  if (headings.length < 3) return;
+  var h1 = article.querySelector('h1');
+  if (!h1) return;
+
+  var details = document.createElement('details');
+  details.className = 'toc';
+  var summary = document.createElement('summary');
+  summary.textContent = 'On this page (' + headings.length + ' sections)';
+  details.appendChild(summary);
+
+  var list = document.createElement('ul');
+  headings.forEach(function (h, i) {
+    if (!h.id) {
+      h.id = h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('section-' + i);
+    }
+    var li = document.createElement('li');
+    if (h.tagName === 'H3') li.className = 'toc-h3';
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent;
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+  details.appendChild(list);
+
+  // Place after the "Back to README" paragraph if present, otherwise right after h1
+  var anchor = h1;
+  if (h1.nextElementSibling && h1.nextElementSibling.tagName === 'P' && /back to readme/i.test(h1.nextElementSibling.textContent)) {
+    anchor = h1.nextElementSibling;
+  }
+  anchor.insertAdjacentElement('afterend', details);
+})();
 </script>
 {% if content contains 'language-mermaid' %}
 <script type="module">

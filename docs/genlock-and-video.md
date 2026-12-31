@@ -25,6 +25,24 @@ See [Mindset II Documentation](mindset-ii.md) for the full comparison between Mi
 
 ## How Video Overlay & Keying Work
 
+```mermaid
+flowchart LR
+    EXT["External NTSC Source (Camera, VCR, or Interlaced Mindset)"]
+    SYNC["M1011 Sync Separator and Genlock PLL"]
+    VDP["Mindset VDP (wreg 5 Genlock Control + 512-Color Palette)"]
+    KEY["Palette Bit 9 (K) Keyer (K=0 Transparent, K=1 Opaque)"]
+    MIX["M1011 Composite Video Mixer"]
+    OUT["Genlocked Composite Video Output"]
+
+    EXT -->|"NTSC Composite In"| SYNC
+    EXT -->|"Live Background Video"| MIX
+    SYNC -->|"Locked H/V Sync + Subcarrier"| VDP
+    VDP -->|"Mindset RGB / Chroma"| MIX
+    VDP -->|"Per-Pixel Key Bit K"| KEY
+    KEY -->|"Key Control"| MIX
+    MIX --> OUT
+```
+
 ### 1. External Sync Locking (`INT EEh / AH = 06h`)
 
 When genlock is enabled, the Video Display Processor (VDP) slaves its horizontal/vertical timing and colorburst phase to the external NTSC video signal via VDP write register `wreg = 5` (**Genlock Control**, see [Graphics Subsystem](graphics-vdp-gcp.md#video-display-processor-vdp-hardware-registers)).

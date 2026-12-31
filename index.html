@@ -266,6 +266,62 @@ footer a {
 footer a:hover {
   text-decoration: underline;
 }
+/* Instant doc filter */
+.search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0 6px;
+}
+.search-input-wrap {
+  position: relative;
+  flex: 1 1 280px;
+  max-width: 440px;
+}
+.search-input {
+  width: 100%;
+  padding: 8px 34px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 14px/1.4 system-ui, -apple-system, sans-serif;
+}
+.search-input:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+.search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 16px/1 system-ui, sans-serif;
+  padding: 4px 6px;
+  cursor: pointer;
+  display: none;
+}
+.search-clear:hover { color: var(--ink); }
+.search-status {
+  font-size: 13px;
+  color: var(--soft);
+}
+.doc-empty {
+  display: none;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 14px;
+  color: var(--soft);
+}
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -375,6 +431,14 @@ footer a:hover {
     <h2>All Documentation</h2>
     <p class="soft">Organized into seven groups, matching the repository <a href="README.html">README</a>.</p>
 
+    <div class="search-bar" role="search">
+      <div class="search-input-wrap">
+        <input id="doc-search" class="search-input" type="search" placeholder="Filter guides (e.g. genlock, BASIC, SASI, palette, / to focus)…" aria-label="Filter documentation guides" autocomplete="off">
+        <button id="doc-search-clear" class="search-clear" type="button" aria-label="Clear filter">&times;</button>
+      </div>
+      <span id="doc-search-status" class="search-status" aria-live="polite"></span>
+    </div>
+
     <nav class="pill-nav" aria-label="Documentation groups">
       <a href="#use-it">Use it</a>
       <a href="#program-in-basic">Program in BASIC</a>
@@ -384,6 +448,7 @@ footer a:hover {
       <a href="#own-repair-and-build">Own, repair &amp; build</a>
       <a href="#help-us">Help us</a>
     </nav>
+    <p id="doc-empty" class="doc-empty">No matching guides. Try another keyword or clear the filter.</p>
 
     <div class="doc-group" id="use-it">
       <div class="doc-group-header">
@@ -540,5 +605,64 @@ footer a:hover {
     </span>
   </footer>
 </main>
+<script>
+(function () {
+  var input = document.getElementById('doc-search');
+  var clearBtn = document.getElementById('doc-search-clear');
+  var status = document.getElementById('doc-search-status');
+  var empty = document.getElementById('doc-empty');
+  var groups = Array.prototype.slice.call(document.querySelectorAll('#docs .doc-group'));
+  var items = [];
+  groups.forEach(function (g) {
+    Array.prototype.slice.call(g.querySelectorAll('.doc-list li')).forEach(function (li) {
+      items.push({ el: li, group: g, text: li.textContent.toLowerCase() });
+    });
+  });
+  var total = items.length;
+
+  function applyFilter() {
+    var q = input.value.trim().toLowerCase();
+    var terms = q ? q.split(/\s+/) : [];
+    var shown = 0;
+    var groupCounts = new Map();
+    groups.forEach(function (g) { groupCounts.set(g, 0); });
+
+    items.forEach(function (it) {
+      var match = terms.every(function (t) { return it.text.indexOf(t) !== -1; });
+      it.el.hidden = !match;
+      if (match) {
+        shown++;
+        groupCounts.set(it.group, groupCounts.get(it.group) + 1);
+      }
+    });
+
+    groups.forEach(function (g) {
+      g.hidden = groupCounts.get(g) === 0;
+    });
+
+    clearBtn.style.display = q ? 'block' : 'none';
+    empty.style.display = shown === 0 ? 'block' : 'none';
+    status.textContent = q ? ('Showing ' + shown + ' of ' + total + ' guides') : (total + ' guides');
+  }
+
+  input.addEventListener('input', applyFilter);
+  clearBtn.addEventListener('click', function () {
+    input.value = '';
+    applyFilter();
+    input.focus();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && document.activeElement !== input && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      input.focus();
+      input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } else if (e.key === 'Escape' && document.activeElement === input && input.value) {
+      input.value = '';
+      applyFilter();
+    }
+  });
+  applyFilter();
+})();
+</script>
 </body>
 </html>

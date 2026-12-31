@@ -8,6 +8,20 @@ The Mindset supports an external **SASI (Shugart Associates System Interface)** 
 
 ## System Architecture
 
+```mermaid
+flowchart LR
+    CPU["Intel 80186 CPU and DMA Ch 1"]
+    CART["Front Cart Slot 1 - Hard Disk BIOS v1.02 (16 KB ROM + 4 KB NVRAM)"]
+    SASI["Rear Slot 2 (0x8100-0x813F) - Mindset SASI Host Adapter (ID 0xEF + Geometry DIPs)"]
+    CTRL["Xebec S1410A SASI Controller (or BlueSCSI / ZuluSCSI in SASI mode)"]
+    DRV["ST-506 / MFM Hard Drive (10 MB ST-412 / 20 MB HH-725 / SD Image)"]
+
+    CART -->|"INT 13h Boot ROM"| CPU
+    CPU -->|"PIO CDB + DMA1 Sectors"| SASI
+    SASI -->|"50-pin SASI Bus"| CTRL
+    CTRL -->|"ST-506 / Emulated Blocks"| DRV
+```
+
 A complete Mindset hard disk setup has three pieces:
 
 1. **Mindset SASI Host Adapter (Rear Slot 2, `0x8100–0x813F`, Module ID `0xEF`)**

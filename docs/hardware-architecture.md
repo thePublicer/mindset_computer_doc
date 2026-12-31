@@ -107,6 +107,20 @@ Multiple bus masters share the 20-bit system address bus (`1 MB` address space):
 
 ## System Memory Map (1 MB Address Space)
 
+```mermaid
+flowchart TB
+    M0["0x00000 - 0x07FFF (32 KB) - On-Board RAM (IVT, BIOS Data, User)"]
+    M1["0x08000 - 0x3FFFF (224 KB) - Expansion Unit RAM (256 KB Std)"]
+    M2["0x40000 - 0x7FFFF (256 KB) - Extended RAM (384 KB M1001 / 512 KB Mindset II)"]
+    M3["0x80000 - 0x9FFFF (128 KB) - Front Cartridge Slot 1 (Left ROM/NVRAM)"]
+    M4["0xA0000 - 0xB7FFF (96 KB) - Unmapped on M1001 (Extra VRAM on Mindset II)"]
+    M5["0xB8000 - 0xBFFFF (32 KB) - Dual-Ported VRAM (32,000 B Screen + 768 B GCP/BIOS)"]
+    M6["0xC0000 - 0xDFFFF (128 KB) - Front Cartridge Slot 2 (Right ROM/NVRAM)"]
+    M7["0xE0000 - 0xF7FFF (96 KB) - Unmapped"]
+    M8["0xF8000 - 0xFFFFF (32 KB) - System BIOS ROM (40 KB on Mindset II, Reset 0xFFFF0)"]
+    M0 --- M1 --- M2 --- M3 --- M4 --- M5 --- M6 --- M7 --- M8
+```
+
 Compiled from *Mindset Software Developers Guide* (Appendix D) and `Mindset_MiSTer` RTL:
 
 | Physical Address | Size | Region | Notes |
