@@ -1521,9 +1521,18 @@ class StartPage(unittest.TestCase):
     def test_links(self):
         page = self.read("start.html")
         pages = {n for n in os.listdir(TOOLS) if n.endswith(".html")} - {"start.html", "commander.html"}   # needs commander.py
-        self.assertEqual(set(re.findall(r'<h2><a href="([^"]+)" target="_blank">', page)), pages)
+        self.assertEqual(sorted(re.findall(r'<h3><a href="([^"]+)" target="_blank">', page)), sorted(pages))    # each one once
         for name in pages:
             self.assertIn('<a href="start.html" target="_blank">All tools</a>', self.read(name), name)
+
+    def test_groups(self):
+        """The links at the top are the headings of the groups, in the same order. The card is there too."""
+        page = self.read("start.html")
+        self.assertEqual(re.findall(r'<a href="#(\w+)">(.*?)</a>', page), re.findall(r'<section id="(\w+)">\s*<h2>(.*?)</h2>', page))
+        for group in re.findall(r"<section.*?</section>", page, re.S):
+            self.assertIn("<h3>", group)
+        self.assertIn('href="../docs/quick-reference.html"', page)
+        self.assertTrue(os.path.exists(os.path.join(TOOLS, "..", "docs", "quick-reference.html")))
 
     def test_browser_functions(self):
         """A function open() of a page would hide window.open, which "Try it" needs."""
