@@ -36,6 +36,8 @@ Unlike standard IBM PC clones of 1984, the Mindset paired an Intel 80186 CPU wit
 
 ## All Documents
 
+[Use it](#use-it) · [Program in BASIC](#program-in-basic) · [Program in C and assembly](#program-in-c-and-assembly) · [Tools, music and printing](#tools-music-and-printing) · [Hardware and BIOS](#hardware-and-bios) · [Own, repair and build](#own-repair-and-build) · [Help us](#help-us)
+
 ### Use it
 
 Running programs, in an emulator or on the real machine.
@@ -51,9 +53,11 @@ Running programs, in an emulator or on the real machine.
 | [**Software Catalog**](docs/software-catalog.md) | Programs made for the Mindset, with their 1986 prices, and which copies still start. Also what owners reported about PC programs in 1985 |
 | [**Troubleshooting**](docs/troubleshooting.md) | From what you see on the screen to the page that helps: starting, picture, disks, keyboard, sound, PC programs, cables and emulators |
 
-### Program it
+<a id="program-it"></a>
 
-Games and other programs, from the first steps to a finished cartridge.
+### Program in BASIC
+
+The easiest way to begin, in the Mindset's own GW-BASIC.
 
 | Document | Contents |
 | :--- | :--- |
@@ -64,20 +68,36 @@ Games and other programs, from the first steps to a finished cartridge.
 | [**Scrolling Levels in BASIC**](docs/basic-scrolling.md) | A level much larger than the screen that scrolls with one line of BASIC, with sprites on top |
 | [**Your Fourth BASIC Game**](docs/fourth-basic-game.md) | A submarine in a cave six screens long: a level that scrolls, pearls and jellyfish in it, in about 100 lines of BASIC |
 | [**BASIC Cookbook**](docs/basic-cookbook.md) | Short BASIC programs to copy: a menu, big letters, your own colors, scrolling hills, sound effects, a high-score table |
-| [**Music Guide**](docs/music-guide.md) | Get music out of a Mindset: a tune in BASIC, a MIDI file, music in a game, six or twelve voices, and the notes of a game back as MIDI |
-| [**Printing Guide**](docs/printing-guide.md) | Print text and pictures from MS-DOS, BASIC, C and assembly, the printer codes, and pages without a printer in the emulator or your browser |
+| [**Mindset BASIC Guide**](docs/basic-guide.md) | The Mindset's own GW-BASIC: sprites that move by themselves, collisions, four-voice sound and joystick, with short programs to type in and a small game |
+
+### Program in C and assembly
+
+Faster games and programs, up to a finished cartridge.
+
+| Document | Contents |
+| :--- | :--- |
 | [**Your First Game**](docs/first-game.md) | Step-by-step tutorial in assembly: from an empty file to a small game with sprites, joystick, score and sound that starts from its own cartridge |
 | [**Your Second Game**](docs/second-game.md) | The next tutorial: a platform game with a level from the level editor, walking and jumping, walls, enemies, several rooms and music |
 | [**Your Third Game**](docs/third-game.md) | A scrolling game made with the browser tools: a moving reef, animated sprites, your own letters, music and effects together, and finding late frames |
-| [**Mindset BASIC Guide**](docs/basic-guide.md) | The Mindset's own GW-BASIC: sprites that move by themselves, collisions, four-voice sound and joystick, with short programs to type in and a small game |
+| [**BIOS Cookbook**](docs/bios-cookbook.md) | 16 short examples in assembly to copy into your own program: boxes, lines, circles, text, a sprite, smooth movement, collisions, mouse, joystick, sound, clock, cable and RAM cartridge |
 | [**C Starter Kit**](docs/c-starter-kit.md) | A small C library for graphics, sprites, sound, keyboard and joystick, with an example game to change into your own |
+| [**C Cookbook**](docs/c-cookbook.md) | The same 16 examples as whole C programs for the C Starter Kit |
 | [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
 | [**Sprites and the Mouse Pointer**](docs/sprites-and-pointer.md) | The Mindset has no hardware sprites. How to move pictures and a mouse pointer over a background without flicker, with a small program |
 | [**GEM Programming**](docs/gem-programming.md) | A program with a menu, a window and a mouse for GEM, as a complete example in assembly, and every GEM call it uses |
-| [**Processor Speed Guide**](docs/processor-speed.md) | How many clocks each kind of instruction takes, how fast memory and the screen can be copied, and tips for faster code |
 | [**Graphics Speed Guide**](docs/graphics-speed.md) | How long each graphics call takes in every mode, how many sprites fit into a frame, and how to make a game faster |
-| [**Developer Workflow**](docs/developer-workflow.md) | From an idea to a cartridge: which tool to use when, with a build script, the emulator, the debugger, the serial cable, RAM cartridges and EPROMs |
+| [**Processor Speed Guide**](docs/processor-speed.md) | How many clocks each kind of instruction takes, how fast memory and the screen can be copied, and tips for faster code |
+
+### Tools, music and printing
+
+For every language.
+
+| Document | Contents |
+| :--- | :--- |
 | [**Tools**](tools/README.md) | More than 30 tools for sound, graphics, levels, disks, the serial cable, cartridges, debugging, PC programs, the BIOS and hardware tests |
+| [**Developer Workflow**](docs/developer-workflow.md) | From an idea to a cartridge: which tool to use when, with a build script, the emulator, the debugger, the serial cable, RAM cartridges and EPROMs |
+| [**Music Guide**](docs/music-guide.md) | Get music out of a Mindset: a tune in BASIC, a MIDI file, music in a game, six or twelve voices, and the notes of a game back as MIDI |
+| [**Printing Guide**](docs/printing-guide.md) | Print text and pictures from MS-DOS, BASIC, C and assembly, the printer codes, and pages without a printer in the emulator or your browser |
 
 ### Hardware and BIOS
 
@@ -87,25 +107,21 @@ How the machine works, for looking things up.
 | :--- | :--- |
 | [**Full Specifications**](docs/specifications.md) | Size, weight, power, processors, memory, graphics, sound, disks, connectors, modules and prices in one place, with the source of each number |
 | [**Hardware Architecture**](docs/hardware-architecture.md) | System block diagram, clocks, Intel 80186 CPU & Integrated PCB, complete memory map, I/O port map, IRQ/DMA routing, and IBM PC hardware I/O trap |
+| [**Memory and Port Map**](docs/memory-and-ports.md) | Every address on one page: memory, the BIOS data at `0040h`, all ports, and the hardware interrupts |
 | [**Reading the Schematics**](docs/schematics.md) | Mindset's own circuit drawings: what each sheet shows, and what they tell about ports, interrupts, clocks and the module connector |
 | [**Every Chip and What It Does**](docs/chips.md) | 211 chips and other parts of the main board, Expansion Unit, keyboards and modules, what goes wrong without each, and which to suspect first |
-| [**A Replacement Keyboard**](docs/replacement-keyboard.md) | Use a PS/2 keyboard and mouse with an Arduino. Without a keyboard, a Mindset cannot be switched on |
-| [**A Mouse or Joystick**](docs/mouse-and-joystick.md) | The sockets of the keyboard, a PS/2 mouse with an Arduino, and how to wire a joystick |
-| [**Replacing the Power Supply**](docs/power-supply.md) | What it has to deliver, which modern ones could do it, and how to test one safely |
-| [**Modern Screens and Drives**](docs/modern-screens-and-drives.md) | HDMI converters and other screens, USB floppy emulators, and the plugs they need |
-| [**Memory and Port Map**](docs/memory-and-ports.md) | Every address on one page: memory, the BIOS data at `0040h`, all ports, and the hardware interrupts |
 | [**Graphics Subsystem (VDP & GCP)**](docs/graphics-vdp-gcp.md) | Video Display Processor (`0x8320–0x8323`), Graphics Co-Processor blitter (`0x8300–0x8301`), native & IBM display modes, VRAM layout, 9-bit TV / RGBI Monitor palette, genlock, VBlank/scanline interrupts, and 14-word blit packet format |
 | [**Packed-Pixel ("Chunky") Graphics**](docs/graphics-packed-pixel.md) | Deep dive into Mindset's MSB-first packed-pixel (1/2/4/8 bpp) memory layout, x86/VDP word endianness, single-pass GCP blitting & maskless transparency, and why Mindset chose packed pixels over bitplanes |
 | [**Sound Subsystem (CSP & Stereo)**](docs/sound-processor.md) | On-board Custom Sound Processor (`i8042` @ 12 MHz), optional Stereo Sound Module (Slot 0, ID `0x13`), 4 synthesis modes, 26-register map, multiplying DAC & analog LPF, and `INT EEh` sound API |
 | [**Peripherals, MCUs & Storage**](docs/peripherals-and-storage.md) | System `i8042` MCU (32-byte battery-backed NVRAM/RTC, LEDs, Module ID), Keyboard `i8749` MCU (11×9 matrix, mouse, joystick), `i8272A` Floppy Controller, SASI Hard Disk (Xebec S1410A), INS8250 RS-232, front ROM/RAM cartridges, and rear expansion modules |
 | [**Mindset II (`M1000II` / `M1500`)**](docs/mindset-ii.md) | Complete Mindset II documentation and side-by-side comparison with Mindset I (`M1001`): 512 KB mandatory RAM cartridge, 128 KB VRAM (`640×400` 4-color double-buffered), 40 KB BIOS v2.10, analog RGB, `M1011` genlock, and `M42xx` software |
-| [**BIOS Cookbook**](docs/bios-cookbook.md) | 16 short examples in assembly to copy into your own program: boxes, lines, circles, text, a sprite, smooth movement, collisions, mouse, joystick, sound, clock, cable and RAM cartridge |
-| [**C Cookbook**](docs/c-cookbook.md) | The same 16 examples as whole C programs for the C Starter Kit |
 | [**ROM BIOS Reference**](docs/bios-reference.md) | Interrupt Vector Table, IBM PC compatibility & incompatibilities, complete `INT EFh` (`0x00–0x26`) Graphics API, complete `INT EEh` (`0x00–0x38`) System/RTC/Cart/Sound/RS-232/Misc API, which calls were tried, System Configuration screen, and POST errors |
 | [**BIOS Walkthrough**](docs/bios-walkthrough.md) | What happens from power-on to the DOS prompt, step by step: self-tests, module detection, boot order, and how BIOS 1.07 and 2.10 differ |
 | [**Accuracy Test**](docs/accuracy-test.md) | A program that checks whether an emulator or FPGA core behaves exactly like a Mindset: every test, where its answer comes from, and the results so far |
 
-### Build, repair and preserve
+<a id="build-repair-and-preserve"></a>
+
+### Own, repair and build
 
 For owners of a real Mindset, its disks and its cartridges.
 
@@ -113,13 +129,24 @@ For owners of a real Mindset, its disks and its cartridges.
 | :--- | :--- |
 | [**You Found a Mindset**](docs/found-a-mindset.md) | Start here with an old machine: look inside, check the power supply, first start, save the disks, test it, and which finds are rare |
 | [**Repair Guide**](docs/repair-guide.md) | What to check when a Mindset does not start: voltages, what each error message means, which chip to suspect, and how to find a bad memory chip |
-| [**Help Us Test**](docs/help-us-test.md) | One short page for owners of a Mindset: download a disk, press six keys, send us the results |
-| [**What We Still Don't Know**](docs/open-questions.md) | Every open question about the Mindset, what we have so far, and which test or measurement would answer it |
-| [**Testing on a Real Mindset**](docs/real-mindset-testing.md) | For owners of a Mindset: how to try the tools on the real machine, step by step from harmless to risky, and what to report |
-| [**Cartridge Maker's Guide**](docs/cartridge-guide.md) | How to build a real cartridge: the 44-contact connector, which chips to use and how to wire them, battery-backed memory, board size, and what to check when it does not start |
-| [**Module Maker's Guide**](docs/module-guide.md) | How to build your own plug-in module: the 36-pin connector, module IDs, ports, interrupts, and an example with lights and buttons |
+| [**Replacing the Power Supply**](docs/power-supply.md) | What it has to deliver, which modern ones could do it, and how to test one safely |
+| [**A Replacement Keyboard**](docs/replacement-keyboard.md) | Use a PS/2 keyboard and mouse with an Arduino. Without a keyboard, a Mindset cannot be switched on |
+| [**A Mouse or Joystick**](docs/mouse-and-joystick.md) | The sockets of the keyboard, a PS/2 mouse with an Arduino, and how to wire a joystick |
+| [**Modern Screens and Drives**](docs/modern-screens-and-drives.md) | HDMI converters and other screens, USB floppy emulators, and the plugs they need |
 | [**Floppy Preservation Guide**](docs/floppy-preservation.md) | How to copy old Mindset disks before they fail: what you need, reading, checking, damaged and copy-protected disks, putting several bad copies together, and writing a copy back to a real floppy |
 | [**Resources, ROMs & Preservation**](docs/resources-and-preservation.md) | MAME & `Mindset_MiSTer` FPGA/Verilator ROM set (`boot.rom` assembly & CRC32s), complete Bitsavers `/pdf/mindset/` archive catalog, and community repositories |
+| [**Cartridge Maker's Guide**](docs/cartridge-guide.md) | How to build a real cartridge: the 44-contact connector, which chips to use and how to wire them, battery-backed memory, board size, and what to check when it does not start |
+| [**Module Maker's Guide**](docs/module-guide.md) | How to build your own plug-in module: the 36-pin connector, module IDs, ports, interrupts, and an example with lights and buttons |
+
+### Help us
+
+We have never tried anything on a real Mindset. You could be the first.
+
+| Document | Contents |
+| :--- | :--- |
+| [**Help Us Test**](docs/help-us-test.md) | One short page for owners of a Mindset: download a disk, press six keys, send us the results |
+| [**Testing on a Real Mindset**](docs/real-mindset-testing.md) | For owners of a Mindset: how to try the tools on the real machine, step by step from harmless to risky, and what to report |
+| [**What We Still Don't Know**](docs/open-questions.md) | Every open question about the Mindset, what we have so far, and which test or measurement would answer it |
 
 ---
 

@@ -1512,6 +1512,18 @@ class PrintViewer(unittest.TestCase):
                 self.assertEqual(re.findall(r"^ *\d+ [0-9A-F]{8} 0F8[0-9A-F].*$", f.read(), re.M), [])
 
 
+class DocumentList(unittest.TestCase):
+    """The README lists every document once, and its links at the top are its groups."""
+    def test_list(self):
+        with open(os.path.join(TOOLS, "..", "README.md"), encoding="utf-8") as f:
+            part = re.search(r"^## All Documents\n(.*?)^## ", f.read(), re.M | re.S).group(1)
+        docs = ["docs/" + n for n in os.listdir(os.path.join(TOOLS, "..", "docs")) if n.endswith(".md")]
+        self.assertEqual(sorted(re.findall(r"^\| \[\*\*.*?\*\*\]\(([^)]+)\)", part, re.M)), sorted(docs + ["tools/README.md"]))
+        headings = re.findall(r"^### (.+)$", part, re.M)
+        self.assertEqual(re.findall(r"\[([^]]+)\]\(#([^)]+)\)", part),
+                         [(h, re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-")) for h in headings])
+
+
 class StartPage(unittest.TestCase):
     """start.html opens every browser tool, and each one links back."""
     def read(self, name):

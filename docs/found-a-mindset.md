@@ -42,7 +42,7 @@ The label is not always right: some machines were changed to a Mindset II later.
 
 **Never open the power supply itself.** It works with mains voltage, and its parts stay charged after you pull the plug.
 
-1. **It was made for America: 120 V, unless its label says something else.** In a country with 220–240 V, do not plug it in without a transformer that gives the right voltage and enough power.
+1. **It was made for America: 110 to 120 V, unless its label says something else.** In a country with 220–240 V, do not plug it in without a transformer that gives the right voltage and enough power.
 2. **Is the cord good?** No cracks, no bare wire.
 3. **Shake the boxes gently.** If something rattles, find it. A loose screw can cause a short circuit.
 4. **Take out everything that you can:** disks, cartridges, modules, mouse, joystick, and the Expansion Unit (lift it straight up). *On a Mindset II, leave the memory module in.*
