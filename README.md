@@ -86,6 +86,7 @@ Faster games and programs, up to a finished cartridge.
 | [**C Cookbook**](docs/c-cookbook.md) | The same 16 examples as whole C programs for the C Starter Kit |
 | [**Programming Guide (C & Assembly)**](docs/programming-guide.md) | Developing with OpenWatcom C, `mindset-c`, and `mindset-examples`: mode setup, dual TV/Monitor palette words, hardware blitting, `FAR CALL`/`RETF` VBlank handlers, mouse/joystick polling, double buffering, and pitfalls |
 | [**Sprites and the Mouse Pointer**](docs/sprites-and-pointer.md) | The Mindset has no hardware sprites. How to move pictures and a mouse pointer over a background without flicker, with a small program |
+| [**Why Scrolling Games Need Tricks**](docs/scrolling-on-the-mindset.md) | Why scrolling on a Mindset requires viewport sizing, 30 fps, Mode 1 double buffering, self-blits, or aligned `REP MOVSW` compared to an Amiga's hardware scroll registers and Copper |
 | [**GEM Programming**](docs/gem-programming.md) | A program with a menu, a window and a mouse for GEM, as a complete example in assembly, and every GEM call it uses |
 | [**Graphics Speed Guide**](docs/graphics-speed.md) | How long each graphics call takes in every mode, how many sprites fit into a frame, and how to make a game faster |
 | [**Processor Speed Guide**](docs/processor-speed.md) | How many clocks each kind of instruction takes, how fast memory and the screen can be copied, and tips for faster code |
