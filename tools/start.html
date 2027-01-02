@@ -101,7 +101,7 @@ code { font: 13px ui-monospace, monospace; background: var(--panel); border: 1px
       <h3><a href="palette.html" target="_blank">Palette Calculator</a></h3>
       <p>Build and decode 16-bit Mindset palette words for 512-color RGB, TTL monitor, and Genlock keying.</p>
       <p class="soft">Copies: Hex, assembly, C</p>
-      <p><a class="guide" href="../docs/genlock-and-video.html#2-per-color-keying-with-the-palette-k-bit" target="_blank">Guide<span class="hide"> to the Palette Calculator</span></a></p>
+      <p><a class="guide" href="guides/graphics.html#palette-calculator-in-the-browser" target="_blank">Guide<span class="hide"> to the Palette Calculator</span></a></p>
     </li>
   </ul>
   </section>
@@ -217,5 +217,16 @@ code { font: 13px ui-monospace, monospace; background: var(--panel); border: 1px
   </dl>
   <p class="soft">That command needs Python 3 and runs in the <code>tools</code> folder. There are <a href="./" target="_blank">many more tools</a> for the command line.</p>
 </main>
+<script>
+// In a copy on your computer, the guides are .md files that a browser cannot show. So open the online ones.
+if (location.protocol == "file:") {
+  const root = new URL("../", location.href).href;
+  for (const a of document.querySelectorAll("a[href]")) {
+    const path = a.href.startsWith(root) ? a.href.slice(root.length) : "index.html";
+    if (!/^(index\.html|docs\/quick-reference\.html|tools\/[a-z]+\.html)/.test(path) && a.getAttribute("href")[0] != "#")
+      a.href = "https://thepublicer.github.io/mindset_computer_doc/" + path;
+  }
+}
+</script>
 </body>
 </html>

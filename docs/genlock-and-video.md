@@ -91,6 +91,10 @@ Bit:  15 14 13 12 | 11 10 |  9  |  8  7  6 |  5  4  3 |  2  1  0
         int     0EFh
         ...
 
+        mov     ax, 0600h       ; before your program ends: genlock off
+        int     0EEh
+        ...
+
         align   2
 pal     dw      0000h           ; 0: transparent (external video shows through)
         dw      0200h           ; 1: opaque black (drop shadow)
@@ -126,6 +130,7 @@ Mindset sold dedicated hardware and software around the `M1011` genlock architec
 ## What Is Verified vs. Unknown
 
 - **Verified from the 1984 *Developers Guide*, BIOS 1.07/2.10 disassembly, and `Mindset_MiSTer`:** Palette bit 9 (`K`), `INT EEh / AH = 06h`, VDP `wreg = 5`, and `INT EFh / AH = 0Ah`.
+- **The example above** ran in Mindset_Rust 0.1.9 on BIOS 1.07 and 2.10, in mode 1, on 1 January 2027. The colors were right, and the BIOS gave back the same four words with their key bits. The emulator has no outside picture, so the mixing itself was not seen.
 - **Not yet tested on real hardware:** None of the project's emulators (`Mindset_Rust`, `Mindset_MiSTer`, MAME) currently simulate an external NTSC video feed through the `M1011` analog mixing stage, and we have not yet measured `M1011` keying thresholds or phase-lock behavior on a real machine. If you own an `M1001-V`, `M1001-VS`, or `M1011`, see [What We Still Don't Know](open-questions.md) and [Help Us Test](help-us-test.md).
 
 ---

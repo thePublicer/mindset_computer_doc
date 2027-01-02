@@ -44,6 +44,16 @@ With *Sprite* you get a small picture in an array, which `PUT` draws. For someth
 
 `--mode` is the `INT EFh` screen mode, 0-6. `--colors common` takes the most common colors in the 4-color modes, instead of ones that mix well. Input must be PNG; on a Mac, `sips -s format png in.jpg --out in.png` converts other formats. Sprites keep color 0 for transparent pixels, as a transparent `BLT COPY` expects. `dump` also reads a screen that BASIC saved with `BSAVE`.
 
+### Palette calculator in the browser
+
+Open `palette.html` in a web browser, or choose it on the start page, `start.html`. A color on the Mindset is one number with two colors in it: one for a TV or analog monitor (512 to choose from) and one for a digital monitor (16). This page builds that number.
+
+1. Click one of the 16 colors.
+2. Move the sliders for red, green and blue. The closest monitor color is chosen for you. Untick **Auto-match RGB** to choose another.
+3. Copy the single number, or all 16 as a table for assembly or C.
+
+Type a number such as `E03F` into **Hex** to see what it means. The **K** bit matters only if you [mix in outside video](../../docs/genlock-and-video.md#2-per-color-keying-with-the-palette-k-bit). The standard colors are those of our other tools. The BIOS starts with slightly different ones.
+
 ## Fonts
 
 ```bash

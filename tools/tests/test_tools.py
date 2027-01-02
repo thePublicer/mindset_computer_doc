@@ -1524,6 +1524,32 @@ class DocumentList(unittest.TestCase):
                          [(h, re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-")) for h in headings])
 
 
+class PaletteCalculator(unittest.TestCase):
+    """palette.html picks and writes the same colors as palette.py."""
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(TOOLS, "palette.html"), encoding="utf-8") as f:
+            page = f.read()
+        data = page[page.index("  var LEVELS"):page.index("  var BIT_LABELS")]
+        pure = page[page.index("  function hex4"):page.index("  function buildStrip")]
+        tables = page[page.index("  function formatAsmTable"):page.index("  function render")]
+        cls.core = data + "var palette = STANDARD.slice();" + pure + tables
+
+    def test_all_colors(self):
+        got = run_js(self, self.core, """const out = [];
+            for (let w = 0; w < 512; w++) out.push([nearestTtl(w & 7, w >> 3 & 7, w >> 6), tvCss(w)]);
+            return [STANDARD, out];""")
+        self.assertEqual(got[0], makeimage.DEFAULT_PALETTE)
+        for word, (monitor, color) in enumerate(got[1]):
+            self.assertEqual(monitor, palette_word(word & 7, word >> 3 & 7, word >> 6) >> 12, word)
+            self.assertEqual(color, "#%02X%02X%02X" % word_rgb(word))
+
+    def test_tables(self):
+        asm, c = run_js(self, self.core, "return [formatAsmTable(), formatCTable()];")
+        self.assertEqual([int(h, 16) for h in re.findall(r"\b([0-9][0-9A-F]{3,4})h\b", asm.split("; Load")[0])], makeimage.DEFAULT_PALETTE)
+        self.assertEqual([int(h, 16) for h in re.findall(r"0x([0-9A-F]{4})", c)], makeimage.DEFAULT_PALETTE)
+
+
 class StartPage(unittest.TestCase):
     """start.html opens every browser tool, and each one links back."""
     def read(self, name):

@@ -667,5 +667,16 @@ footer a:hover {
   applyFilter();
 })();
 </script>
+<script>
+// In a copy on your computer, the guides are .md files that a browser cannot show. So open the online ones.
+if (location.protocol == "file:") {
+  const root = new URL("./", location.href).href;
+  for (const a of document.querySelectorAll("a[href]")) {
+    const path = a.href.startsWith(root) ? a.href.slice(root.length) : "index.html";
+    if (!/^(index\.html|docs\/quick-reference\.html|tools\/[a-z]+\.html)/.test(path) && a.getAttribute("href")[0] != "#")
+      a.href = "https://thepublicer.github.io/mindset_computer_doc/" + path;
+  }
+}
+</script>
 </body>
 </html>

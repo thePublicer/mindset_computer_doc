@@ -41,11 +41,13 @@ $$\text{Divisor} = \frac{1{,}500{,}000}{16 \times \text{Baud}} = \frac{93{,}750}
 
 | Baud Rate | Divisor (`1.500 MHz`) | Hex (`DLM:DLL`) | Actual Baud | Error |
 | :---: | :---: | :---: | :---: | :---: |
-| **300** | 312 | `0138h` | 300.48 | +0.16% |
+| **300** | 313 | `0139h` | 299.52 | −0.16% |
 | **1200** | 78 | `004Eh` | 1201.92 | +0.16% |
 | **2400** | 39 | `0027h` | 2403.85 | +0.16% |
 | **4800** | 20 | `0014h` | 4687.50 | −2.34% |
 | **9600** | 10 | `000Ah` | 9375.00 | −2.34% |
+
+These are the numbers in the BIOS's own table, in version 1.07 and 2.10.
 
 ---
 
@@ -57,7 +59,7 @@ To transfer files between a Mindset and a modern Linux, macOS, or Windows comput
 2. **Software:**
    - **[Mindset Commander](../tools/guides/disks-and-cable.md#mindset-commander)** (`tools/commander.py`) — Browser-based two-pane file manager that copies files over the serial cable or directly into floppy images.
    - **[Serial File Transfer](../tools/guides/disks-and-cable.md#serial-file-transfer)** (`tools/transfer.py` + `tools/examples/transfer.asm`) — Command-line file transfer utility.
-3. **Speed:** `9600` baud (8N1) is the practical ceiling for reliable transfers; drop to `4800` or `2400` baud if you see framing errors on a long cable.
+3. **Speed:** Begin with `9600` baud (8N1), the normal speed of our tools. If bytes get lost on a long cable, try `4800` or `2400`. [Faster speeds](../tools/guides/disks-and-cable.md#serial-file-transfer) such as 19200 worked in the emulator. Nobody has tried any on a real Mindset.
 
 ---
 
@@ -108,6 +110,14 @@ Mindset offered two internal plug-in modem modules for the rear expansion bus:
 - **1200-Baud Modem (`0x3F`)** — Bell 212A compatible
 
 Both are detected at power-on by their Module ID and exposed as serial ports, with presence and port indices reported by **`INT EEh / AH = 30h`** (*Get Modem Status*). Neither modem module is currently emulated in `Mindset_Rust` or `Mindset_MiSTer`, and real-hardware testing has not yet been performed on them.
+
+---
+
+## What Has Been Checked
+
+- The divisors were read from the code of BIOS 1.07 and 2.10.
+- The buffered calls were used in Mindset_Rust by the serial example of the [BIOS Cookbook](bios-cookbook.md), and `transfer.py` copied files there ([what was tested](../tools/guides/tested.md)).
+- **Nothing here was tried on a real Mindset:** not the cable, not the highest speed, and not the modems.
 
 ---
 

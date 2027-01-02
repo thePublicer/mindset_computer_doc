@@ -85,7 +85,7 @@ The System `i8042` controls the main power relay on `P2[2]`:
 
 | `AH` | Function | Parameters / Return Values |
 | :---: | :--- | :--- |
-| `08h` | **Enable Wake-Up / Alarm** | `AL` bit 1 = wake-up enable, bit 2 = alarm IRQ enable |
+| `08h` | **Enable Wake-Up / Alarm** | `AL` bit 1 = wake-up enable (not tried), bit 2 = alarm IRQ enable |
 | `09h` | **Get Wake-Up / Alarm Status** | Out: `AL` = current enable flags |
 | `0Ah` | **Set Clock Status** | `AL` = `0` valid, `1` invalid |
 | `0Bh` | **Get Clock Status** | Out: `AH` = `0` valid, `1` invalid (power fail) |
@@ -134,6 +134,14 @@ alarm_isr:
         ; handle alarm event (preserve registers you modify)
         retf                    ; MUST be RETF, not IRET
 ```
+
+---
+
+## What Has Been Checked
+
+- **The alarm example** ran in Mindset_Rust 0.1.9 on BIOS 1.07 and 2.10, on 1 January 2027. With the clock set to 12:29:57, the alarm came, and was off again at the end.
+- The map of the 32 bytes and the settings were read from the code of both versions, and `nvram.py` uses them.
+- **Not tried:** switching the computer on by alarm or by a module, and anything on a real Mindset.
 
 ---
 

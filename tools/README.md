@@ -57,6 +57,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`leveleditor.html`](leveleditor.html) | Draw tiles and build game levels in a web browser |
 | [`makelevel.py`](makelevel.py) | Turn saved levels into programs, data and pictures from a build script |
 | [`palette.py`](palette.py) | Encode, decode and view dual monitor/TV palette words |
+| [`palette.html`](palette.html) | The same in a web browser: mix the 16 colors and copy them as assembly or C ([how](guides/graphics.md#palette-calculator-in-the-browser)) |
 | [`blitinfo.py`](blitinfo.py) | Explain a 14-word GCP blit descriptor |
 | [`cpuspeed.py`](cpuspeed.py) | A program that measures how fast the processor is ([guide](../docs/processor-speed.md)) |
 | [`gfxspeed.py`](gfxspeed.py) | A program that measures how fast a Mindset draws |

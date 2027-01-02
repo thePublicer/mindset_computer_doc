@@ -29,7 +29,7 @@ A complete Mindset hard disk setup has three pieces:
    - Carries DIP switches that tell the BIOS which hard drive geometry is attached.
 2. **Xebec S1410A Controller + ST-506/MFM Drive**
    - Accepts standard 6-byte SASI/SCSI-1 Command Descriptor Blocks (CDBs) and drives a 5.25" MFM hard disk (such as a 10 MB Seagate ST-412 or 20 MB Microscience HH-725).
-3. **Hard Disk BIOS v1.02 Cartridge (Front Cartridge Slot 1)**
+3. **Hard Disk BIOS v1.02 Cartridge (Front Cartridge Slot 1)** — needed with BIOS 1.07. BIOS 2.10 of the Mindset II has [hard disk support built in](bios-walkthrough.md)
    - A hybrid **ROM + NVRAM** cartridge mapped at `0x80000–0x9FFFF`:
      - **16 KB interleaved ROM** (`U3` low + `U1` high) in `0x80000–0x8FFFF` (flags `15h 00h`, executable master ROM).
      - **4 KB battery-backed NVRAM** at `0x90000–0x90FFF`.
@@ -86,8 +86,17 @@ Original 1984 ST-506/MFM drives and Xebec S1410A controllers are increasingly ra
 - **Modern SASI/SCSI Emulators (BlueSCSI / ZuluSCSI / PiSCSI):**
   - Because the Mindset SASI Host Adapter speaks standard 50-pin SASI to a Xebec S1410A, a modern SD-card SCSI emulator configured for **SASI / Xebec S1410A mode** (Target 0, 512-byte sectors, matching one of the exact byte sizes in the geometry table above — e.g., `10,653,696` bytes for Type 0 or `21,307,392` bytes for Type 2) can replace both the Xebec controller and the MFM drive.
   - Note: Real-hardware testing of BlueSCSI/ZuluSCSI with a Mindset SASI adapter has **not yet been confirmed** by this project — if you try one, please share your results!
-- **FPGA / Emulation (`Mindset_MiSTer`):**
+- **Emulator (`Mindset_Rust`):**
+  - Start it with `--hd c.hdv`. BIOS 1.07 also needs the ROM of the hard disk cartridge. The disk answers at once there, so it says nothing about the speed of a real one. See the [Emulator Guide](emulator-guide.md).
+- **FPGA (`Mindset_MiSTer`):**
   - The `Mindset_MiSTer` FPGA core implements the Mindset SASI Host Adapter (`0x8100–0x813F`) and Xebec S1410A controller state machine and boots from `.vhd` / raw images using the Hard Disk BIOS v1.02 ROM. See [Resources, ROMs & Preservation](resources-and-preservation.md) for ROM assembly details and [Emulator Guide](emulator-guide.md) for setup.
+
+---
+
+## What Has Been Checked
+
+- Registers, drive types and the check of the module ID come from the code of the hard disk cartridge and from `Mindset_MiSTer`, as on the [Peripherals page](peripherals-and-storage.md#sasi-hard-disk-module-slot-2-id-0xef).
+- **Nobody has tried any of this with a real adapter or drive**, as far as we know, and no modern replacement either.
 
 ---
 

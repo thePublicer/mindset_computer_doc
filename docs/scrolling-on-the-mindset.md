@@ -105,6 +105,14 @@ In Mode 2 (`4 bpp`), every **2 pixels = 1 byte** and every **4 pixels = 1 word**
 
 ---
 
+## What Has Been Checked
+
+- The times come from the [Graphics Speed Guide](graphics-speed.md). They were measured in Mindset_Rust, not on a real Mindset.
+- The directions for copying were tried on BIOS 1.07 and 2.10 ([details](bios-reference.md#direction-of-a-copy)).
+- The times for a whole scrolled screen are worked out from a smaller picture. The side about the Amiga is general knowledge, and we have not measured it.
+
+---
+
 ## See Also
 
 - [Proto-Windows Accelerator PC, Not Proto-Amiga](proto-windows-accelerator.md)

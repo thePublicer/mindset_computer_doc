@@ -90,6 +90,13 @@ Viewing the Mindset M-1001 as a **1984 proto-Windows accelerator PC** explains b
 
 ---
 
+## What Has Been Checked
+
+- The side about the Mindset rests on the other pages here, mostly its manuals and the code of its BIOS.
+- **The comparison is an opinion.** We did not test an Amiga or a Windows accelerator for it. The reasons for the poor sales are our reading, not a statement by Mindset.
+
+---
+
 ## See Also
 
 - [Packed-Pixel ("Chunky") Graphics](graphics-packed-pixel.md)
