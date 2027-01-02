@@ -1006,6 +1006,20 @@ class Emulator(unittest.TestCase):
               try { return MindsetPage.kind(name, new Uint8Array(size)); } catch (e) { return "no"; } });""")
         self.assertEqual(got, ["rom", "rom", "disk", "disk", "disk", "cart", "no", "program", "no", "no", "no"])
 
+    def test_card(self):
+        """A hard disk image goes into the card slot, even one smaller than a floppy."""
+        got = self.js("""const make = (size, entry, sign) => {
+              const d = new Uint8Array(size);
+              if (sign) { d[510] = 0x55; d[511] = 0xAA; }
+              d.set(entry, 0x1BE);
+              return d;
+            }, part = [0x80, 1, 1, 0, 1, 15, 63, 1, 63, 0, 0, 0, 0xA1, 7, 0, 0];      // 1953 sectors after the first 63
+            return [["a.img", make(2016 * 512, part, true)], ["a.img", make(2016 * 512, part, false)], ["a.img", make(2015 * 512, part, true)],
+              ["floppy.img", make(1474560, [], true)], ["a.raw", make(2016 * 512, part, true)], ["a.raw", make(512, [], false)],
+              ["big.img", make(16515072, [], false)], ["odd.img", make(16515073, [], false)], ["a.imd", make(2016 * 512, part, true)], ["a.hdv", make(2016 * 512, part, true)]]
+              .map(([name, d]) => { try { return MindsetPage.kind(name, d); } catch (e) { return "no"; } });""")
+        self.assertEqual(got, ["card", "disk", "disk", "disk", "card", "no", "card", "disk", "disk", "no"])
+
     def test_cartridge(self):
         """A program dropped on the page becomes the same cartridge as with makecart.py."""
         r = random.Random(6)

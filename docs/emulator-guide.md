@@ -116,8 +116,9 @@ Without `--save-disks`, what a program writes to a disk is gone when you leave. 
 
 | It can | It cannot |
 | :--- | :--- |
-| BIOS 1.07 and 2.10, 256, 384 or 512 KB | Hard disk |
+| BIOS 1.07 and 2.10, 256, 384 or 512 KB | The SASI hard disk |
 | Two floppies (`.img`, `.dsk`, `.imd`) and two cartridges | Serial port, printer |
+| A CompactFlash card as a hard disk, up to 256 MB | |
 | Sound, also the stereo module, and its notes as a MIDI file | External picture (genlock), composite colors |
 | Mouse, game controllers, the arrow keys as a joystick, buttons to touch on a phone | Go on while the page is in the background |
 
@@ -127,7 +128,15 @@ A **disk** from the Disk Builder goes into drive A if it starts by itself. Other
 
 A `.COM` program is put on a cartridge in slot 1. It starts after the logo, without MS-DOS, like one from [`makecart.py`](../tools/guides/cartridges.md). If the program needs MS-DOS, for example to open files, the page says so. Then put it on a disk with the [Disk Builder](https://thepublicer.github.io/mindset_computer_doc/tools/diskbuilder.html).
 
-**Changes to a disk are lost when you close the page.** Click **Save** next to the drive to get the disk as an `.img` file. Some keys, such as `F5` or `F11`, may belong to your browser. **Type a line** helps where a keyboard is missing.
+A **CompactFlash card** is a hard disk for [XTIDE Universal BIOS](https://github.com/thePublicer/XTIDE_Mindset). No real Mindset has such a card yet. You need your own MS-DOS disk, and the cartridge `xub_mindset.bin` from its [release page](https://github.com/thePublicer/XTIDE_Mindset/releases):
+
+1. Open the cartridge in **Cartridge 1** and your MS-DOS disk in **Drive A**.
+2. Choose a size next to **Blank card** and click **Make**. The Mindset restarts.
+3. Press `A` while the cartridge looks for drives, so that it starts from the disk.
+4. Type `A:`, then `SYS C:`, then `COPY COMMAND.COM C:`.
+5. Click **Save** next to **Card**. Next time, open that file there: the Mindset starts from it without the disk.
+
+**Changes to a disk or a card are lost when you close the page.** Click **Save** next to it to get it as an `.img` file. Some keys, such as `F5` or `F11`, may belong to your browser. **Type a line** helps where a keyboard is missing.
 
 **Record notes** writes down what the sound chip plays, in any program. Click it again to save the notes as a `.mid` file. [What you get](../tools/guides/sound.md#record-what-the-mindset-plays). *Restart* saves the notes so far, and the recording begins again.
 

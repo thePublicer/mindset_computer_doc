@@ -147,7 +147,7 @@ File names must fit DOS's 8.3 format. On the Mindset, boot MS-DOS, insert the di
 | [`arduino/mindset_keyboard`](arduino/mindset_keyboard/mindset_keyboard.ino) | Arduino program: a PS/2 keyboard and mouse for a Mindset without a keyboard ([how](../docs/replacement-keyboard.md)) |
 | [`arduino/mindset_mouse`](arduino/mindset_mouse/mindset_mouse.ino) | Arduino program: a PS/2 mouse for the socket of the Mindset keyboard ([how](../docs/mouse-and-joystick.md)) |
 | [`hwtest.py`](hwtest.py) | A program that tests the hardware of a real Mindset, from a disk or a cartridge |
-| [`emulator.html`](emulator.html) | Run cartridges and disks on a Mindset in a web browser, and record the music of a game as MIDI. It needs your own ROM files ([how](../docs/emulator-guide.md#in-the-browser)) |
+| [`emulator.html`](emulator.html) | Run cartridges, disks and CompactFlash cards on a Mindset in a web browser, and record the music of a game as MIDI. It needs your own ROM files ([how](../docs/emulator-guide.md#in-the-browser)) |
 | [`accuracy.py`](accuracy.py) | A program that tests whether an emulator or FPGA core behaves exactly like a Mindset |
 
 ## Trying programs in an emulator
